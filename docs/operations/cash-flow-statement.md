@@ -26,7 +26,7 @@ Cash inflows are derived from debit-side cash/cash-equivalent lines; outflows ar
 
 - Only posted journal entries are read. Draft allocation sets are never used in report totals.
 - Only the current Finalized allocation version is used. Superseded versions are excluded.
-- A cash/cash-equivalent line must have a finalized allocation that fully equals its source amount, unless the journal entry consists exclusively of cash/cash-equivalent lines.
+- A cash/cash-equivalent line must have a finalized allocation that fully equals its source amount, unless the journal entry consists exclusively of cash/cash-equivalent lines. Classification is resolved from immutable account history at the line's `AccountingDate`.
 - Journal entries consisting exclusively of cash/cash-equivalent lines are treated as internal movements and excluded from activity totals.
 - Cash lines in mixed cash/non-cash entries require explicit finalized allocation. Missing or Draft-only allocations are returned as exceptions and are not silently classified as Operating.
 - Finalized allocations are checked again for a valid opposite-side, non-cash counterpart.
@@ -34,12 +34,12 @@ Cash inflows are derived from debit-side cash/cash-equivalent lines; outflows ar
 - Report period membership is determined by the journal entry's `AccountingDate` using the half-open interval [From, To); `PostedAt` remains the actual system posting timestamp and is not the reporting-period date. Exception, internal-transfer, and non-cash disclosure rows expose both values so users can distinguish accounting-effective date from posting time.
 - Unsupported-currency exceptions are limited to foreign-currency cash movements inside the requested period; historical foreign-currency movements do not contaminate later period reports.
 - Non-cash disclosures are loaded independently of cash-classified journal entries and filtered by the linked entry's `AccountingDate` in the same half-open period. They never affect cash receipts, payments, net cash flow, or reconciliation.
-- Opening and closing balances are derived from posted journal lines and are not stored.
+- Opening and closing balances are derived from posted journal lines and are not stored. The account set is evaluated independently at the opening and closing cutoff dates, so a classification change during the period does not retroactively alter the opening cash population.
 - The report is considered reconciled only when there are no exceptions and the closing-minus-opening cash movement equals the net cash flows.
 
 ## Scope and limitations
 
-This is the first IAS 7 direct-method projection. It uses the current account-level cash/cash-equivalent classification and finalized line allocations. Historical effective dating of account classification, configurable interest/dividend policies, financing-liability movement disclosures (IAS 7.44A), and indirect-method adjustments are subsequent capabilities. Category codes are reported as supplied; the API does not yet enforce a versioned category catalogue or entity-specific accounting policy.
+This IAS 7 direct-method projection uses effective-dated cash/cash-equivalent classification and finalized line allocations. Configurable interest/dividend policies, financing-liability movement disclosures (IAS 7.44A), and indirect-method adjustments remain subsequent capabilities. Category codes are reported as supplied; the API does not yet enforce a versioned category catalogue or entity-specific accounting policy.
 
 The report does not claim full IFRS compliance by itself. The reporting framework and jurisdiction must be selected for the financial book and reviewed by the entity's accounting professional.
 
@@ -50,7 +50,7 @@ Independent control report:
 
 `GET /api/financial-books/{financialBookId}/reports/cash-flow-reconciliation?from={from}&to={to}`
 
-The report uses the same half-open period as the Cash Flow Statement. Trial Balance's underlying as-of query is inclusive by accounting date, so the report requests snapshots for the preceding calendar day (`From - 1 day` and `To - 1 day`). This reproduces the Cash Flow Statement's exclusive date boundaries and calculates period cash-account debit/credit turnover from their difference. The response's `TrialBalanceAsOf` reports the logical exclusive `To` boundary. Cash and cash-equivalent accounts are identified using the account classification used by the Cash Flow Statement.
+The report uses the same half-open period as the Cash Flow Statement. Trial Balance's underlying as-of query is inclusive by accounting date, so the report requests snapshots for the preceding calendar day (`From - 1 day` and `To - 1 day`). This reproduces the Cash Flow Statement's exclusive date boundaries and calculates period cash-account debit/credit turnover from their difference. The response's `TrialBalanceAsOf` reports the logical exclusive `To` boundary. Cash and cash-equivalent accounts are identified independently at the opening and closing cutoff dates using the same effective-dated classification history as the Cash Flow Statement.
 
 Internal transfers in the period are deducted once from cash-account debits and once from cash-account credits. The resulting external inflows and outflows are compared separately with Cash Flow Statement receipts and payments. The response includes account-level turnover, both differences, the Trial Balance cutoff, and `IsReconciled`.
 

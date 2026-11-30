@@ -123,6 +123,24 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ArtaFin.Domain.Finance.AccountCashFlowClassification", b =>
+                {
+                    b.Property<Guid>("AccountId").HasColumnType("uniqueidentifier");
+                    b.Property<byte>("CashFlowAccountType").HasColumnType("tinyint");
+                    b.Property<int?>("CashEquivalentMaturityDays").HasColumnType("int");
+                    b.Property<bool?>("CashEquivalentRiskInsignificant").HasColumnType("bit");
+                    b.Property<DateOnly>("EffectiveFrom").HasColumnType("date");
+                    b.Property<Guid>("FinancialBookId").HasColumnType("uniqueidentifier");
+                    b.HasKey("AccountId", "EffectiveFrom").HasName("PK_AccountCashFlowClassifications");
+                    b.HasIndex("FinancialBookId", "AccountId", "EffectiveFrom")
+                        .HasDatabaseName("IX_AccountCashFlowClassifications_Book_Account_EffectiveFrom");
+                    b.ToTable("AccountCashFlowClassifications", null, t =>
+                    {
+                        t.HasCheckConstraint("CK_AccountCashFlowClassifications_Assessment_Valid", "([CashFlowAccountType] IN (0, 1) AND [CashEquivalentMaturityDays] IS NULL AND [CashEquivalentRiskInsignificant] IS NULL) OR ([CashFlowAccountType] = 2 AND [CashEquivalentMaturityDays] BETWEEN 0 AND 90 AND [CashEquivalentRiskInsignificant] = 1)");
+                        t.HasCheckConstraint("CK_AccountCashFlowClassifications_Type_Valid", "[CashFlowAccountType] IN (0, 1, 2)");
+                    });
+                });
+
             modelBuilder.Entity("ArtaFin.Domain.Finance.CashFlowAllocation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1252,6 +1270,16 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("FinancialBookId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ArtaFin.Domain.Finance.AccountCashFlowClassification", b =>
+                {
+                    b.HasOne("ArtaFin.Domain.Finance.Account", null)
+                        .WithMany()
+                        .HasForeignKey("FinancialBookId", "AccountId")
+                        .HasPrincipalKey("FinancialBookId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

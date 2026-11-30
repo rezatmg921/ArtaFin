@@ -33,19 +33,29 @@ public sealed class GetCashFlowReconciliationQueryHandler(
             new GetCashFlowStatementQuery(query.FinancialBookId, query.From, query.To),
             cancellationToken);
 
-        var snapshot = await cashFlowStatementReadRepository.GetBeforeAsync(
-            query.FinancialBookId, query.To, cancellationToken);
+        var fromDate = DateOnly.FromDateTime(query.From.UtcDateTime);
+        var snapshot = await cashFlowStatementReadRepository.GetForPeriodAsync(
+            query.FinancialBookId, fromDate, query.To, cancellationToken);
 
-        var cashAccountIds = snapshot.Lines
-            .Where(line => (line.AccountingDate == default ? DateOnly.FromDateTime(line.PostedAt.UtcDateTime) : line.AccountingDate) < DateOnly.FromDateTime(query.To.UtcDateTime) &&
-                (line.CashFlowAccountType is CashFlowAccountType.Cash or CashFlowAccountType.CashEquivalent) &&
+        static bool IsCash(CashFlowAccountType type) =>
+            type is CashFlowAccountType.Cash or CashFlowAccountType.CashEquivalent;
+
+        var openingCashAccountIds = snapshot.Lines
+            .Where(line => IsCash(line.CashFlowAccountTypeAtOpening) &&
+                StringComparer.Ordinal.Equals(line.Currency, closingTrialBalance.Currency))
+            .Select(line => line.AccountId)
+            .ToHashSet();
+        var closingCashAccountIds = snapshot.Lines
+            .Where(line => IsCash(line.CashFlowAccountTypeAtClosing) &&
                 StringComparer.Ordinal.Equals(line.Currency, closingTrialBalance.Currency))
             .Select(line => line.AccountId)
             .ToHashSet();
 
-        var opening = openingTrialBalance.Items.Where(item => cashAccountIds.Contains(item.AccountId))
+        var opening = openingTrialBalance.Items
+            .Where(item => openingCashAccountIds.Contains(item.AccountId))
             .ToDictionary(item => item.AccountId);
-        var closing = closingTrialBalance.Items.Where(item => cashAccountIds.Contains(item.AccountId))
+        var closing = closingTrialBalance.Items
+            .Where(item => closingCashAccountIds.Contains(item.AccountId))
             .ToDictionary(item => item.AccountId);
 
         // Use the union so accounts introduced during the period are not omitted.

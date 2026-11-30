@@ -73,10 +73,47 @@ public sealed class UpdateAccountCommandHandler(
         if (command.BalancePolicy.HasValue)
             snapshot.Account.ChangeBalancePolicy(command.BalancePolicy.Value);
         if (command.CashFlowAccountType.HasValue)
+        {
+            if (!command.CashFlowClassificationEffectiveFrom.HasValue)
+                throw new ArgumentException(
+                    "Cash-flow classification changes require an explicit effective-from accounting date.");
+
+            var effectiveFrom = command.CashFlowClassificationEffectiveFrom.Value;
+            var today = book.GetAccountingDate(timeProvider.GetUtcNow());
+            if (effectiveFrom < today)
+                throw new ArgumentException(
+                    "Cash-flow classification cannot be backdated. Use today or a future accounting date.");
+
+            var latest = await accountRepository.GetLatestCashFlowClassificationAsync(
+                book.Id, snapshot.Account.Id, cancellationToken)
+                ?? AccountCashFlowClassification.Create(
+                    snapshot.Account, DateOnly.MinValue, snapshot.Account.CashFlowAccountType,
+                    snapshot.Account.CashEquivalentMaturityDays,
+                    snapshot.Account.CashEquivalentRiskInsignificant);
+
+            var classificationChanged =
+                latest.CashFlowAccountType != command.CashFlowAccountType.Value ||
+                latest.CashEquivalentMaturityDays != command.CashEquivalentMaturityDays ||
+                latest.CashEquivalentRiskInsignificant != command.CashEquivalentRiskInsignificant;
+
+            if (classificationChanged && effectiveFrom <= latest.EffectiveFrom)
+                throw new ArgumentException(
+                    "A cash-flow classification change must be later than the latest effective classification.");
+
             snapshot.Account.ConfigureCashFlowClassification(
                 command.CashFlowAccountType.Value,
                 command.CashEquivalentMaturityDays,
                 command.CashEquivalentRiskInsignificant);
+
+            if (classificationChanged)
+            {
+                var history = AccountCashFlowClassification.Create(
+                    snapshot.Account, effectiveFrom, command.CashFlowAccountType.Value,
+                    command.CashEquivalentMaturityDays,
+                    command.CashEquivalentRiskInsignificant);
+                await accountRepository.AddCashFlowClassificationAsync(history, cancellationToken);
+            }
+        }
         if (command.FinancingLiabilityType.HasValue)
             snapshot.Account.ConfigureFinancingLiabilityClassification(command.FinancingLiabilityType.Value);
         if (command.BalanceSheetClassification.HasValue)

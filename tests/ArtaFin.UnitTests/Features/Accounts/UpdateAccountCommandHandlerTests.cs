@@ -56,7 +56,8 @@ public sealed class UpdateAccountCommandHandlerTests
                 book.Id, account.Id, "Cash reserve", null, MatchAny: true,
                 CashFlowAccountType: CashFlowAccountType.CashEquivalent,
                 CashEquivalentMaturityDays: 60,
-                CashEquivalentRiskInsignificant: true),
+                CashEquivalentRiskInsignificant: true,
+                CashFlowClassificationEffectiveFrom: new DateOnly(2026, 11, 10)),
             CancellationToken.None);
 
         Assert.Equal(CashFlowAccountType.CashEquivalent, account.CashFlowAccountType);

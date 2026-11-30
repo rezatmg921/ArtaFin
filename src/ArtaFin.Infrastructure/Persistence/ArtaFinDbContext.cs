@@ -4,6 +4,7 @@ using System.Text;
 using ArtaFin.Application.Abstractions.Persistence;
 using ArtaFin.Application.Features.Accounts.CreateAccount;
 using ArtaFin.Application.Features.Accounts.DeleteAccount;
+using ArtaFin.Application.Features.Accounts.UpdateAccount;
 using ArtaFin.Application.Features.JournalEntries.CreateJournalEntry;
 using ArtaFin.Application.Features.JournalEntries.ReverseJournalEntry;
 using ArtaFin.Domain.Contacts;
@@ -23,6 +24,7 @@ public sealed class ArtaFinDbContext(
     : DbContext(options), IUnitOfWork
 {
     private const string AccountCodeUniqueIndexName = "UX_Accounts_FinancialBookId_Code";
+    private const string CashFlowClassificationPrimaryKeyName = "PK_AccountCashFlowClassifications";
     private const string JournalEntryReversalUniqueIndexName = "UX_JournalEntries_ReversesJournalEntryId";
     private const string JournalLineAccountForeignKeyName = "FK_JournalLines_Accounts_FinancialBookId_AccountId";
 
@@ -34,6 +36,7 @@ public sealed class ArtaFinDbContext(
     public DbSet<FinancialBook> FinancialBooks => Set<FinancialBook>();
     public DbSet<FinancialBookMember> FinancialBookMembers => Set<FinancialBookMember>();
     public DbSet<Account> Accounts => Set<Account>();
+    public DbSet<AccountCashFlowClassification> AccountCashFlowClassifications => Set<AccountCashFlowClassification>();
     public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
     public DbSet<CashFlowAllocationSet> CashFlowAllocationSets => Set<CashFlowAllocationSet>();
     public DbSet<CashFlowNonCashDisclosure> CashFlowNonCashDisclosures => Set<CashFlowNonCashDisclosure>();
@@ -59,6 +62,7 @@ public sealed class ArtaFinDbContext(
         modelBuilder.Entity<FinancialBook>();
         modelBuilder.Entity<FinancialBookMember>();
         modelBuilder.Entity<Account>();
+        modelBuilder.Entity<AccountCashFlowClassification>();
         modelBuilder.Entity<JournalEntry>();
         modelBuilder.Entity<CashFlowAllocationSet>();
         modelBuilder.Entity<CashFlowNonCashDisclosure>();
@@ -83,6 +87,7 @@ public sealed class ArtaFinDbContext(
         modelBuilder.ApplyConfiguration(new FinancialBookConfiguration());
         modelBuilder.ApplyConfiguration(new FinancialBookMemberConfiguration());
         modelBuilder.ApplyConfiguration(new AccountConfiguration());
+        modelBuilder.ApplyConfiguration(new AccountCashFlowClassificationConfiguration());
         modelBuilder.ApplyConfiguration(new JournalEntryConfiguration());
         modelBuilder.ApplyConfiguration(new CashFlowAllocationSetConfiguration());
         modelBuilder.ApplyConfiguration(new CashFlowNonCashDisclosureConfiguration());
@@ -104,6 +109,8 @@ public sealed class ArtaFinDbContext(
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
+        EnsureNewAccountClassificationBaselines();
+        EnsureCashFlowAccountClassificationsAreImmutable();
         EnsurePostedJournalEntriesAreImmutable();
         EnsureNonCashDisclosuresAreImmutable();
         EnsureEquityMovementCorrectionsAreImmutable();
@@ -122,6 +129,10 @@ public sealed class ArtaFinDbContext(
         catch (DbUpdateException exception) when (IsJournalEntryReversalUniqueViolation(exception))
         {
             throw new JournalEntryAlreadyReversedException();
+        }
+        catch (DbUpdateException exception) when (IsCashFlowClassificationUniqueViolation(exception))
+        {
+            throw new AccountPreconditionFailedException();
         }
         catch (DbUpdateException exception) when (IsAccountDeleteForeignKeyViolation(exception))
         {
@@ -145,6 +156,8 @@ public sealed class ArtaFinDbContext(
         bool acceptAllChangesOnSuccess,
         CancellationToken cancellationToken = default)
     {
+        EnsureNewAccountClassificationBaselines();
+        EnsureCashFlowAccountClassificationsAreImmutable();
         EnsurePostedJournalEntriesAreImmutable();
         EnsureNonCashDisclosuresAreImmutable();
         EnsureEquityMovementCorrectionsAreImmutable();
@@ -481,6 +494,43 @@ public sealed class ArtaFinDbContext(
         }
     }
 
+    private void EnsureNewAccountClassificationBaselines()
+    {
+        ChangeTracker.DetectChanges();
+        foreach (var accountEntry in ChangeTracker.Entries<Account>()
+                     .Where(entry => entry.State == EntityState.Added))
+        {
+            var account = accountEntry.Entity;
+            var alreadyTracked = ChangeTracker.Entries<AccountCashFlowClassification>()
+                .Any(entry => entry.Entity.AccountId == account.Id);
+            if (!alreadyTracked)
+                Set<AccountCashFlowClassification>().Add(
+                    AccountCashFlowClassification.CreateBaseline(account));
+        }
+    }
+
+    private void EnsureCashFlowAccountClassificationsAreImmutable()
+    {
+        ChangeTracker.DetectChanges();
+        if (ChangeTracker.Entries<AccountCashFlowClassification>()
+            .Any(entry => entry.State == EntityState.Modified))
+        {
+            throw new InvalidOperationException(
+                "Cash-flow account classifications are immutable; append a new effective-dated row instead.");
+        }
+
+        var deletedWithoutAccount = ChangeTracker.Entries<AccountCashFlowClassification>()
+            .Where(entry => entry.State == EntityState.Deleted)
+            .Any(entry => !ChangeTracker.Entries<Account>()
+                .Any(account => account.State == EntityState.Deleted &&
+                                account.Entity.Id == entry.Entity.AccountId));
+        if (deletedWithoutAccount)
+        {
+            throw new InvalidOperationException(
+                "Cash-flow account classifications cannot be deleted independently of their account.");
+        }
+    }
+
     private void EnsureNonCashDisclosuresAreImmutable()
     {
         ChangeTracker.DetectChanges();
@@ -568,6 +618,24 @@ public sealed class ArtaFinDbContext(
                     JournalEntryReversalUniqueIndexName, StringComparison.OrdinalIgnoreCase);
 
                 if (isDuplicateKey && isReversalIndex)
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsCashFlowClassificationUniqueViolation(DbUpdateException exception)
+    {
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is not SqlException sqlException)
+                continue;
+
+            foreach (SqlError error in sqlException.Errors)
+            {
+                if (error.Number is 2601 or 2627 &&
+                    error.Message.Contains(CashFlowClassificationPrimaryKeyName, StringComparison.OrdinalIgnoreCase))
                     return true;
             }
         }

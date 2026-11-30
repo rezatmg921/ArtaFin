@@ -27,4 +27,12 @@ public interface IAccountRepository
     Task<bool> DeleteIfUnusedAsync(Account account, CancellationToken cancellationToken);
 
     Task AddAsync(Account account, CancellationToken cancellationToken);
+
+    Task<AccountCashFlowClassification?> GetLatestCashFlowClassificationAsync(
+        Guid financialBookId, Guid accountId, CancellationToken cancellationToken) =>
+        Task.FromResult<AccountCashFlowClassification?>(null);
+
+    Task AddCashFlowClassificationAsync(
+        AccountCashFlowClassification classification, CancellationToken cancellationToken) =>
+        Task.CompletedTask;
 }

@@ -226,6 +226,22 @@ internal static class AccountEndpoints
             cashFlowAccountType = parsedCashFlowType;
         }
 
+        if (cashFlowAccountType.HasValue && !request.CashFlowClassificationEffectiveFrom.HasValue)
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["cashFlowClassificationEffectiveFrom"] = ["An explicit accounting date is required when changing cash-flow classification."]
+            });
+        }
+
+        if (!cashFlowAccountType.HasValue && request.CashFlowClassificationEffectiveFrom.HasValue)
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["cashFlowClassificationEffectiveFrom"] = ["The effective date is only valid when a cash-flow classification is supplied."]
+            });
+        }
+
         if (cashFlowAccountType == CashFlowAccountType.CashEquivalent &&
             (request.CashEquivalentMaturityDays is null or < 0 or > 90 ||
              request.CashEquivalentRiskInsignificant != true))
@@ -337,7 +353,8 @@ internal static class AccountEndpoints
                 request.CashEquivalentMaturityDays,
                 request.CashEquivalentRiskInsignificant,
                 financingLiabilityType,
-                balanceSheetClassification),
+                balanceSheetClassification,
+                request.CashFlowClassificationEffectiveFrom),
             cancellationToken);
 
         if (snapshot is null)
@@ -545,6 +562,7 @@ internal sealed record UpdateAccountRequest(
     string? CashFlowAccountType = null,
     int? CashEquivalentMaturityDays = null,
     bool? CashEquivalentRiskInsignificant = null,
+    DateOnly? CashFlowClassificationEffectiveFrom = null,
     string? FinancingLiabilityType = null,
     string? BalanceSheetClassification = null);
 internal sealed record CreateAccountResponse(Guid Id);

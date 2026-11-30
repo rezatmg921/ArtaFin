@@ -37,14 +37,13 @@ public sealed class GetCashFlowStatementQueryHandler(
                 throw new FinancialBookAccessDeniedException();
         }
 
-        var snapshot = await cashFlowStatementReadRepository.GetBeforeAsync(
-            book.Id, query.To, cancellationToken);
-
         static DateOnly AccountingDateOf(DateOnly accountingDate, DateTimeOffset postedAt) =>
             accountingDate == default ? DateOnly.FromDateTime(postedAt.UtcDateTime) : accountingDate;
 
         var fromDate = DateOnly.FromDateTime(query.From.UtcDateTime);
         var toDate = DateOnly.FromDateTime(query.To.UtcDateTime);
+        var snapshot = await cashFlowStatementReadRepository.GetForPeriodAsync(
+            book.Id, fromDate, query.To, cancellationToken);
 
         var entries = snapshot.Lines
             .GroupBy(line => line.JournalEntryId)
@@ -62,16 +61,18 @@ public sealed class GetCashFlowStatementQueryHandler(
         var internalCashTransfers = new List<CashFlowInternalTransferResult>();
         var categoryTotals = new Dictionary<(CashFlowActivity Activity, string Category), (decimal Receipts, decimal Payments)>();
 
-        decimal CashBalanceAt(DateOnly date) =>
+        decimal CashBalanceAt(DateOnly date, bool opening) =>
             snapshot.Lines
                 .Where(line =>
                     AccountingDateOf(line.AccountingDate, line.PostedAt) < date &&
-                    (line.CashFlowAccountType is CashFlowAccountType.Cash or CashFlowAccountType.CashEquivalent) &&
+                    (opening
+                        ? line.CashFlowAccountTypeAtOpening is CashFlowAccountType.Cash or CashFlowAccountType.CashEquivalent
+                        : line.CashFlowAccountTypeAtClosing is CashFlowAccountType.Cash or CashFlowAccountType.CashEquivalent) &&
                     StringComparer.Ordinal.Equals(line.Currency, book.BaseCurrency.Code))
                 .Sum(line => line.Side == PostingSide.Debit ? line.Amount : -line.Amount);
 
-        var openingCash = CashBalanceAt(fromDate);
-        var closingCash = CashBalanceAt(toDate);
+        var openingCash = CashBalanceAt(fromDate, opening: true);
+        var closingCash = CashBalanceAt(toDate, opening: false);
 
         foreach (var line in snapshot.Lines.Where(line =>
                      AccountingDateOf(line.AccountingDate, line.PostedAt) >= fromDate &&

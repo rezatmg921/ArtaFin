@@ -1,6 +1,7 @@
 using ArtaFin.Application.Abstractions.Persistence;
 using ArtaFin.Domain.Finance;
 using Microsoft.EntityFrameworkCore;
+using ArtaFin.Infrastructure.Persistence.Queries;
 
 namespace ArtaFin.Infrastructure.Persistence.Repositories;
 
@@ -54,16 +55,20 @@ internal sealed class CashFlowAllocationRepository(ArtaFinDbContext dbContext)
                 on new { entry.FinancialBookId, line.AccountId }
                 equals new { account.FinancialBookId, AccountId = account.Id }
             where line.LineNumber == lineNumber
+            let effectiveCashFlowType = dbContext.AccountCashFlowClassifications
+                .EffectiveCashFlowTypeAt(entry.FinancialBookId, account.Id, entry.AccountingDate)
+                .FirstOrDefault()
             select new CashFlowSourceLine(
                 entry.Id,
                 entry.FinancialBookId,
                 line.LineNumber,
                 account.Id,
                 account.Type,
-                account.CashFlowAccountType,
+                effectiveCashFlowType,
                 line.Side,
                 EF.Property<decimal>(line, "_amount"),
-                EF.Property<string>(line, "_currency"));
+                EF.Property<string>(line, "_currency"))
+            { AccountingDate = entry.AccountingDate };
 
         return query.SingleOrDefaultAsync(cancellationToken);
     }

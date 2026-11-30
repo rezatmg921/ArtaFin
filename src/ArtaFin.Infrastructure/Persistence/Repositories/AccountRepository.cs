@@ -92,6 +92,24 @@ internal sealed class AccountRepository(ArtaFinDbContext dbContext)
         await dbContext.Accounts.AddAsync(account, cancellationToken);
     }
 
+    public Task<AccountCashFlowClassification?> GetLatestCashFlowClassificationAsync(
+        Guid financialBookId,
+        Guid accountId,
+        CancellationToken cancellationToken) =>
+        dbContext.AccountCashFlowClassifications
+            .AsNoTracking()
+            .Where(item => item.FinancialBookId == financialBookId && item.AccountId == accountId)
+            .OrderByDescending(item => item.EffectiveFrom)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task AddCashFlowClassificationAsync(
+        AccountCashFlowClassification classification,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(classification);
+        await dbContext.AccountCashFlowClassifications.AddAsync(classification, cancellationToken);
+    }
+
     public async Task<AccountPage> GetPageAsync(
         Guid financialBookId,
         AccountStatus? status,

@@ -207,29 +207,8 @@ public sealed class Account : AggregateRoot
         int? cashEquivalentMaturityDays = null,
         bool? cashEquivalentRiskInsignificant = null)
     {
-        if (!Enum.IsDefined(accountType))
-            throw new ArgumentOutOfRangeException(nameof(accountType));
-
-        if (accountType != CashFlowAccountType.None && Type != AccountType.Asset)
-            throw new DomainException("Only asset accounts can be classified as cash or cash equivalents.");
-
-        if (accountType == CashFlowAccountType.Cash)
-        {
-            if (cashEquivalentMaturityDays.HasValue || cashEquivalentRiskInsignificant.HasValue)
-                throw new DomainException("Cash accounts must not contain cash-equivalent assessment fields.");
-        }
-        else if (accountType == CashFlowAccountType.CashEquivalent)
-        {
-            if (!cashEquivalentMaturityDays.HasValue ||
-                cashEquivalentMaturityDays.Value is < 0 or > 90)
-                throw new DomainException("Cash equivalents must have an acquisition maturity between 0 and 90 days.");
-            if (cashEquivalentRiskInsignificant != true)
-                throw new DomainException("Cash equivalents require confirmation that the risk of changes in value is insignificant.");
-        }
-        else if (cashEquivalentMaturityDays.HasValue || cashEquivalentRiskInsignificant.HasValue)
-        {
-            throw new DomainException("Accounts not classified as cash equivalents must not contain cash-equivalent assessment fields.");
-        }
+        CashFlowAccountClassificationRules.Validate(
+            Type, accountType, cashEquivalentMaturityDays, cashEquivalentRiskInsignificant);
 
         CashFlowAccountType = accountType;
         CashEquivalentMaturityDays = cashEquivalentMaturityDays;

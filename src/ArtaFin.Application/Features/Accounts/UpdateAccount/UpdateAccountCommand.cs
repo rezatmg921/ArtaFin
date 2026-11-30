@@ -16,4 +16,5 @@ public sealed record UpdateAccountCommand(
     int? CashEquivalentMaturityDays = null,
     bool? CashEquivalentRiskInsignificant = null,
     FinancingLiabilityType? FinancingLiabilityType = null,
-    BalanceSheetClassification? BalanceSheetClassification = null) : IRequest<AccountReadSnapshot?>;
+    BalanceSheetClassification? BalanceSheetClassification = null,
+    DateOnly? CashFlowClassificationEffectiveFrom = null) : IRequest<AccountReadSnapshot?>;

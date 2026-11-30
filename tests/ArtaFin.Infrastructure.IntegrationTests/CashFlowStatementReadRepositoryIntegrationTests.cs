@@ -130,6 +130,73 @@ public sealed class CashFlowStatementReadRepositoryIntegrationTests : IAsyncLife
             allocation.JournalEntryId == internalTransfer.Id);
     }
 
+    [Fact]
+    public async Task GetForPeriodAsync_ResolvesMovementAndOpeningClosingClassificationAtTheirOwnDates()
+    {
+        var now = new DateTimeOffset(2026, 11, 17, 12, 0, 0, TimeSpan.Zero);
+        var bookId = Guid.NewGuid();
+        var ownerId = Guid.NewGuid();
+        var book = FinancialBook.Create(bookId, ownerId, "Effective cash classification", "USD", now.AddDays(-10));
+        var cash = Account.Create(Guid.NewGuid(), bookId, "1000", "Transitioning cash", AccountType.Asset, now.AddDays(-10));
+        var capital = Account.Create(Guid.NewGuid(), bookId, "3000", "Capital", AccountType.Equity, now.AddDays(-10));
+        var income = Account.Create(Guid.NewGuid(), bookId, "4000", "Income", AccountType.Income, now.AddDays(-10));
+
+        await using (var write = new ArtaFinDbContext(_options))
+        {
+            write.FinancialBooks.Add(book);
+            write.Accounts.AddRange(cash, capital, income);
+            await write.SaveChangesAsync();
+
+            write.AccountCashFlowClassifications.Add(
+                AccountCashFlowClassification.Create(
+                    cash, new DateOnly(2026, 11, 15), CashFlowAccountType.Cash));
+
+            var beforeClassification = JournalEntry.Post(
+                Guid.NewGuid(), bookId, now.AddDays(-4), "Balance before cash classification",
+                [
+                    new JournalLine(cash.Id, PostingSide.Debit, new Money(100m, "USD")),
+                    new JournalLine(capital.Id, PostingSide.Credit, new Money(100m, "USD"))
+                ],
+                accountingDate: new DateOnly(2026, 11, 13));
+            var afterClassification = JournalEntry.Post(
+                Guid.NewGuid(), bookId, now.AddDays(-1), "Movement after cash classification",
+                [
+                    new JournalLine(cash.Id, PostingSide.Debit, new Money(25m, "USD")),
+                    new JournalLine(income.Id, PostingSide.Credit, new Money(25m, "USD"))
+                ],
+                accountingDate: new DateOnly(2026, 11, 16));
+
+            write.JournalEntries.AddRange(beforeClassification, afterClassification);
+            await write.SaveChangesAsync();
+        }
+
+        var services = new ServiceCollection();
+        var appConfiguration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:ArtaFin"] = _connectionString
+            }).Build();
+        services.AddInfrastructure(appConfiguration);
+        await using var provider = services.BuildServiceProvider();
+        await using var scope = provider.CreateAsyncScope();
+        var repository = scope.ServiceProvider.GetRequiredService<ICashFlowStatementReadRepository>();
+
+        var result = await repository.GetForPeriodAsync(
+            bookId, new DateOnly(2026, 11, 14), now, CancellationToken.None);
+
+        var historicalCashLine = Assert.Single(result.Lines,
+            line => line.AccountId == cash.Id && line.AccountingDate == new DateOnly(2026, 11, 13));
+        Assert.Equal(CashFlowAccountType.None, historicalCashLine.CashFlowAccountType);
+        Assert.Equal(CashFlowAccountType.None, historicalCashLine.CashFlowAccountTypeAtOpening);
+        Assert.Equal(CashFlowAccountType.Cash, historicalCashLine.CashFlowAccountTypeAtClosing);
+
+        var periodCashLine = Assert.Single(result.Lines,
+            line => line.AccountId == cash.Id && line.AccountingDate == new DateOnly(2026, 11, 16));
+        Assert.Equal(CashFlowAccountType.Cash, periodCashLine.CashFlowAccountType);
+        Assert.Equal(CashFlowAccountType.None, periodCashLine.CashFlowAccountTypeAtOpening);
+        Assert.Equal(CashFlowAccountType.Cash, periodCashLine.CashFlowAccountTypeAtClosing);
+    }
+
     public async Task DisposeAsync()
     {
         await using var context = new ArtaFinDbContext(_options);

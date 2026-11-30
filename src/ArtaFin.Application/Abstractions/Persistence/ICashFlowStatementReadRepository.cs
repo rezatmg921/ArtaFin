@@ -11,6 +11,23 @@ public interface ICashFlowStatementReadRepository
         Guid financialBookId,
         DateTimeOffset to,
         CancellationToken cancellationToken);
+
+    async Task<CashFlowStatementReadSnapshot> GetForPeriodAsync(
+        Guid financialBookId,
+        DateOnly fromDate,
+        DateTimeOffset to,
+        CancellationToken cancellationToken)
+    {
+        var snapshot = await GetBeforeAsync(financialBookId, to, cancellationToken);
+        return snapshot with
+        {
+            Lines = snapshot.Lines.Select(line => line with
+            {
+                CashFlowAccountTypeAtOpening = line.CashFlowAccountType,
+                CashFlowAccountTypeAtClosing = line.CashFlowAccountType
+            }).ToArray()
+        };
+    }
 }
 
 public sealed record CashFlowStatementReadSnapshot(
@@ -34,6 +51,8 @@ public sealed record CashFlowStatementLineSnapshot(
     string Currency)
 {
     public DateOnly AccountingDate { get; init; }
+    public CashFlowAccountType CashFlowAccountTypeAtOpening { get; init; }
+    public CashFlowAccountType CashFlowAccountTypeAtClosing { get; init; }
 }
 
 public sealed record CashFlowStatementAllocationSnapshot(
