@@ -56,7 +56,11 @@ internal sealed class CashFlowAllocationRepository(ArtaFinDbContext dbContext)
                 equals new { account.FinancialBookId, AccountId = account.Id }
             where line.LineNumber == lineNumber
             let effectiveCashFlowType = dbContext.AccountCashFlowClassifications
-                .EffectiveCashFlowTypeAt(entry.FinancialBookId, account.Id, entry.AccountingDate)
+                .Where(item => item.FinancialBookId == entry.FinancialBookId &&
+                               item.AccountId == account.Id &&
+                               item.EffectiveFrom <= entry.AccountingDate)
+                .OrderByDescending(item => item.EffectiveFrom)
+                .Select(item => item.CashFlowAccountType)
                 .FirstOrDefault()
             select new CashFlowSourceLine(
                 entry.Id,
