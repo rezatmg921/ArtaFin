@@ -2,6 +2,7 @@ using System.Data.Common;
 using ArtaFin.Application;
 using ArtaFin.Application.Abstractions.Security;
 using ArtaFin.Application.Features.CashFlowAllocations;
+using ArtaFin.Application.Features.JournalEntries.CreateJournalEntry;
 using ArtaFin.Domain.Common;
 using ArtaFin.Domain.Finance;
 using ArtaFin.Infrastructure;
