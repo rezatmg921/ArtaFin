@@ -27,26 +27,27 @@ public sealed class GetGeneralLedgerReconciliationQueryHandler(
         if (query.From >= query.To)
             throw new ArgumentException("From must be earlier than To.", nameof(query));
 
-        var book = await financialBookRepository.GetByIdAsync(
-            query.FinancialBookId, cancellationToken);
-
-        if (book is null)
-            throw new FinancialBookAccessDeniedException();
-
-        if (!book.IsOwnedBy(currentUser.UserId))
-        {
-            var member = await financialBookRepository.GetMemberAsync(
-                book.Id, currentUser.UserId, cancellationToken);
-
-            if (member is null || !member.IsActiveAt(timeProvider.GetUtcNow()))
-                throw new FinancialBookAccessDeniedException();
-        }
-
-        // Both read models must observe one consistent database snapshot. The
-        // infrastructure unit of work uses SERIALIZABLE isolation for this operation.
+        // Authorization and both report reads share one serializable transaction.
+        // This prevents membership revocation or journal posting from interleaving
+        // between the access check and the reconciliation snapshot.
         GeneralLedgerReconciliationResult? result = null;
         await unitOfWork.ExecuteInTransactionAsync(async transactionToken =>
         {
+            var book = await financialBookRepository.GetByIdAsync(
+                query.FinancialBookId, transactionToken);
+
+            if (book is null)
+                throw new FinancialBookAccessDeniedException();
+
+            if (!book.IsOwnedBy(currentUser.UserId))
+            {
+                var member = await financialBookRepository.GetMemberAsync(
+                    book.Id, currentUser.UserId, transactionToken);
+
+                if (member is null || !member.IsActiveAt(timeProvider.GetUtcNow()))
+                    throw new FinancialBookAccessDeniedException();
+            }
+
             var changes = await changesInEquityReadRepository.GetPeriodAsync(
                 book.Id, query.From, query.To, transactionToken);
 
