@@ -83,7 +83,7 @@ public sealed class AccountLedgerApiTests
         using var client = CreateAuthenticatedClient(factory, ownerId);
 
         using var response = await client.GetAsync(
-            $"/api/financial-books/{book.Id}/accounts/{account.Id}/ledger?from=2026-11-16T00:00:00Z&to=2026-11-15T00:00:00Z");
+            $"/api/financial-books/{book.Id}/accounts/{account.Id}/ledger?from=2026-11-16&to=2026-11-15");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal(0, repository.Calls);
@@ -100,7 +100,7 @@ public sealed class AccountLedgerApiTests
         using var client = CreateAuthenticatedClient(factory, ownerId);
 
         using var response = await client.GetAsync(
-            $"/api/financial-books/{book.Id}/accounts/{account.Id}/ledger?from=2026-11-16T00:00:00Z&to=2026-11-16T00:00:00Z");
+            $"/api/financial-books/{book.Id}/accounts/{account.Id}/ledger?from=2026-11-16&to=2026-11-16");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal(0, repository.Calls);
@@ -207,13 +207,15 @@ public sealed class AccountLedgerApiTests
         public int Calls { get; private set; }
         public Guid AccountId { get; private set; }
         public AccountNormalBalance NormalBalance { get; private set; }
+        public DateOnly? From { get; private set; }
+        public DateOnly? To { get; private set; }
 
         public Task<AccountLedgerPage> GetPageAsync(
             Guid financialBookId,
             Guid accountId,
             AccountNormalBalance normalBalance,
-            DateTimeOffset? from,
-            DateTimeOffset? to,
+            DateOnly? from,
+            DateOnly? to,
             int pageNumber,
             int pageSize,
             CancellationToken cancellationToken)
@@ -221,6 +223,8 @@ public sealed class AccountLedgerApiTests
             Calls++;
             AccountId = accountId;
             NormalBalance = normalBalance;
+            From = from;
+            To = to;
             return Task.FromResult(page);
         }
     }

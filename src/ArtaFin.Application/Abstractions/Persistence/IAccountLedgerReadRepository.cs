@@ -11,8 +11,8 @@ public interface IAccountLedgerReadRepository
         Guid financialBookId,
         Guid accountId,
         AccountNormalBalance normalBalance,
-        DateTimeOffset? from,
-        DateTimeOffset? to,
+        DateOnly? from,
+        DateOnly? to,
         int page,
         int pageSize,
         CancellationToken cancellationToken);

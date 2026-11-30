@@ -6,8 +6,8 @@ namespace ArtaFin.Application.Features.Accounts.GetAccountLedger;
 public sealed record GetAccountLedgerQuery(
     Guid FinancialBookId,
     Guid AccountId,
-    DateTimeOffset? From,
-    DateTimeOffset? To,
+    DateOnly? From,
+    DateOnly? To,
     int Page,
     int PageSize) : IRequest<AccountLedgerResult>;
 

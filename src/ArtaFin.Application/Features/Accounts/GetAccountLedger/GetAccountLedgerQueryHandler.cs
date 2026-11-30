@@ -33,8 +33,8 @@ public sealed class GetAccountLedgerQueryHandler(
             throw new ArgumentOutOfRangeException(nameof(query), "Page size must be between 1 and 100.");
         if (query.Page > int.MaxValue / query.PageSize)
             throw new ArgumentOutOfRangeException(nameof(query), "Requested page is too large.");
-        if (query.From.HasValue && query.To.HasValue && query.From > query.To)
-            throw new ArgumentException("From date cannot be later than To date.", nameof(query));
+        if (query.From.HasValue && query.To.HasValue && query.From >= query.To)
+            throw new ArgumentException("From date must be earlier than To date. The range includes From and excludes To.", nameof(query));
 
         var book = await financialBookRepository.GetByIdAsync(
             query.FinancialBookId, cancellationToken);

@@ -109,7 +109,7 @@ public sealed class AccountLedgerReadRepositoryIntegrationTests : IAsyncLifetime
 
         var dateFiltered = await repository.GetPageAsync(
             bookId, cashId, AccountNormalBalance.Debit,
-            from: now.AddDays(-2), to: now.AddDays(-1),
+            from: DateOnly.FromDateTime(now.AddDays(-2).UtcDateTime), to: DateOnly.FromDateTime(now.AddDays(-1).UtcDateTime),
             page: 1, pageSize: 10, CancellationToken.None);
 
         // The upper bound is exclusive: the transfer posted exactly at To is excluded.
@@ -119,7 +119,7 @@ public sealed class AccountLedgerReadRepositoryIntegrationTests : IAsyncLifetime
 
         var emptyPeriod = await repository.GetPageAsync(
             bookId, cashId, AccountNormalBalance.Debit,
-            from: now.AddDays(1), to: now.AddDays(2),
+            from: DateOnly.FromDateTime(now.AddDays(1).UtcDateTime), to: DateOnly.FromDateTime(now.AddDays(2).UtcDateTime),
             page: 1, pageSize: 10, CancellationToken.None);
 
         Assert.Empty(emptyPeriod.Items);

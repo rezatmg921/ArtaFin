@@ -14,8 +14,8 @@ internal sealed class AccountLedgerReadRepository(ArtaFinDbContext dbContext)
         Guid financialBookId,
         Guid accountId,
         AccountNormalBalance normalBalance,
-        DateTimeOffset? from,
-        DateTimeOffset? to,
+        DateOnly? from,
+        DateOnly? to,
         int page,
         int pageSize,
         CancellationToken cancellationToken)
@@ -48,8 +48,8 @@ internal sealed class AccountLedgerReadRepository(ArtaFinDbContext dbContext)
                 })
             .Where(line => line.AccountId == accountId);
 
-        var fromDate = from.HasValue ? DateOnly.FromDateTime(from.Value.UtcDateTime) : (DateOnly?)null;
-        var toDate = to.HasValue ? DateOnly.FromDateTime(to.Value.UtcDateTime) : (DateOnly?)null;
+        var fromDate = from;
+        var toDate = to;
         var filteredLines = allLines;
         if (fromDate.HasValue)
             filteredLines = filteredLines.Where(line => line.AccountingDate >= fromDate.Value);

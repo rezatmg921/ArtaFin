@@ -34,7 +34,7 @@ public sealed class GetAccountLedgerQueryHandlerTests
         var handler = CreateHandler(ownerId, book, account, repository);
 
         var result = await handler.Handle(
-            new GetAccountLedgerQuery(book.Id, account.Id, null, null, 1, 10),
+            new GetAccountLedgerQuery(book.Id, account.Id, firstAccountingDate, secondAccountingDate.AddDays(1), 1, 10),
             CancellationToken.None);
 
         Assert.Equal(account.Id, result.AccountId);
@@ -51,6 +51,8 @@ public sealed class GetAccountLedgerQueryHandlerTests
         Assert.Equal(book.Id, repository.FinancialBookId);
         Assert.Equal(account.Id, repository.AccountId);
         Assert.Equal(AccountNormalBalance.Debit, repository.NormalBalance);
+        Assert.Equal(firstAccountingDate, repository.From);
+        Assert.Equal(secondAccountingDate.AddDays(1), repository.To);
     }
 
     [Theory]
@@ -224,13 +226,15 @@ public sealed class GetAccountLedgerQueryHandlerTests
         public Guid FinancialBookId { get; private set; }
         public Guid AccountId { get; private set; }
         public AccountNormalBalance NormalBalance { get; private set; }
+        public DateOnly? From { get; private set; }
+        public DateOnly? To { get; private set; }
 
         public Task<AccountLedgerPage> GetPageAsync(
             Guid financialBookId,
             Guid accountId,
             AccountNormalBalance normalBalance,
-            DateTimeOffset? from,
-            DateTimeOffset? to,
+            DateOnly? from,
+            DateOnly? to,
             int pageNumber,
             int pageSize,
             CancellationToken cancellationToken)
@@ -239,6 +243,8 @@ public sealed class GetAccountLedgerQueryHandlerTests
             FinancialBookId = financialBookId;
             AccountId = accountId;
             NormalBalance = normalBalance;
+            From = from;
+            To = to;
             return Task.FromResult(page);
         }
     }

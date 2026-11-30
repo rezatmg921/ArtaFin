@@ -29,8 +29,8 @@ internal static class AccountLedgerEndpoints
         CancellationToken cancellationToken,
         int page = 1,
         int pageSize = 50,
-        DateTimeOffset? from = null,
-        DateTimeOffset? to = null)
+        DateOnly? from = null,
+        DateOnly? to = null)
     {
         var errors = new Dictionary<string, string[]>();
         if (page < 1)
