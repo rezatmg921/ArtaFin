@@ -364,5 +364,7 @@ public sealed class CashFlowAllocationApiTests
         decimal RemainingAmount,
         IReadOnlyList<object> Allocations);
 
+    private sealed record ValidationProblemResponse(Dictionary<string, string[]> Errors);
+
     private sealed record ProblemDetailsResponse(int? Status, string? Title, string? Detail);
 }
