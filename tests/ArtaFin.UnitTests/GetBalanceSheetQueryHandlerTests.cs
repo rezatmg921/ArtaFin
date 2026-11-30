@@ -153,8 +153,9 @@ public sealed class GetBalanceSheetQueryHandlerTests
         var result = await handler.Handle(
             new GetBalanceSheetQuery(book.Id, null), CancellationToken.None);
 
-        Assert.Equal(now, result.AsOf);
-        Assert.Equal(now, repository.LastAsOf);
+        var expectedAsOf = new DateTimeOffset(DateOnly.FromDateTime(now.UtcDateTime).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        Assert.Equal(expectedAsOf, result.AsOf);
+        Assert.Equal(expectedAsOf, repository.LastAsOf);
     }
 
     [Fact]
