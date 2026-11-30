@@ -108,6 +108,26 @@ public sealed class CashFlowAllocationApiTests
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
+    public async Task GetAllocationHistory_WithNonPositiveLineNumber_ReturnsValidationProblem(int lineNumber)
+    {
+        var ownerId = Guid.NewGuid();
+        var book = CreateBook(ownerId);
+        var allocationSet = CreateAllocationSet(book.Id, ownerId);
+        using var factory = new CashFlowAllocationApiFactory(book, allocationSet);
+        using var client = CreateAuthenticatedClient(factory, ownerId);
+
+        using var response = await client.GetAsync(
+            $"/api/financial-books/{book.Id}/journal-entries/{allocationSet.SourceJournalEntryId}/lines/{lineNumber}/cash-flow-allocations");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemResponse>();
+        Assert.NotNull(problem);
+        Assert.Contains("lineNumber", problem.Errors.Keys);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
     public async Task CreateDraft_WithNonPositiveLineNumber_ReturnsValidationProblem(int lineNumber)
     {
         var ownerId = Guid.NewGuid();
