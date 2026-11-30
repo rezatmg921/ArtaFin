@@ -17,6 +17,8 @@ public sealed class FinancialPeriodEventConfiguration : IEntityTypeConfiguration
         builder.Property(item => item.PerformedByUserId).IsRequired();
         builder.Property(item => item.OccurredAt).HasColumnType("datetimeoffset(7)").IsRequired();
         builder.Property(item => item.Reason).HasMaxLength(500);
+        builder.HasIndex(item => new { item.FinancialBookId, item.FinancialPeriodId })
+            .HasDatabaseName("IX_FinancialPeriodEvents_Book_Period");
         builder.HasIndex(item => new { item.FinancialPeriodId, item.OccurredAt })
             .HasDatabaseName("IX_FinancialPeriodEvents_Period_OccurredAt");
         builder.HasOne<FinancialPeriod>().WithMany().HasForeignKey(item => new { item.FinancialBookId, item.FinancialPeriodId })

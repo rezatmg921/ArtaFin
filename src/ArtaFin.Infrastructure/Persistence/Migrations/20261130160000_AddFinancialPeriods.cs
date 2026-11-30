@@ -61,6 +61,8 @@ public sealed class AddFinancialPeriods : Migration
 
         migrationBuilder.CreateIndex("IX_FinancialPeriods_Book_DateRange", "FinancialPeriods",
             new[] { "FinancialBookId", "StartDate", "EndDate" });
+        migrationBuilder.CreateIndex("IX_FinancialPeriodEvents_Book_Period", "FinancialPeriodEvents",
+            new[] { "FinancialBookId", "FinancialPeriodId" });
         migrationBuilder.CreateIndex("IX_FinancialPeriodEvents_Period_OccurredAt", "FinancialPeriodEvents",
             new[] { "FinancialPeriodId", "OccurredAt" });
     }

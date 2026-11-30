@@ -56,6 +56,7 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("PerformedByUserId").HasColumnType("uniqueidentifier");
                     b.Property<string>("Reason").HasMaxLength(500).HasColumnType("nvarchar(500)");
                     b.HasKey("Id");
+                    b.HasIndex("FinancialBookId", "FinancialPeriodId").HasDatabaseName("IX_FinancialPeriodEvents_Book_Period");
                     b.HasIndex("FinancialPeriodId", "OccurredAt").HasDatabaseName("IX_FinancialPeriodEvents_Period_OccurredAt");
                     b.ToTable("FinancialPeriodEvents", null, t =>
                         t.HasCheckConstraint("CK_FinancialPeriodEvents_Type_Valid", "[EventType] IN (1, 2)"));
