@@ -106,6 +106,27 @@ public sealed class CashFlowAllocationApiTests
     }
 
     [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public async Task CreateDraft_WithNonPositiveLineNumber_ReturnsValidationProblem(int lineNumber)
+    {
+        var ownerId = Guid.NewGuid();
+        var book = CreateBook(ownerId);
+        var allocationSet = CreateAllocationSet(book.Id, ownerId);
+        using var factory = new CashFlowAllocationApiFactory(book, allocationSet);
+        using var client = CreateAuthenticatedClient(factory, ownerId);
+
+        using var response = await client.PostAsync(
+            $"/api/financial-books/{book.Id}/journal-entries/{Guid.NewGuid()}/lines/{lineNumber}/cash-flow-allocations",
+            content: null);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemResponse>();
+        Assert.NotNull(problem);
+        Assert.Contains("lineNumber", problem.Errors.Keys);
+    }
+
+    [Theory]
     [MemberData(nameof(GetInvalidAllocationRequests))]
     public async Task AddAllocation_WithInvalidRequest_ReturnsValidationProblem(object request)
     {
