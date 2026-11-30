@@ -707,6 +707,73 @@ public sealed class CashFlowAllocationServiceIntegrationTests : IAsyncLifetime
         Assert.Equal(40m, persisted.RemainingAmount);
     }
 
+    [Fact]
+    public async Task AllocationAccess_DoesNotExposeDataAcrossFinancialBooks()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var ownerId = Guid.NewGuid();
+        var otherOwnerId = Guid.NewGuid();
+        var bookId = Guid.NewGuid();
+        var otherBookId = Guid.NewGuid();
+        var cashId = Guid.NewGuid();
+        var incomeId = Guid.NewGuid();
+        var entryId = Guid.NewGuid();
+
+        var cash = Account.Create(cashId, bookId, "1000", "Cash", AccountType.Asset, now);
+        cash.ConfigureCashFlowClassification(CashFlowAccountType.Cash);
+
+        await using (var setup = new ArtaFinDbContext(_options))
+        {
+            setup.FinancialBooks.AddRange(
+                FinancialBook.Create(bookId, ownerId, "Allocation tenant A", "USD", now),
+                FinancialBook.Create(otherBookId, otherOwnerId, "Allocation tenant B", "USD", now));
+            setup.Accounts.AddRange(
+                cash,
+                Account.Create(incomeId, bookId, "4000", "Income", AccountType.Income, now));
+            setup.JournalEntries.Add(JournalEntry.Post(
+                entryId, bookId, now, "Tenant isolation receipt",
+                [
+                    new JournalLine(cashId, PostingSide.Debit, new Money(100m, "USD")),
+                    new JournalLine(incomeId, PostingSide.Credit, new Money(100m, "USD"))
+                ]));
+            await setup.SaveChangesAsync();
+        }
+
+        ServiceProvider BuildProvider(Guid userId)
+        {
+            var configuration = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["ConnectionStrings:ArtaFin"] = _connectionString
+                })
+                .Build();
+            var services = new ServiceCollection();
+            services.AddApplication();
+            services.AddInfrastructure(configuration);
+            services.AddScoped<ICurrentUser>(_ => new TestCurrentUser(userId));
+            return services.BuildServiceProvider();
+        }
+
+        await using var ownerProvider = BuildProvider(ownerId);
+        await using var ownerScope = ownerProvider.CreateAsyncScope();
+        var ownerService = ownerScope.ServiceProvider.GetRequiredService<CashFlowAllocationService>();
+        var draft = await ownerService.CreateDraftAsync(bookId, entryId, 1, CancellationToken.None);
+
+        await using var otherOwnerProvider = BuildProvider(otherOwnerId);
+        await using var otherOwnerScope = otherOwnerProvider.CreateAsyncScope();
+        var otherOwnerService = otherOwnerScope.ServiceProvider.GetRequiredService<CashFlowAllocationService>();
+
+        await Assert.ThrowsAsync<JournalEntryAccessDeniedException>(() =>
+            otherOwnerService.GetAsync(bookId, draft.Id, CancellationToken.None));
+        await Assert.ThrowsAsync<JournalEntryAccessDeniedException>(() =>
+            otherOwnerService.GetHistoryAsync(bookId, entryId, 1, CancellationToken.None));
+
+        await Assert.ThrowsAsync<CashFlowAllocationSetNotFoundException>(() =>
+            ownerService.GetAsync(otherBookId, draft.Id, CancellationToken.None));
+        await Assert.ThrowsAsync<CashFlowSourceLineNotFoundException>(() =>
+            ownerService.GetHistoryAsync(otherBookId, entryId, 1, CancellationToken.None));
+    }
+
     public async Task DisposeAsync()
     {
         await using var context = new ArtaFinDbContext(_options);
