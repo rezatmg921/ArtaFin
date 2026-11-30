@@ -58,13 +58,58 @@ public sealed class GetCashFlowReconciliationQueryHandler(
             .Where(item => closingCashAccountIds.Contains(item.AccountId))
             .ToDictionary(item => item.AccountId);
 
-        // Use the union so accounts introduced during the period are not omitted.
-        var accounts = opening.Keys.Union(closing.Keys)
+        var periodCashLines = snapshot.Lines
+            .Where(line =>
+            {
+                var accountingDate = line.AccountingDate == default
+                    ? DateOnly.FromDateTime(line.PostedAt.UtcDateTime)
+                    : line.AccountingDate;
+                return accountingDate >= fromDate &&
+                       accountingDate < DateOnly.FromDateTime(query.To.UtcDateTime) &&
+                       IsCash(line.CashFlowAccountType) &&
+                       StringComparer.Ordinal.Equals(line.Currency, closingTrialBalance.Currency);
+            })
+            .ToArray();
+
+        var periodCashByAccount = periodCashLines
+            .GroupBy(line => line.AccountId)
+            .ToDictionary(
+                group => group.Key,
+                group => (
+                    Debits: group.Where(line => line.Side == PostingSide.Debit).Sum(line => line.Amount),
+                    Credits: group.Where(line => line.Side == PostingSide.Credit).Sum(line => line.Amount)));
+
+        var openingOnlyIds = openingCashAccountIds.Except(closingCashAccountIds);
+        var closingOnlyIds = closingCashAccountIds.Except(openingCashAccountIds);
+        var stableIds = openingCashAccountIds.Intersect(closingCashAccountIds);
+
+        var transitionIds = openingOnlyIds
+            .Union(closingOnlyIds)
+            .Union(periodCashByAccount.Keys.Except(stableIds))
+            .Union(snapshot.Lines
+                .Where(line =>
+                {
+                    var accountingDate = line.AccountingDate == default
+                        ? DateOnly.FromDateTime(line.PostedAt.UtcDateTime)
+                        : line.AccountingDate;
+                    return accountingDate >= fromDate &&
+                           accountingDate < DateOnly.FromDateTime(query.To.UtcDateTime) &&
+                           (IsCash(line.CashFlowAccountType) != IsCash(line.CashFlowAccountTypeAtOpening) ||
+                            IsCash(line.CashFlowAccountType) != IsCash(line.CashFlowAccountTypeAtClosing));
+                })
+                .Select(line => line.AccountId))
+            .ToHashSet();
+
+        var stableAccounts = stableIds
+            .Where(accountId => !transitionIds.Contains(accountId))
             .Select(accountId =>
             {
                 opening.TryGetValue(accountId, out var openingItem);
                 closing.TryGetValue(accountId, out var closingItem);
-                var current = closingItem ?? openingItem!;
+                var current = closingItem ?? openingItem;
+                if (current is null)
+                    return null;
+
                 return new CashFlowReconciliationAccountResult(
                     current.AccountId,
                     current.Code,
@@ -72,6 +117,31 @@ public sealed class GetCashFlowReconciliationQueryHandler(
                     (closingItem?.TotalDebits ?? 0m) - (openingItem?.TotalDebits ?? 0m),
                     (closingItem?.TotalCredits ?? 0m) - (openingItem?.TotalCredits ?? 0m));
             })
+            .Where(item => item is not null)
+            .Select(item => item!)
+            .ToArray();
+
+        var transitionAccounts = transitionIds
+            .Select(accountId =>
+            {
+                var line = snapshot.Lines.FirstOrDefault(item => item.AccountId == accountId);
+                if (line is null)
+                    return null;
+
+                periodCashByAccount.TryGetValue(accountId, out var movement);
+                return new CashFlowReconciliationAccountResult(
+                    accountId,
+                    line.AccountCode,
+                    line.AccountName,
+                    movement.Debits,
+                    movement.Credits);
+            })
+            .Where(item => item is not null)
+            .Select(item => item!)
+            .ToArray();
+
+        var accounts = stableAccounts
+            .Concat(transitionAccounts)
             .OrderBy(item => item.AccountCode, StringComparer.Ordinal)
             .ToArray();
 

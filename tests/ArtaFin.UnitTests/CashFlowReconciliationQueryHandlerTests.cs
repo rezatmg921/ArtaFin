@@ -121,6 +121,52 @@ public sealed class CashFlowReconciliationQueryHandlerTests
     }
 
     [Fact]
+    public async Task Handle_UsesMovementDateClassificationWhenAnAccountLeavesCashPopulationDuringPeriod()
+    {
+        var from = new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.Zero);
+        var to = from.AddMonths(1);
+        var accountId = Guid.NewGuid();
+        var account = Account(accountId, "1000", "Transitioning cash");
+        var openingLine = CashLine(accountId, "1000", from.AddDays(4)) with
+        {
+            Amount = 10m,
+            AccountingDate = new DateOnly(2026, 11, 5),
+            CashFlowAccountType = CashFlowAccountType.Cash,
+            CashFlowAccountTypeAtOpening = CashFlowAccountType.Cash,
+            CashFlowAccountTypeAtClosing = CashFlowAccountType.None
+        };
+        var afterReclassification = CashLine(accountId, "1000", from.AddDays(19)) with
+        {
+            Amount = 20m,
+            AccountingDate = new DateOnly(2026, 11, 20),
+            CashFlowAccountType = CashFlowAccountType.None,
+            CashFlowAccountTypeAtOpening = CashFlowAccountType.Cash,
+            CashFlowAccountTypeAtClosing = CashFlowAccountType.None
+        };
+        var sender = new TestSender(
+            Balance(from.AddDays(-1), account with { TotalDebits = 100m }),
+            Balance(to.AddDays(-1), account with { TotalDebits = 130m }),
+            CashFlow(from, to, 10m, 0m, false));
+        var repository = new TestCashFlowStatementReadRepository(
+            Snapshot(openingLine, afterReclassification),
+            preservePeriodClassifications: true);
+        var handler = new GetCashFlowReconciliationQueryHandler(sender, repository);
+
+        var result = await handler.Handle(
+            new GetCashFlowReconciliationQuery(Guid.NewGuid(), from, to), CancellationToken.None);
+
+        Assert.Equal(10m, result.CashAccountDebits);
+        Assert.Equal(0m, result.CashAccountCredits);
+        Assert.Equal(10m, result.ExternalCashInflowsFromTrialBalance);
+        Assert.Equal(0m, result.ReceiptsDifference);
+        var accountResult = Assert.Single(result.Accounts);
+        Assert.Equal(accountId, accountResult.AccountId);
+        Assert.Equal(10m, accountResult.Debits);
+        Assert.Equal(0m, accountResult.Credits);
+        Assert.False(result.IsReconciled);
+    }
+
+    [Fact]
     public async Task Handle_RejectsInvalidPeriod()
     {
         var instant = new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.Zero);
@@ -175,11 +221,31 @@ public sealed class CashFlowReconciliationQueryHandlerTests
             CashFlowAccountType.Cash, PostingSide.Debit, 1m, "USD");
 
     private sealed class TestCashFlowStatementReadRepository(
-        CashFlowStatementReadSnapshot snapshot) : ICashFlowStatementReadRepository
+        CashFlowStatementReadSnapshot snapshot,
+        bool preservePeriodClassifications = false) : ICashFlowStatementReadRepository
     {
         public Task<CashFlowStatementReadSnapshot> GetBeforeAsync(
             Guid financialBookId, DateTimeOffset to, CancellationToken cancellationToken) =>
             Task.FromResult(snapshot);
+
+        public Task<CashFlowStatementReadSnapshot> GetForPeriodAsync(
+            Guid financialBookId,
+            DateOnly fromDate,
+            DateTimeOffset to,
+            CancellationToken cancellationToken)
+        {
+            if (preservePeriodClassifications)
+                return Task.FromResult(snapshot);
+
+            return Task.FromResult(snapshot with
+            {
+                Lines = snapshot.Lines.Select(line => line with
+                {
+                    CashFlowAccountTypeAtOpening = line.CashFlowAccountType,
+                    CashFlowAccountTypeAtClosing = line.CashFlowAccountType
+                }).ToArray()
+            });
+        }
     }
 
     private sealed class TestSender(
