@@ -333,6 +333,97 @@ public sealed class CashFlowAllocationServiceIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ConcurrentAllocationsAcrossCashSourceLines_CannotOverAllocateSharedCounterpart()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var ownerId = Guid.NewGuid();
+        var bookId = Guid.NewGuid();
+        var firstCashId = Guid.NewGuid();
+        var secondCashId = Guid.NewGuid();
+        var incomeId = Guid.NewGuid();
+        var otherIncomeId = Guid.NewGuid();
+        var entryId = Guid.NewGuid();
+
+        var firstCash = Account.Create(firstCashId, bookId, "1000", "Cash A", AccountType.Asset, now);
+        firstCash.ConfigureCashFlowClassification(CashFlowAccountType.Cash);
+        var secondCash = Account.Create(secondCashId, bookId, "1010", "Cash B", AccountType.Asset, now);
+        secondCash.ConfigureCashFlowClassification(CashFlowAccountType.Cash);
+
+        await using (var setup = new ArtaFinDbContext(_options))
+        {
+            setup.FinancialBooks.Add(FinancialBook.Create(bookId, ownerId, "Concurrent shared counterpart test", "USD", now));
+            setup.Accounts.AddRange(
+                firstCash,
+                secondCash,
+                Account.Create(incomeId, bookId, "4000", "Shared income", AccountType.Income, now),
+                Account.Create(otherIncomeId, bookId, "4010", "Other income", AccountType.Income, now));
+            setup.JournalEntries.Add(JournalEntry.Post(
+                entryId, bookId, now, "Concurrent allocations from separate cash lines",
+                [
+                    new JournalLine(firstCashId, PostingSide.Debit, new Money(100m, "USD")),
+                    new JournalLine(secondCashId, PostingSide.Debit, new Money(100m, "USD")),
+                    new JournalLine(incomeId, PostingSide.Credit, new Money(150m, "USD")),
+                    new JournalLine(otherIncomeId, PostingSide.Credit, new Money(50m, "USD"))
+                ]));
+            await setup.SaveChangesAsync();
+        }
+
+        var services = new ServiceCollection();
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:ArtaFin"] = _connectionString
+            })
+            .Build();
+        services.AddApplication();
+        services.AddInfrastructure(configuration);
+        services.AddScoped<ICurrentUser>(_ => new TestCurrentUser(ownerId));
+
+        await using var provider = services.BuildServiceProvider();
+        await using var setupScope = provider.CreateAsyncScope();
+        var setupService = setupScope.ServiceProvider.GetRequiredService<CashFlowAllocationService>();
+
+        var firstDraft = await setupService.CreateDraftAsync(bookId, entryId, 1, CancellationToken.None);
+        var secondDraft = await setupService.CreateDraftAsync(bookId, entryId, 2, CancellationToken.None);
+
+        async Task<bool> TryAllocateAsync(Guid allocationSetId)
+        {
+            await using var scope = provider.CreateAsyncScope();
+            var service = scope.ServiceProvider.GetRequiredService<CashFlowAllocationService>();
+            try
+            {
+                await service.AddAllocationAsync(
+                    bookId, allocationSetId,
+                    new AddCashFlowAllocationInput(100m, CashFlowActivity.Operating,
+                        "CUSTOMER_RECEIPTS", 3, null),
+                    CancellationToken.None);
+                return true;
+            }
+            catch (DomainException)
+            {
+                return false;
+            }
+        }
+
+        var outcomes = await Task.WhenAll(
+            TryAllocateAsync(firstDraft.Id),
+            TryAllocateAsync(secondDraft.Id));
+
+        Assert.Single(outcomes, succeeded => succeeded);
+        Assert.Single(outcomes, succeeded => !succeeded);
+
+        var firstPersisted = await setupService.GetAsync(bookId, firstDraft.Id, CancellationToken.None);
+        var secondPersisted = await setupService.GetAsync(bookId, secondDraft.Id, CancellationToken.None);
+        Assert.Equal(100m, firstPersisted.AllocatedAmount + secondPersisted.AllocatedAmount);
+        Assert.Contains(
+            new[] { firstPersisted.AllocatedAmount, secondPersisted.AllocatedAmount },
+            amount => amount == 100m);
+        Assert.Contains(
+            new[] { firstPersisted.AllocatedAmount, secondPersisted.AllocatedAmount },
+            amount => amount == 0m);
+    }
+
+    [Fact]
     public async Task ConcurrentAllocations_CannotOverAllocateOneSourceLine()
     {
         var now = DateTimeOffset.UtcNow;
