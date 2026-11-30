@@ -18,8 +18,8 @@ public sealed class CashFlowReconciliationQueryHandlerTests
         var accountId = Guid.NewGuid();
         var account = Account(accountId, "1000", "Cash");
         var sender = new TestSender(
-            Balance(from.AddTicks(-1), account with { TotalDebits = 100m, TotalCredits = 100m }),
-            Balance(to.AddTicks(-1), account with { TotalDebits = 150m, TotalCredits = 150m }),
+            Balance(from.AddDays(-1), account with { TotalDebits = 100m, TotalCredits = 100m }),
+            Balance(to.AddDays(-1), account with { TotalDebits = 150m, TotalCredits = 150m }),
             CashFlow(from, to, 35m, 35m, true,
                 Transfer(7m), Transfer(8m)));
         var repository = new TestCashFlowStatementReadRepository(Snapshot(
@@ -38,7 +38,7 @@ public sealed class CashFlowReconciliationQueryHandlerTests
         Assert.Equal(0m, result.ReceiptsDifference);
         Assert.Equal(0m, result.PaymentsDifference);
         Assert.Equal(to, result.TrialBalanceAsOf);
-        Assert.Equal(new[] { from.AddTicks(-1), to.AddTicks(-1) }, sender.TrialBalanceCutoffs);
+        Assert.Equal(new[] { from.AddDays(-1), to.AddDays(-1) }, sender.TrialBalanceCutoffs);
     }
 
     [Fact]
@@ -51,8 +51,8 @@ public sealed class CashFlowReconciliationQueryHandlerTests
         var cash = Account(cashId, "1000", "Cash");
         var bank = Account(bankId, "1001", "Bank");
         var sender = new TestSender(
-            Balance(from.AddTicks(-1), cash with { TotalDebits = 10m, TotalCredits = 10m }),
-            Balance(to.AddTicks(-1),
+            Balance(from.AddDays(-1), cash with { TotalDebits = 10m, TotalCredits = 10m }),
+            Balance(to.AddDays(-1),
                 cash with { TotalDebits = 40m, TotalCredits = 40m },
                 bank with { TotalDebits = 20m, TotalCredits = 20m }),
             CashFlow(from, to, 40m, 40m, true, Transfer(10m)));
@@ -80,8 +80,8 @@ public sealed class CashFlowReconciliationQueryHandlerTests
         var accountId = Guid.NewGuid();
         var account = Account(accountId, "1000", "Cash");
         var sender = new TestSender(
-            Balance(from.AddTicks(-1), account),
-            Balance(to.AddTicks(-1), account with { TotalDebits = 50m, TotalCredits = 45m }),
+            Balance(from.AddDays(-1), account),
+            Balance(to.AddDays(-1), account with { TotalDebits = 50m, TotalCredits = 45m }),
             CashFlow(from, to, 44m, 39m, false, Transfer(5m)));
         var repository = new TestCashFlowStatementReadRepository(Snapshot(
             CashLine(accountId, "1000", from.AddDays(1))));
@@ -105,8 +105,8 @@ public sealed class CashFlowReconciliationQueryHandlerTests
         var accountId = Guid.NewGuid();
         var account = Account(accountId, "1000", "Cash");
         var sender = new TestSender(
-            Balance(from.AddTicks(-1), account),
-            Balance(to.AddTicks(-1), account with { TotalDebits = 50m, TotalCredits = 50m }),
+            Balance(from.AddDays(-1), account),
+            Balance(to.AddDays(-1), account with { TotalDebits = 50m, TotalCredits = 50m }),
             CashFlow(from, to, 45m, 45m, false, Transfer(5m)));
         var repository = new TestCashFlowStatementReadRepository(Snapshot(
             CashLine(accountId, "1000", from.AddDays(1))));
