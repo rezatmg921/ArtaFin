@@ -161,6 +161,7 @@ public sealed class CashFlowReconciliationQueryHandlerTests
 
     private static CashFlowInternalTransferResult Transfer(decimal amount) =>
         new(Guid.NewGuid(), new DateTimeOffset(2026, 11, 10, 0, 0, 0, TimeSpan.Zero),
+            new DateOnly(2026, 11, 10),
             "Internal transfer", "1000", "Cash", "1001", "Bank", amount, "USD");
 
     private static CashFlowStatementReadSnapshot Snapshot(
