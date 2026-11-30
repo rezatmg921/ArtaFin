@@ -16,6 +16,9 @@ internal sealed class ChangesInEquityReadRepository(ArtaFinDbContext dbContext)
         DateTimeOffset to,
         CancellationToken cancellationToken)
     {
+        var fromDate = DateOnly.FromDateTime(from.UtcDateTime);
+        var toDate = DateOnly.FromDateTime(to.UtcDateTime);
+
         var accounts = await dbContext.Accounts
             .AsNoTracking()
             .Where(account =>
