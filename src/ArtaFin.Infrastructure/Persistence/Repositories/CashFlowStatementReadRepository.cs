@@ -1,7 +1,6 @@
 using ArtaFin.Application.Abstractions.Persistence;
 using ArtaFin.Domain.Finance;
 using Microsoft.EntityFrameworkCore;
-using ArtaFin.Infrastructure.Persistence.Queries;
 
 namespace ArtaFin.Infrastructure.Persistence.Repositories;
 
