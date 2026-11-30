@@ -174,7 +174,19 @@ public sealed class GetGeneralLedgerReconciliationQueryHandlerTests
             new FakeFinancialBookRepository(book),
             changesRepository,
             trialBalanceRepository,
+            new FakeUnitOfWork(),
             TimeProvider.System);
+
+    private sealed class FakeUnitOfWork : IUnitOfWork
+    {
+        public Task<int> SaveChangesAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(0);
+
+        public Task ExecuteInTransactionAsync(
+            Func<CancellationToken, Task> operation,
+            CancellationToken cancellationToken) =>
+            operation(cancellationToken);
+    }
 
     private sealed class TestCurrentUser(Guid userId) : ICurrentUser
     {
