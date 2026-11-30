@@ -497,10 +497,13 @@ public sealed class ArtaFinDbContext(
     private void EnsureNewAccountClassificationBaselines()
     {
         ChangeTracker.DetectChanges();
-        foreach (var accountEntry in ChangeTracker.Entries<Account>()
-                     .Where(entry => entry.State == EntityState.Added))
+        var addedAccounts = ChangeTracker.Entries<Account>()
+            .Where(entry => entry.State == EntityState.Added)
+            .Select(entry => entry.Entity)
+            .ToArray();
+
+        foreach (var account in addedAccounts)
         {
-            var account = accountEntry.Entity;
             var alreadyTracked = ChangeTracker.Entries<AccountCashFlowClassification>()
                 .Any(entry => entry.Entity.AccountId == account.Id);
             if (!alreadyTracked)

@@ -119,7 +119,12 @@ public sealed class CashFlowStatementQueryHandlerTests
             "Equipment acquired through finance lease", 125_000m, "USD",
             CashFlowActivity.Investing, "ASSET_ACQUIRED_THROUGH_LEASE", "No cash paid at commencement")
         { AccountingDate = DateOnly.FromDateTime(from.AddDays(4).UtcDateTime) };
-        var afterPeriod = disclosure with { Id = Guid.NewGuid(), PostedAt = to };
+        var afterPeriod = disclosure with
+        {
+            Id = Guid.NewGuid(),
+            PostedAt = to,
+            AccountingDate = DateOnly.FromDateTime(to.UtcDateTime)
+        };
         var snapshot = new CashFlowStatementReadSnapshot([], [], [], [disclosure, afterPeriod]);
         var handler = CreateHandler(ownerId, book, snapshot);
 
