@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -42,7 +43,7 @@ public sealed class BalanceSheetApiTests
         using var client = CreateAuthenticatedClient(factory, ownerId);
 
         using var response = await client.GetAsync(
-            $"/api/financial-books/{book.Id}/reports/balance-sheet?asOf={asOf:yyyy-MM-dd}");
+            $"/api/financial-books/{book.Id}/reports/balance-sheet?asOf={asOf.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var payload = await response.Content.ReadFromJsonAsync<BalanceSheetResponse>();
