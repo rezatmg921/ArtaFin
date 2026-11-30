@@ -28,6 +28,7 @@ Cash inflows are derived from debit-side cash/cash-equivalent lines; outflows ar
 - Only the current Finalized allocation version is used. Superseded versions are excluded.
 - A cash/cash-equivalent line must have a finalized allocation that fully equals its source amount, unless the journal entry consists exclusively of cash/cash-equivalent lines. Classification is resolved from immutable account history at the line's `AccountingDate`.
 - Journal entries consisting exclusively of cash/cash-equivalent lines are treated as internal movements and excluded from activity totals.
+- For a multi-line internal-transfer journal entry, the report pairs credit-side source accounts with debit-side destination accounts deterministically by journal line number and splits amounts as needed. This pairing is a presentation-level allocation only: the journal entry itself does not store explicit source-to-destination relationships when multiple accounts exist on both sides. Account-level and total transferred amounts remain preserved.
 - Cash lines in mixed cash/non-cash entries require explicit finalized allocation. Missing or Draft-only allocations are returned as exceptions and are not silently classified as Operating.
 - Finalized allocations are checked again for a valid opposite-side, non-cash counterpart.
 - Amounts in a currency other than the financial book base currency are not converted or added to base-currency totals. They are returned as `UNSUPPORTED_CURRENCY` exceptions; FX translation is not implemented.

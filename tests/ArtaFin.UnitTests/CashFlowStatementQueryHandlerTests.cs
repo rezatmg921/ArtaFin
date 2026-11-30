@@ -75,6 +75,50 @@ public sealed class CashFlowStatementQueryHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ReportsMultiLineInternalTransfersWithoutLosingAnyCashMovement()
+    {
+        var ownerId = Guid.NewGuid();
+        var bookId = Guid.NewGuid();
+        var from = new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.Zero);
+        var to = from.AddMonths(1);
+        var book = FinancialBook.Create(bookId, ownerId, "Multi-line internal transfer", "USD", from.AddDays(-1));
+
+        // Two source cash accounts fund two destination cash accounts.
+        // Journal lines do not encode explicit source/destination pairings.
+        var transfer = Entry(Guid.NewGuid(), from.AddDays(4), "Multi-line cash transfer",
+            Line(1, "1010", "Bank A", CashFlowAccountType.Cash, PostingSide.Debit, 50m),
+            Line(2, "1020", "Bank B", CashFlowAccountType.Cash, PostingSide.Debit, 50m),
+            Line(3, "1000", "Cash A", CashFlowAccountType.Cash, PostingSide.Credit, 70m),
+            Line(4, "1030", "Cash B", CashFlowAccountType.Cash, PostingSide.Credit, 30m));
+
+        var handler = CreateHandler(ownerId, book,
+            new CashFlowStatementReadSnapshot(transfer, [], [], []));
+
+        var result = await handler.Handle(
+            new GetCashFlowStatementQuery(bookId, from, to), CancellationToken.None);
+
+        Assert.True(result.IsReconciled);
+        Assert.Empty(result.Exceptions);
+        Assert.Empty(result.Categories);
+        Assert.Equal(0m, result.NetIncreaseDecrease);
+
+        Assert.Equal(3, result.InternalCashTransfers.Count);
+        Assert.Equal(100m, result.InternalCashTransfers.Sum(item => item.Amount));
+
+        var sourceTotals = result.InternalCashTransfers
+            .GroupBy(item => item.FromAccountCode)
+            .ToDictionary(group => group.Key, group => group.Sum(item => item.Amount));
+        Assert.Equal(70m, sourceTotals["1000"]);
+        Assert.Equal(30m, sourceTotals["1030"]);
+
+        var destinationTotals = result.InternalCashTransfers
+            .GroupBy(item => item.ToAccountCode)
+            .ToDictionary(group => group.Key, group => group.Sum(item => item.Amount));
+        Assert.Equal(50m, destinationTotals["1010"]);
+        Assert.Equal(50m, destinationTotals["1020"]);
+    }
+
+    [Fact]
     public async Task Handle_ReportsDraftAllocationAsExceptionAndDoesNotIncludeItInCashFlows()
     {
         var ownerId = Guid.NewGuid();
