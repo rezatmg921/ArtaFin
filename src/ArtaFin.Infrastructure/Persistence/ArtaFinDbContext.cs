@@ -34,6 +34,8 @@ public sealed class ArtaFinDbContext(
     public DbSet<FinancialObligationPayment> FinancialObligationPayments => Set<FinancialObligationPayment>();
     public DbSet<FinancialObligationPaymentAllocation> FinancialObligationPaymentAllocations => Set<FinancialObligationPaymentAllocation>();
     public DbSet<FinancialBook> FinancialBooks => Set<FinancialBook>();
+    public DbSet<FinancialPeriod> FinancialPeriods => Set<FinancialPeriod>();
+    public DbSet<FinancialPeriodEvent> FinancialPeriodEvents => Set<FinancialPeriodEvent>();
     public DbSet<FinancialBookMember> FinancialBookMembers => Set<FinancialBookMember>();
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<AccountCashFlowClassification> AccountCashFlowClassifications => Set<AccountCashFlowClassification>();
@@ -60,6 +62,8 @@ public sealed class ArtaFinDbContext(
         modelBuilder.Entity<FinancialObligationPayment>();
         modelBuilder.Entity<FinancialObligationPaymentAllocation>();
         modelBuilder.Entity<FinancialBook>();
+        modelBuilder.Entity<FinancialPeriod>();
+        modelBuilder.Entity<FinancialPeriodEvent>();
         modelBuilder.Entity<FinancialBookMember>();
         modelBuilder.Entity<Account>();
         modelBuilder.Entity<AccountCashFlowClassification>();
@@ -85,6 +89,8 @@ public sealed class ArtaFinDbContext(
         modelBuilder.ApplyConfiguration(new FinancialObligationPaymentConfiguration());
         modelBuilder.ApplyConfiguration(new FinancialObligationPaymentAllocationConfiguration());
         modelBuilder.ApplyConfiguration(new FinancialBookConfiguration());
+        modelBuilder.ApplyConfiguration(new FinancialPeriodConfiguration());
+        modelBuilder.ApplyConfiguration(new FinancialPeriodEventConfiguration());
         modelBuilder.ApplyConfiguration(new FinancialBookMemberConfiguration());
         modelBuilder.ApplyConfiguration(new AccountConfiguration());
         modelBuilder.ApplyConfiguration(new AccountCashFlowClassificationConfiguration());

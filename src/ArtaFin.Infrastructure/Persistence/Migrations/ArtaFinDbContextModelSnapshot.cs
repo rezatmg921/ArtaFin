@@ -22,6 +22,45 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("ArtaFin.Domain.Finance.FinancialPeriod", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uniqueidentifier");
+                    b.Property<DateTimeOffset?>("ClosedAt").HasColumnType("datetimeoffset(7)");
+                    b.Property<Guid?>("ClosedByUserId").HasColumnType("uniqueidentifier");
+                    b.Property<DateTimeOffset>("CreatedAt").HasColumnType("datetimeoffset(7)");
+                    b.Property<DateOnly>("EndDate").HasColumnType("date");
+                    b.Property<Guid>("FinancialBookId").HasColumnType("uniqueidentifier");
+                    b.Property<string>("Name").IsRequired().HasMaxLength(100).HasColumnType("nvarchar(100)");
+                    b.Property<DateTimeOffset?>("ReopenedAt").HasColumnType("datetimeoffset(7)");
+                    b.Property<Guid?>("ReopenedByUserId").HasColumnType("uniqueidentifier");
+                    b.Property<string>("ReopenReason").HasMaxLength(500).HasColumnType("nvarchar(500)");
+                    b.Property<DateOnly>("StartDate").HasColumnType("date");
+                    b.Property<byte>("Status").HasColumnType("tinyint");
+                    b.HasKey("Id");
+                    b.HasAlternateKey("FinancialBookId", "Id").HasName("AK_FinancialPeriods_FinancialBookId_Id");
+                    b.HasIndex("FinancialBookId", "StartDate", "EndDate").HasDatabaseName("IX_FinancialPeriods_Book_DateRange");
+                    b.ToTable("FinancialPeriods", null, t =>
+                    {
+                        t.HasCheckConstraint("CK_FinancialPeriods_DateRange", "[EndDate] >= [StartDate]");
+                        t.HasCheckConstraint("CK_FinancialPeriods_Status_Valid", "[Status] IN (1, 2)");
+                    });
+                });
+
+            modelBuilder.Entity("ArtaFin.Domain.Finance.FinancialPeriodEvent", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uniqueidentifier");
+                    b.Property<byte>("EventType").HasColumnType("tinyint");
+                    b.Property<Guid>("FinancialBookId").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("FinancialPeriodId").HasColumnType("uniqueidentifier");
+                    b.Property<DateTimeOffset>("OccurredAt").HasColumnType("datetimeoffset(7)");
+                    b.Property<Guid>("PerformedByUserId").HasColumnType("uniqueidentifier");
+                    b.Property<string>("Reason").HasMaxLength(500).HasColumnType("nvarchar(500)");
+                    b.HasKey("Id");
+                    b.HasIndex("FinancialPeriodId", "OccurredAt").HasDatabaseName("IX_FinancialPeriodEvents_Period_OccurredAt");
+                    b.ToTable("FinancialPeriodEvents", null, t =>
+                        t.HasCheckConstraint("CK_FinancialPeriodEvents_Type_Valid", "[EventType] IN (1, 2)"));
+                });
+
             modelBuilder.Entity("ArtaFin.Domain.Finance.Account", b =>
                 {
                     b.Property<Guid>("Id")
@@ -718,6 +757,19 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_FinancialBookMembers_Role_Valid", "[Role] IN (1, 2, 3)");
                         });
+                });
+
+            modelBuilder.Entity("ArtaFin.Domain.Finance.FinancialPeriod", b =>
+                {
+                    b.HasOne("ArtaFin.Domain.Finance.FinancialBook", null).WithMany()
+                        .HasForeignKey("FinancialBookId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                });
+
+            modelBuilder.Entity("ArtaFin.Domain.Finance.FinancialPeriodEvent", b =>
+                {
+                    b.HasOne("ArtaFin.Domain.Finance.FinancialPeriod", null).WithMany()
+                        .HasForeignKey("FinancialBookId", "FinancialPeriodId")
+                        .HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired();
                 });
 
             modelBuilder.Entity("ArtaFin.Domain.Finance.JournalEntry", b =>
