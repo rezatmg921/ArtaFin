@@ -249,6 +249,98 @@ public sealed class CashFlowAllocationServiceIntegrationTests : IAsyncLifetime
 
 
     [Fact]
+    public async Task AllocationAccess_RejectsViewerAndRevokedAccountant()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var ownerId = Guid.NewGuid();
+        var viewerId = Guid.NewGuid();
+        var revokedAccountantId = Guid.NewGuid();
+        var bookId = Guid.NewGuid();
+        var cashId = Guid.NewGuid();
+        var incomeId = Guid.NewGuid();
+        var entryId = Guid.NewGuid();
+
+        var cash = Account.Create(cashId, bookId, "1000", "Cash", AccountType.Asset, now);
+        cash.ConfigureCashFlowClassification(CashFlowAccountType.Cash);
+
+        await using (var setup = new ArtaFinDbContext(_options))
+        {
+            setup.FinancialBooks.Add(FinancialBook.Create(
+                bookId, ownerId, "Cash-flow allocation authorization", "USD", now));
+            setup.Users.AddRange(
+                ArtaFin.Domain.Security.AppUser.Register(viewerId, "cash-flow-viewer@example.com", now),
+                ArtaFin.Domain.Security.AppUser.Register(revokedAccountantId, "cash-flow-revoked@example.com", now));
+            setup.FinancialBookMembers.AddRange(
+                FinancialBookMember.Grant(
+                    Guid.NewGuid(), bookId, viewerId, FinancialBookRole.Viewer, now),
+                CreateRevokedAccountant(bookId, revokedAccountantId, now));
+            setup.Accounts.AddRange(
+                cash,
+                Account.Create(incomeId, bookId, "4000", "Income", AccountType.Income, now));
+            setup.JournalEntries.Add(JournalEntry.Post(
+                entryId, bookId, now, "Authorization test",
+                [
+                    new JournalLine(cashId, PostingSide.Debit, new Money(100m, "USD")),
+                    new JournalLine(incomeId, PostingSide.Credit, new Money(100m, "USD"))
+                ]));
+            await setup.SaveChangesAsync();
+        }
+
+        ServiceProvider BuildProvider(Guid userId)
+        {
+            var configuration = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["ConnectionStrings:ArtaFin"] = _connectionString
+                })
+                .Build();
+            var services = new ServiceCollection();
+            services.AddApplication();
+            services.AddInfrastructure(configuration);
+            services.AddScoped<ICurrentUser>(_ => new TestCurrentUser(userId));
+            return services.BuildServiceProvider();
+        }
+
+        await using var ownerProvider = BuildProvider(ownerId);
+        await using var ownerScope = ownerProvider.CreateAsyncScope();
+        var ownerService = ownerScope.ServiceProvider.GetRequiredService<CashFlowAllocationService>();
+        var draft = await ownerService.CreateDraftAsync(bookId, entryId, 1, CancellationToken.None);
+
+        await using var viewerProvider = BuildProvider(viewerId);
+        await using var viewerScope = viewerProvider.CreateAsyncScope();
+        var viewerService = viewerScope.ServiceProvider.GetRequiredService<CashFlowAllocationService>();
+
+        await Assert.ThrowsAsync<JournalEntryAccessDeniedException>(() =>
+            viewerService.GetAsync(bookId, draft.Id, CancellationToken.None));
+        await Assert.ThrowsAsync<JournalEntryAccessDeniedException>(() =>
+            viewerService.AddAllocationAsync(
+                bookId, draft.Id,
+                new AddCashFlowAllocationInput(100m, CashFlowActivity.Operating,
+                    "CUSTOMER_RECEIPTS", 2, null),
+                CancellationToken.None));
+        await Assert.ThrowsAsync<JournalEntryAccessDeniedException>(() =>
+            viewerService.GetHistoryAsync(bookId, entryId, 1, CancellationToken.None));
+
+        await using var revokedProvider = BuildProvider(revokedAccountantId);
+        await using var revokedScope = revokedProvider.CreateAsyncScope();
+        var revokedService = revokedScope.ServiceProvider.GetRequiredService<CashFlowAllocationService>();
+
+        await Assert.ThrowsAsync<JournalEntryAccessDeniedException>(() =>
+            revokedService.CreateDraftAsync(bookId, entryId, 2, CancellationToken.None));
+    }
+
+    private static FinancialBookMember CreateRevokedAccountant(
+        Guid bookId,
+        Guid userId,
+        DateTimeOffset now)
+    {
+        var member = FinancialBookMember.Grant(
+            Guid.NewGuid(), bookId, userId, FinancialBookRole.Accountant, now.AddMinutes(-10));
+        member.Revoke(now.AddMinutes(-1));
+        return member;
+    }
+
+    [Fact]
     public async Task RemovingOrCancellingDraftReleasesCapacity_ButRevisionDraftKeepsFinalizedCapacityReserved()
     {
         var now = DateTimeOffset.UtcNow;
