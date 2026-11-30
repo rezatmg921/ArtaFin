@@ -35,7 +35,7 @@ public sealed class TrialBalanceApiTests
         using var client = CreateAuthenticatedClient(factory, ownerId);
 
         using var response = await client.GetAsync(
-            $"/api/financial-books/{book.Id}/reports/trial-balance?asOf={asOf:yyyy-MM-dd}");
+            $"/api/financial-books/{book.Id}/reports/trial-balance?asOf={asOf.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)}");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var payload = await response.Content.ReadFromJsonAsync<TrialBalanceResponse>();

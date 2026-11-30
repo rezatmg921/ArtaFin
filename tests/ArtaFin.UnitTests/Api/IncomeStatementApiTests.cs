@@ -37,7 +37,7 @@ public sealed class IncomeStatementApiTests
         using var client = CreateAuthenticatedClient(factory, ownerId);
 
         using var response = await client.GetAsync(
-            $"/api/financial-books/{book.Id}/reports/income-statement?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}");
+            $"/api/financial-books/{book.Id}/reports/income-statement?from={from.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)}&to={to.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)}");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var payload = await response.Content.ReadFromJsonAsync<IncomeStatementResponse>();
@@ -64,7 +64,7 @@ public sealed class IncomeStatementApiTests
         using var client = CreateAuthenticatedClient(factory, ownerId);
 
         using var response = await client.GetAsync(
-            $"/api/financial-books/{book.Id}/reports/income-statement?from=2026-11-17T00:00:00Z&to=2026-11-17T00:00:00Z");
+            $"/api/financial-books/{book.Id}/reports/income-statement?from=2026-11-17&to=2026-11-17");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal(0, repository.Calls);
