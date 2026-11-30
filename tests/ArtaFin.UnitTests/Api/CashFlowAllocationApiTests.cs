@@ -105,6 +105,85 @@ public sealed class CashFlowAllocationApiTests
         Assert.Equal("Financial book not found", problem.Title);
     }
 
+    [Theory]
+    [MemberData(nameof(GetInvalidAllocationRequests))]
+    public async Task AddAllocation_WithInvalidRequest_ReturnsValidationProblem(object request)
+    {
+        var ownerId = Guid.NewGuid();
+        var book = CreateBook(ownerId);
+        var allocationSet = CreateAllocationSet(book.Id, ownerId);
+        using var factory = new CashFlowAllocationApiFactory(book, allocationSet);
+        using var client = CreateAuthenticatedClient(factory, ownerId);
+
+        using var response = await client.PostAsJsonAsync(
+            $"/api/financial-books/{book.Id}/cash-flow-allocations/{allocationSet.Id}/items",
+            request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemResponse>();
+        Assert.NotNull(problem);
+        Assert.NotEmpty(problem.Errors);
+    }
+
+    public static IEnumerable<object[]> GetInvalidAllocationRequests()
+    {
+        yield return
+        [
+            new
+            {
+                amount = 0m,
+                activity = "Operating",
+                category = "ValidCategory",
+                counterpartLineNumber = 2,
+                memo = (string?)null
+            }
+        ];
+        yield return
+        [
+            new
+            {
+                amount = 10m,
+                activity = "Other",
+                category = "ValidCategory",
+                counterpartLineNumber = 2,
+                memo = (string?)null
+            }
+        ];
+        yield return
+        [
+            new
+            {
+                amount = 10m,
+                activity = "Operating",
+                category = "invalid-category",
+                counterpartLineNumber = 2,
+                memo = (string?)null
+            }
+        ];
+        yield return
+        [
+            new
+            {
+                amount = 10m,
+                activity = "Operating",
+                category = "ValidCategory",
+                counterpartLineNumber = 0,
+                memo = (string?)null
+            }
+        ];
+        yield return
+        [
+            new
+            {
+                amount = 10m,
+                activity = "Operating",
+                category = "ValidCategory",
+                counterpartLineNumber = 2,
+                memo = new string('x', CashFlowAllocationSet.MaxMemoLength + 1)
+            }
+        ];
+    }
+
     private static HttpClient CreateAuthenticatedClient(
         CashFlowAllocationApiFactory factory,
         Guid userId)
