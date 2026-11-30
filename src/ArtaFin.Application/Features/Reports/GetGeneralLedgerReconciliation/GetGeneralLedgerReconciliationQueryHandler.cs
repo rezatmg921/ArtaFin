@@ -11,6 +11,7 @@ public sealed class GetGeneralLedgerReconciliationQueryHandler(
     IFinancialBookRepository financialBookRepository,
     IChangesInEquityReadRepository changesInEquityReadRepository,
     ITrialBalanceReadRepository trialBalanceReadRepository,
+    IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
     : IRequestHandler<GetGeneralLedgerReconciliationQuery, GeneralLedgerReconciliationResult>
 {
@@ -41,77 +42,86 @@ public sealed class GetGeneralLedgerReconciliationQueryHandler(
                 throw new FinancialBookAccessDeniedException();
         }
 
-        var changes = await changesInEquityReadRepository.GetPeriodAsync(
-            book.Id, query.From, query.To, cancellationToken);
+        // Both read models must observe one consistent database snapshot. The
+        // infrastructure unit of work uses SERIALIZABLE isolation for this operation.
+        GeneralLedgerReconciliationResult? result = null;
+        await unitOfWork.ExecuteInTransactionAsync(async transactionToken =>
+        {
+            var changes = await changesInEquityReadRepository.GetPeriodAsync(
+                book.Id, query.From, query.To, transactionToken);
 
-        var trialBalance = await trialBalanceReadRepository.GetBeforeAsync(
-            book.Id, query.To, cancellationToken);
+            var trialBalance = await trialBalanceReadRepository.GetBeforeAsync(
+                book.Id, query.To, transactionToken);
 
-        var ledgerByAccountId = trialBalance.ToDictionary(account => account.AccountId);
+            var ledgerByAccountId = trialBalance.ToDictionary(account => account.AccountId);
 
-        var equityAccounts = changes.Accounts
-            .Where(account => account.Type == AccountType.Equity)
-            .Select(account =>
-            {
-                var ledgerBalance = ledgerByAccountId.TryGetValue(
-                    account.AccountId, out var ledgerAccount)
-                    ? GetSignedBalance(ledgerAccount)
-                    : 0m;
-                var expectedBalance = account.ClosingCredits - account.ClosingDebits;
-                var difference = expectedBalance - ledgerBalance;
+            var equityAccounts = changes.Accounts
+                .Where(account => account.Type == AccountType.Equity)
+                .Select(account =>
+                {
+                    var ledgerBalance = ledgerByAccountId.TryGetValue(
+                        account.AccountId, out var ledgerAccount)
+                        ? GetSignedBalance(ledgerAccount)
+                        : 0m;
+                    var expectedBalance = account.ClosingCredits - account.ClosingDebits;
+                    var difference = expectedBalance - ledgerBalance;
 
-                return new GeneralLedgerReconciliationAccountResult(
-                    account.AccountId,
-                    account.Code,
-                    account.Name,
-                    expectedBalance,
-                    ledgerBalance,
-                    difference,
-                    difference == 0m);
-            })
-            .OrderBy(account => account.AccountCode, StringComparer.Ordinal)
-            .ToArray();
+                    return new GeneralLedgerReconciliationAccountResult(
+                        account.AccountId,
+                        account.Code,
+                        account.Name,
+                        expectedBalance,
+                        ledgerBalance,
+                        difference,
+                        difference == 0m);
+                })
+                .OrderBy(account => account.AccountCode, StringComparer.Ordinal)
+                .ToArray();
 
-        var expectedEquity = equityAccounts.Sum(account => account.ExpectedBalance);
-        var ledgerEquity = trialBalance
-            .Where(account => account.Type == AccountType.Equity)
-            .Sum(GetSignedBalance);
+            var expectedEquity = equityAccounts.Sum(account => account.ExpectedBalance);
+            var ledgerEquity = trialBalance
+                .Where(account => account.Type == AccountType.Equity)
+                .Sum(GetSignedBalance);
 
-        var ledgerUnclosedNetIncome = trialBalance
-            .Where(account => account.Type is AccountType.Income or AccountType.Expense)
-            .Sum(account => account.TotalCredits - account.TotalDebits);
+            var ledgerUnclosedNetIncome = trialBalance
+                .Where(account => account.Type is AccountType.Income or AccountType.Expense)
+                .Sum(account => account.TotalCredits - account.TotalDebits);
 
-        var expectedUnclosedNetIncome = changes.ClosingUnclosedNetIncome;
-        var equityDifference = expectedEquity - ledgerEquity;
-        var unclosedNetIncomeDifference =
-            expectedUnclosedNetIncome - ledgerUnclosedNetIncome;
+            var expectedUnclosedNetIncome = changes.ClosingUnclosedNetIncome;
+            var equityDifference = expectedEquity - ledgerEquity;
+            var unclosedNetIncomeDifference =
+                expectedUnclosedNetIncome - ledgerUnclosedNetIncome;
 
-        var expectedTotalEquity = expectedEquity + expectedUnclosedNetIncome;
-        var ledgerTotalEquity = ledgerEquity + ledgerUnclosedNetIncome;
-        var totalEquityDifference = expectedTotalEquity - ledgerTotalEquity;
+            var expectedTotalEquity = expectedEquity + expectedUnclosedNetIncome;
+            var ledgerTotalEquity = ledgerEquity + ledgerUnclosedNetIncome;
+            var totalEquityDifference = expectedTotalEquity - ledgerTotalEquity;
 
-        var isReconciled =
-            equityAccounts.All(account => account.IsReconciled) &&
-            equityDifference == 0m &&
-            unclosedNetIncomeDifference == 0m &&
-            totalEquityDifference == 0m;
+            var isReconciled =
+                equityAccounts.All(account => account.IsReconciled) &&
+                equityDifference == 0m &&
+                unclosedNetIncomeDifference == 0m &&
+                totalEquityDifference == 0m;
 
-        return new GeneralLedgerReconciliationResult(
-            query.From,
-            query.To,
-            query.To,
-            book.BaseCurrency.Code,
-            equityAccounts,
-            expectedEquity,
-            ledgerEquity,
-            equityDifference,
-            expectedUnclosedNetIncome,
-            ledgerUnclosedNetIncome,
-            unclosedNetIncomeDifference,
-            expectedTotalEquity,
-            ledgerTotalEquity,
-            totalEquityDifference,
-            isReconciled);
+            result = new GeneralLedgerReconciliationResult(
+                query.From,
+                query.To,
+                query.To,
+                book.BaseCurrency.Code,
+                equityAccounts,
+                expectedEquity,
+                ledgerEquity,
+                equityDifference,
+                expectedUnclosedNetIncome,
+                ledgerUnclosedNetIncome,
+                unclosedNetIncomeDifference,
+                expectedTotalEquity,
+                ledgerTotalEquity,
+                totalEquityDifference,
+                isReconciled);
+        }, cancellationToken);
+
+        return result ?? throw new InvalidOperationException(
+            "The reconciliation transaction completed without producing a result.");
     }
 
     private static decimal GetSignedBalance(TrialBalanceAccountSnapshot account) =>
