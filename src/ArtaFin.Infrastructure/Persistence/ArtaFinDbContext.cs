@@ -123,6 +123,7 @@ public sealed class ArtaFinDbContext(
         EnsureLeasePaymentSchedulesAreImmutable();
         EnsureFinancialObligationInstallmentsAreImmutable();
         EnsureFinancialObligationPaymentsAreImmutable();
+        EnsureFinancialPeriodEventsAreImmutable();
 
         try
         {
@@ -170,6 +171,7 @@ public sealed class ArtaFinDbContext(
         EnsureLeasePaymentSchedulesAreImmutable();
         EnsureFinancialObligationInstallmentsAreImmutable();
         EnsureFinancialObligationPaymentsAreImmutable();
+        EnsureFinancialPeriodEventsAreImmutable();
 
         try
         {
@@ -384,6 +386,17 @@ public sealed class ArtaFinDbContext(
             exception,
             "EF Core optimistic concurrency conflict. Affected entries: {ConcurrencyEntries}",
             diagnostics);
+    }
+
+    private void EnsureFinancialPeriodEventsAreImmutable()
+    {
+        ChangeTracker.DetectChanges();
+        if (ChangeTracker.Entries<FinancialPeriodEvent>()
+            .Any(entry => entry.State is EntityState.Modified or EntityState.Deleted))
+        {
+            throw new InvalidOperationException(
+                "Financial period audit events are append-only and cannot be modified or deleted.");
+        }
     }
 
     private void EnsureFinancialObligationPaymentsAreImmutable()
