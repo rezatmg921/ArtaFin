@@ -26,11 +26,12 @@ public sealed class AccountLedgerApiTests
         var ownerId = Guid.NewGuid();
         var book = CreateBook(ownerId);
         var account = CreateCashAccount(book.Id);
+        var accountingDate = new DateOnly(2026, 11, 16);
         var repository = new FakeAccountLedgerReadRepository(new AccountLedgerPage(
             [
                 new AccountLedgerLine(
                     Guid.NewGuid(), DateTimeOffset.UtcNow, "Cash received", null, 1,
-                    PostingSide.Debit, 100m, "USD", 100m)
+                    PostingSide.Debit, 100m, "USD", 100m) { AccountingDate = accountingDate }
             ],
             TotalCount: 1,
             OpeningBalance: 0m));
@@ -48,7 +49,9 @@ public sealed class AccountLedgerApiTests
         Assert.Equal("USD", payload.Currency);
         Assert.Equal(0m, payload.OpeningBalance);
         Assert.Equal(1, payload.TotalCount);
-        Assert.Equal(100m, Assert.Single(payload.Items).BalanceAfter);
+        var item = Assert.Single(payload.Items);
+        Assert.Equal(accountingDate, item.AccountingDate);
+        Assert.Equal(100m, item.BalanceAfter);
         Assert.Equal(AccountNormalBalance.Debit, repository.NormalBalance);
         Assert.Equal(account.Id, repository.AccountId);
     }
@@ -238,6 +241,7 @@ public sealed class AccountLedgerApiTests
     private sealed record AccountLedgerLineResponse(
         Guid JournalEntryId,
         DateTimeOffset PostedAt,
+        DateOnly AccountingDate,
         string Description,
         Guid? ReversesJournalEntryId,
         int LineNumber,

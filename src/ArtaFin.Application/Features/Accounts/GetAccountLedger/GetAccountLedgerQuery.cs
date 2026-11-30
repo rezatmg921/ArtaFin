@@ -27,6 +27,7 @@ public sealed record AccountLedgerResult(
 public sealed record AccountLedgerLineResult(
     Guid JournalEntryId,
     DateTimeOffset PostedAt,
+    DateOnly AccountingDate,
     string Description,
     Guid? ReversesJournalEntryId,
     int LineNumber,

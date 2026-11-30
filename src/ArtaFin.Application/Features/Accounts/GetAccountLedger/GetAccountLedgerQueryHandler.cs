@@ -81,6 +81,7 @@ public sealed class GetAccountLedgerQueryHandler(
             page.Items.Select(line => new AccountLedgerLineResult(
                 line.JournalEntryId,
                 line.PostedAt,
+                line.AccountingDate,
                 line.Description,
                 line.ReversesJournalEntryId,
                 line.LineNumber,

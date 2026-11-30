@@ -18,14 +18,16 @@ public sealed class GetAccountLedgerQueryHandlerTests
         var ownerId = Guid.NewGuid();
         var book = CreateBook(ownerId);
         var account = CreateCashAccount(book.Id);
+        var firstAccountingDate = new DateOnly(2026, 11, 15);
+        var secondAccountingDate = new DateOnly(2026, 11, 16);
         var repository = new FakeLedgerReadRepository(new AccountLedgerPage(
             [
                 new AccountLedgerLine(
                     Guid.NewGuid(), Now.AddDays(-1), "Cash received", null, 1,
-                    PostingSide.Debit, 100m, "USD", 150m),
+                    PostingSide.Debit, 100m, "USD", 150m) { AccountingDate = firstAccountingDate },
                 new AccountLedgerLine(
                     Guid.NewGuid(), Now, "Cash paid", null, 2,
-                    PostingSide.Credit, 20m, "USD", 130m)
+                    PostingSide.Credit, 20m, "USD", 130m) { AccountingDate = secondAccountingDate }
             ],
             TotalCount: 2,
             OpeningBalance: 50m));
@@ -42,6 +44,8 @@ public sealed class GetAccountLedgerQueryHandlerTests
         Assert.Equal("USD", result.Currency);
         Assert.Equal(50m, result.OpeningBalance);
         Assert.Equal(2, result.TotalCount);
+        Assert.Equal(firstAccountingDate, result.Items[0].AccountingDate);
+        Assert.Equal(secondAccountingDate, result.Items[1].AccountingDate);
         Assert.Equal(150m, result.Items[0].BalanceAfter);
         Assert.Equal(130m, result.Items[1].BalanceAfter);
         Assert.Equal(book.Id, repository.FinancialBookId);
