@@ -249,6 +249,124 @@ public sealed class CashFlowAllocationServiceIntegrationTests : IAsyncLifetime
 
 
     [Fact]
+    public async Task RemovingOrCancellingDraftReleasesCapacity_ButRevisionDraftKeepsFinalizedCapacityReserved()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var ownerId = Guid.NewGuid();
+        var bookId = Guid.NewGuid();
+        var firstCashId = Guid.NewGuid();
+        var secondCashId = Guid.NewGuid();
+        var firstIncomeId = Guid.NewGuid();
+        var secondIncomeId = Guid.NewGuid();
+        var entryId = Guid.NewGuid();
+
+        var firstCash = Account.Create(firstCashId, bookId, "1000", "Cash A", AccountType.Asset, now);
+        firstCash.ConfigureCashFlowClassification(CashFlowAccountType.Cash);
+        var secondCash = Account.Create(secondCashId, bookId, "1010", "Cash B", AccountType.Asset, now);
+        secondCash.ConfigureCashFlowClassification(CashFlowAccountType.Cash);
+
+        await using (var setup = new ArtaFinDbContext(_options))
+        {
+            setup.FinancialBooks.Add(FinancialBook.Create(bookId, ownerId, "Allocation capacity lifecycle", "USD", now));
+            setup.Accounts.AddRange(
+                firstCash,
+                secondCash,
+                Account.Create(firstIncomeId, bookId, "4000", "Income A", AccountType.Income, now),
+                Account.Create(secondIncomeId, bookId, "4010", "Income B", AccountType.Income, now));
+            setup.JournalEntries.Add(JournalEntry.Post(
+                entryId, bookId, now, "Two cash sources and two counterpart lines",
+                [
+                    new JournalLine(firstCashId, PostingSide.Debit, new Money(100m, "USD")),
+                    new JournalLine(secondCashId, PostingSide.Debit, new Money(100m, "USD")),
+                    new JournalLine(firstIncomeId, PostingSide.Credit, new Money(100m, "USD")),
+                    new JournalLine(secondIncomeId, PostingSide.Credit, new Money(100m, "USD"))
+                ]));
+            await setup.SaveChangesAsync();
+        }
+
+        var services = new ServiceCollection();
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:ArtaFin"] = _connectionString
+            })
+            .Build();
+        services.AddApplication();
+        services.AddInfrastructure(configuration);
+        services.AddScoped<ICurrentUser>(_ => new TestCurrentUser(ownerId));
+
+        await using var provider = services.BuildServiceProvider();
+        await using var scope = provider.CreateAsyncScope();
+        var service = scope.ServiceProvider.GetRequiredService<CashFlowAllocationService>();
+
+        var firstDraft = await service.CreateDraftAsync(bookId, entryId, 1, CancellationToken.None);
+        var secondDraft = await service.CreateDraftAsync(bookId, entryId, 2, CancellationToken.None);
+
+        await service.AddAllocationAsync(
+            bookId, firstDraft.Id,
+            new AddCashFlowAllocationInput(60m, CashFlowActivity.Operating,
+                "CUSTOMER_RECEIPTS", 3, null),
+            CancellationToken.None);
+
+        await Assert.ThrowsAsync<DomainException>(() =>
+            service.AddAllocationAsync(
+                bookId, secondDraft.Id,
+                new AddCashFlowAllocationInput(50m, CashFlowActivity.Operating,
+                    "CUSTOMER_RECEIPTS", 3, null),
+                CancellationToken.None));
+
+        var firstWithAllocation = await service.GetAsync(bookId, firstDraft.Id, CancellationToken.None);
+        var allocationId = Assert.Single(firstWithAllocation.Allocations).Id;
+        await service.RemoveAllocationAsync(
+            bookId, firstDraft.Id, allocationId, CancellationToken.None);
+
+        await service.AddAllocationAsync(
+            bookId, secondDraft.Id,
+            new AddCashFlowAllocationInput(100m, CashFlowActivity.Operating,
+                "CUSTOMER_RECEIPTS", 3, null),
+            CancellationToken.None);
+
+        await service.CancelDraftAsync(bookId, secondDraft.Id, CancellationToken.None);
+
+        await service.AddAllocationAsync(
+            bookId, firstDraft.Id,
+            new AddCashFlowAllocationInput(100m, CashFlowActivity.Operating,
+                "CUSTOMER_RECEIPTS", 3, null),
+            CancellationToken.None);
+        var finalized = await service.FinalizeAsync(bookId, firstDraft.Id, CancellationToken.None);
+        Assert.Equal("Finalized", finalized.Status);
+
+        var revision = await service.CreateRevisionAsync(bookId, firstDraft.Id, CancellationToken.None);
+        var revisionDraft = await service.GetAsync(bookId, revision.Id, CancellationToken.None);
+        Assert.Empty(revisionDraft.Allocations);
+
+        var secondDraftAfterFinalization = await service.CreateDraftAsync(
+            bookId, entryId, 2, CancellationToken.None);
+
+        await Assert.ThrowsAsync<DomainException>(() =>
+            service.AddAllocationAsync(
+                bookId, secondDraftAfterFinalization.Id,
+                new AddCashFlowAllocationInput(1m, CashFlowActivity.Operating,
+                    "CUSTOMER_RECEIPTS", 3, null),
+                CancellationToken.None));
+
+        await service.CancelDraftAsync(bookId, revision.Id, CancellationToken.None);
+
+        await Assert.ThrowsAsync<DomainException>(() =>
+            service.AddAllocationAsync(
+                bookId, secondDraftAfterFinalization.Id,
+                new AddCashFlowAllocationInput(1m, CashFlowActivity.Operating,
+                    "CUSTOMER_RECEIPTS", 3, null),
+                CancellationToken.None));
+
+        var history = await service.GetHistoryAsync(bookId, entryId, 1, CancellationToken.None);
+        var historicalFinalized = Assert.Single(history);
+        Assert.Equal(firstDraft.Id, historicalFinalized.Id);
+        Assert.Equal("Finalized", historicalFinalized.Status);
+        Assert.Equal(100m, historicalFinalized.AllocatedAmount);
+    }
+
+    [Fact]
     public async Task AllocationsAcrossCashSourceLines_ShareCounterpartCapacityIncludingDrafts()
     {
         var now = DateTimeOffset.UtcNow;
