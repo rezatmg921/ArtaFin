@@ -68,6 +68,7 @@ public sealed class FinancialObligationPaymentService(
         CreateObligationPaymentResult? result = null;
         await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
+            await unitOfWork.AcquireFinancialBookPeriodLockAsync(book.Id, ct);
             await unitOfWork.EnsureCanPostJournalEntriesAsync(
                 book.Id, book.OwnerId, userId, timeProvider.GetUtcNow(), ct);
             await unitOfWork.AcquireIdempotencyLockAsync(financialBookId, userId, normalizedIdempotencyKey, ct);
@@ -80,6 +81,8 @@ public sealed class FinancialObligationPaymentService(
                 result = new CreateObligationPaymentResult(existing.Id, existing.JournalEntryId, true);
                 return;
             }
+
+            await unitOfWork.EnsureAccountingDateIsOpenAsync(financialBookId, paymentDate, ct);
 
             var cashAccount = await accountRepository.GetByIdAsync(financialBookId, cashAccountId, ct);
             if (cashAccount is null || cashAccount.Status != AccountStatus.Active)
@@ -175,6 +178,7 @@ public sealed class FinancialObligationPaymentService(
         ReverseObligationPaymentResult? result = null;
         await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
+            await unitOfWork.AcquireFinancialBookPeriodLockAsync(book.Id, ct);
             await unitOfWork.EnsureCanPostJournalEntriesAsync(
                 book.Id, book.OwnerId, userId, timeProvider.GetUtcNow(), ct);
             await unitOfWork.AcquireIdempotencyLockAsync(financialBookId, userId, normalizedKey, ct);
@@ -233,6 +237,8 @@ public sealed class FinancialObligationPaymentService(
                 throw new DomainException("The payment journal entry currency does not match the financial book base currency.");
 
             var now = timeProvider.GetUtcNow();
+            await unitOfWork.EnsureAccountingDateIsOpenAsync(
+                financialBookId, book.GetAccountingDate(now), ct);
             var reversalDescription = $"Payment reversal: {normalizedReason}";
             var reversal = JournalEntry.Reverse(
                 Guid.NewGuid(), originalJournalEntry, now, reversalDescription,

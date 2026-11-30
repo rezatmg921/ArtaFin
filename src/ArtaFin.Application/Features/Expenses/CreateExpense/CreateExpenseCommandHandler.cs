@@ -80,6 +80,7 @@ public sealed class CreateExpenseCommandHandler(
         var entryId = Guid.Empty;
         await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
+            await unitOfWork.AcquireFinancialBookPeriodLockAsync(financialBook.Id, ct);
             await unitOfWork.EnsureCanPostJournalEntriesAsync(
                 financialBook.Id, financialBook.OwnerId, currentUser.UserId, now, ct);
 
@@ -100,6 +101,9 @@ public sealed class CreateExpenseCommandHandler(
                     return;
                 }
             }
+
+            await unitOfWork.EnsureAccountingDateIsOpenAsync(
+                financialBook.Id, command.AccountingDate ?? financialBook.GetAccountingDate(now), ct);
 
             if (!StringComparer.Ordinal.Equals(
                     command.Amount.Currency,

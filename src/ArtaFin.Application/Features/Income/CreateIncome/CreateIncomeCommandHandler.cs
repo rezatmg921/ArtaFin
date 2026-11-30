@@ -69,6 +69,7 @@ public sealed class CreateIncomeCommandHandler(
         var entryId = Guid.Empty;
         await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
+            await unitOfWork.AcquireFinancialBookPeriodLockAsync(book.Id, ct);
             await unitOfWork.EnsureCanPostJournalEntriesAsync(
                 book.Id, book.OwnerId, currentUser.UserId, now, ct);
 
@@ -89,6 +90,9 @@ public sealed class CreateIncomeCommandHandler(
                     return;
                 }
             }
+
+            await unitOfWork.EnsureAccountingDateIsOpenAsync(
+                book.Id, command.AccountingDate ?? book.GetAccountingDate(now), ct);
 
             if (!StringComparer.Ordinal.Equals(command.Amount.Currency, book.BaseCurrency.Code))
                 throw new JournalEntryBaseCurrencyMismatchException();
