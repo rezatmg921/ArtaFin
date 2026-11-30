@@ -93,6 +93,7 @@ public sealed class JournalEntry : AggregateRoot
     public string? IdempotencyKey { get; }
     public string? RequestHash { get; }
     public DateTimeOffset PostedAt { get; }
+    public DateOnly AccountingDate { get; }
     public string Description { get; }
     public IReadOnlyList<JournalLine> Lines => _lines.AsReadOnly();
 
@@ -100,6 +101,7 @@ public sealed class JournalEntry : AggregateRoot
         Guid id,
         Guid financialBookId,
         DateTimeOffset postedAt,
+        DateOnly accountingDate,
         string description,
         Guid? reversesJournalEntryId = null,
         Guid? idempotencyUserId = null,
@@ -112,6 +114,7 @@ public sealed class JournalEntry : AggregateRoot
         IdempotencyKey = idempotencyKey;
         RequestHash = requestHash;
         PostedAt = postedAt;
+        AccountingDate = accountingDate;
         Description = description;
     }
 
@@ -123,11 +126,13 @@ public sealed class JournalEntry : AggregateRoot
         IEnumerable<JournalLine> lines,
         Guid? idempotencyUserId = null,
         string? idempotencyKey = null,
-        string? requestHash = null) =>
+        string? requestHash = null,
+        DateOnly? accountingDate = null) =>
         CreatePosted(
             id,
             financialBookId,
             postedAt,
+            accountingDate ?? DateOnly.FromDateTime(postedAt.UtcDateTime),
             description,
             lines,
             reversesJournalEntryId: null,
@@ -146,7 +151,8 @@ public sealed class JournalEntry : AggregateRoot
         string description,
         Guid? idempotencyUserId = null,
         string? idempotencyKey = null,
-        string? requestHash = null)
+        string? requestHash = null,
+        DateOnly? accountingDate = null)
     {
         ArgumentNullException.ThrowIfNull(original);
 
@@ -166,6 +172,7 @@ public sealed class JournalEntry : AggregateRoot
             id,
             original.FinancialBookId,
             postedAt,
+            accountingDate ?? DateOnly.FromDateTime(postedAt.UtcDateTime),
             description,
             reversedLines,
             original.Id,
@@ -178,6 +185,7 @@ public sealed class JournalEntry : AggregateRoot
         Guid id,
         Guid financialBookId,
         DateTimeOffset postedAt,
+        DateOnly accountingDate,
         string description,
         IEnumerable<JournalLine> lines,
         Guid? reversesJournalEntryId,
@@ -220,7 +228,7 @@ public sealed class JournalEntry : AggregateRoot
             throw new DomainException("Journal entry debits must equal credits.");
 
         var entry = new JournalEntry(
-            id, financialBookId, postedAt, normalizedDescription, reversesJournalEntryId,
+            id, financialBookId, postedAt, accountingDate, normalizedDescription, reversesJournalEntryId,
             idempotencyUserId, idempotencyKey, requestHash);
 
         for (var index = 0; index < snapshot.Length; index++)

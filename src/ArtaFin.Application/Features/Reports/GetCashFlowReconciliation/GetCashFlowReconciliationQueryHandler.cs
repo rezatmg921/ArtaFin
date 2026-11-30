@@ -22,13 +22,13 @@ public sealed class GetCashFlowReconciliationQueryHandler(
             throw new ArgumentException("From must be earlier than To.", nameof(query));
 
         // The nested report handlers enforce financial-book access permissions.
-        // TrialBalance's as-of repository is inclusive (PostedAt <= AsOf), while
-        // Cash Flow uses an exclusive upper boundary (PostedAt < instant).
-        // Move each snapshot cutoff back by one tick to align both reports.
+        // TrialBalance's as-of repository is inclusive by AccountingDate, while
+        // Cash Flow uses an exclusive upper boundary. Use the preceding calendar day
+        // for each opening/closing snapshot.
         var openingTrialBalance = await sender.Send(
-            new GetTrialBalanceQuery(query.FinancialBookId, query.From.AddTicks(-1)), cancellationToken);
+            new GetTrialBalanceQuery(query.FinancialBookId, query.From.AddDays(-1)), cancellationToken);
         var closingTrialBalance = await sender.Send(
-            new GetTrialBalanceQuery(query.FinancialBookId, query.To.AddTicks(-1)), cancellationToken);
+            new GetTrialBalanceQuery(query.FinancialBookId, query.To.AddDays(-1)), cancellationToken);
         var cashFlow = await sender.Send(
             new GetCashFlowStatementQuery(query.FinancialBookId, query.From, query.To),
             cancellationToken);
@@ -37,7 +37,7 @@ public sealed class GetCashFlowReconciliationQueryHandler(
             query.FinancialBookId, query.To, cancellationToken);
 
         var cashAccountIds = snapshot.Lines
-            .Where(line => line.PostedAt < query.To &&
+            .Where(line => (line.AccountingDate == default ? DateOnly.FromDateTime(line.PostedAt.UtcDateTime) : line.AccountingDate) < DateOnly.FromDateTime(query.To.UtcDateTime) &&
                 (line.CashFlowAccountType is CashFlowAccountType.Cash or CashFlowAccountType.CashEquivalent) &&
                 StringComparer.Ordinal.Equals(line.Currency, closingTrialBalance.Currency))
             .Select(line => line.AccountId)

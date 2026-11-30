@@ -54,7 +54,7 @@ internal static class TransferEndpoints
 
         var entryId = await sender.Send(new CreateTransferCommand(
             financialBookId, request.SourceAccountId, request.DestinationAccountId,
-            request.Description!, amount, idempotencyKey), cancellationToken);
+            request.Description!, amount, idempotencyKey, request.AccountingDate), cancellationToken);
 
         return Results.Created(
             $"/api/financial-books/{financialBookId}/journal-entries/{entryId}",
@@ -63,5 +63,6 @@ internal static class TransferEndpoints
 }
 
 internal sealed record CreateTransferRequest(
-    Guid SourceAccountId, Guid DestinationAccountId, string? Description, decimal Amount, string? Currency);
+    Guid SourceAccountId, Guid DestinationAccountId, string? Description, decimal Amount, string? Currency,
+    DateOnly? AccountingDate = null);
 internal sealed record CreateTransferResponse(Guid JournalEntryId);

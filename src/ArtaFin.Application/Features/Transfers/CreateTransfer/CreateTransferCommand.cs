@@ -10,4 +10,5 @@ public sealed record CreateTransferCommand(
     Guid DestinationAccountId,
     string Description,
     Money Amount,
-    string? IdempotencyKey = null) : IRequest<Guid>;
+    string? IdempotencyKey = null,
+    DateOnly? AccountingDate = null) : IRequest<Guid>;

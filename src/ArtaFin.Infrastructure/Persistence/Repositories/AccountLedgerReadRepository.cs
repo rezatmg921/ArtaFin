@@ -37,6 +37,7 @@ internal sealed class AccountLedgerReadRepository(ArtaFinDbContext dbContext)
                 {
                     JournalEntryId = entry.Id,
                     entry.PostedAt,
+                    entry.AccountingDate,
                     entry.Description,
                     entry.ReversesJournalEntryId,
                     line.LineNumber,
@@ -47,15 +48,18 @@ internal sealed class AccountLedgerReadRepository(ArtaFinDbContext dbContext)
                 })
             .Where(line => line.AccountId == accountId);
 
+        var fromDate = from.HasValue ? DateOnly.FromDateTime(from.Value.UtcDateTime) : (DateOnly?)null;
+        var toDate = to.HasValue ? DateOnly.FromDateTime(to.Value.UtcDateTime) : (DateOnly?)null;
         var filteredLines = allLines;
-        if (from.HasValue)
-            filteredLines = filteredLines.Where(line => line.PostedAt >= from.Value);
-        if (to.HasValue)
-            filteredLines = filteredLines.Where(line => line.PostedAt < to.Value);
+        if (fromDate.HasValue)
+            filteredLines = filteredLines.Where(line => line.AccountingDate >= fromDate.Value);
+        if (toDate.HasValue)
+            filteredLines = filteredLines.Where(line => line.AccountingDate < toDate.Value);
 
         var totalCount = await filteredLines.CountAsync(cancellationToken);
         var rows = await filteredLines
-            .OrderBy(line => line.PostedAt)
+            .OrderBy(line => line.AccountingDate)
+            .ThenBy(line => line.PostedAt)
             .ThenBy(line => line.JournalEntryId)
             .ThenBy(line => line.LineNumber)
             .Skip((page - 1) * pageSize)
@@ -66,9 +70,9 @@ internal sealed class AccountLedgerReadRepository(ArtaFinDbContext dbContext)
         {
             // An empty period still has an opening balance. This is important for
             // accounts with no activity during the selected range.
-            var emptyPeriodOpeningBalance = from.HasValue
+            var emptyPeriodOpeningBalance = fromDate.HasValue
                 ? await allLines
-                    .Where(line => line.PostedAt < from.Value)
+                    .Where(line => line.AccountingDate < fromDate.Value)
                     .Select(line => line.Side == normalSide ? line.Amount : -line.Amount)
                     .SumAsync(cancellationToken)
                 : 0m;
@@ -79,8 +83,9 @@ internal sealed class AccountLedgerReadRepository(ArtaFinDbContext dbContext)
         var first = rows[0];
         var openingBalance = await allLines
             .Where(line =>
-                line.PostedAt < first.PostedAt ||
-                (line.PostedAt == first.PostedAt &&
+                line.AccountingDate < first.AccountingDate ||
+                (line.AccountingDate == first.AccountingDate && line.PostedAt < first.PostedAt) ||
+                (line.AccountingDate == first.AccountingDate && line.PostedAt == first.PostedAt &&
                  (line.JournalEntryId.CompareTo(first.JournalEntryId) < 0 ||
                   (line.JournalEntryId == first.JournalEntryId &&
                    line.LineNumber < first.LineNumber))))
@@ -101,7 +106,8 @@ internal sealed class AccountLedgerReadRepository(ArtaFinDbContext dbContext)
                 line.Side,
                 line.Amount,
                 line.Currency,
-                balance);
+                balance)
+            { AccountingDate = line.AccountingDate };
         }).ToArray();
 
         return new AccountLedgerPage(items, totalCount, openingBalance);

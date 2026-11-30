@@ -76,10 +76,10 @@ internal sealed class JournalEntryRepository(ArtaFinDbContext dbContext)
             .Where(entry => entry.FinancialBookId == financialBookId);
 
         if (from.HasValue)
-            query = query.Where(entry => entry.PostedAt >= from.Value);
+            query = query.Where(entry => entry.AccountingDate >= DateOnly.FromDateTime(from.Value.UtcDateTime));
 
         if (to.HasValue)
-            query = query.Where(entry => entry.PostedAt <= to.Value);
+            query = query.Where(entry => entry.AccountingDate <= DateOnly.FromDateTime(to.Value.UtcDateTime));
 
         if (!string.IsNullOrWhiteSpace(searchTerm))
             query = query.Where(entry => entry.Description.Contains(searchTerm));
@@ -93,7 +93,8 @@ internal sealed class JournalEntryRepository(ArtaFinDbContext dbContext)
 
         var totalCount = await query.CountAsync(cancellationToken);
         var items = await query
-            .OrderByDescending(entry => entry.PostedAt)
+            .OrderByDescending(entry => entry.AccountingDate)
+            .ThenByDescending(entry => entry.PostedAt)
             .ThenByDescending(entry => entry.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
@@ -102,7 +103,8 @@ internal sealed class JournalEntryRepository(ArtaFinDbContext dbContext)
                 entry.PostedAt,
                 entry.Description,
                 entry.ReversesJournalEntryId,
-                entry.Lines.Count))
+                entry.Lines.Count)
+            { AccountingDate = entry.AccountingDate })
             .ToListAsync(cancellationToken);
 
         return new JournalEntryPage(items, totalCount);

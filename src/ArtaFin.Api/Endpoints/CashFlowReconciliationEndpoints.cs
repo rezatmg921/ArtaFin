@@ -25,8 +25,8 @@ internal static class CashFlowReconciliationEndpoints
 
     private static async Task<IResult> GetAsync(
         Guid financialBookId,
-        DateTimeOffset from,
-        DateTimeOffset to,
+        DateOnly from,
+        DateOnly to,
         ISender sender,
         CancellationToken cancellationToken)
     {
@@ -39,11 +39,11 @@ internal static class CashFlowReconciliationEndpoints
         }
 
         var result = await sender.Send(
-            new GetCashFlowReconciliationQuery(financialBookId, from, to),
+            new GetCashFlowReconciliationQuery(financialBookId, new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero), new DateTimeOffset(to.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero)),
             cancellationToken);
 
         return Results.Ok(new CashFlowReconciliationResponse(
-            result.From, result.To, result.TrialBalanceAsOf, result.Currency,
+            DateOnly.FromDateTime(result.From.UtcDateTime), DateOnly.FromDateTime(result.To.UtcDateTime), DateOnly.FromDateTime(result.TrialBalanceAsOf.UtcDateTime), result.Currency,
             result.CashAccountDebits, result.CashAccountCredits, result.InternalTransfers,
             result.ExternalCashInflowsFromTrialBalance, result.ExternalCashOutflowsFromTrialBalance,
             result.CashFlowReceipts, result.CashFlowPayments, result.ReceiptsDifference,
@@ -54,9 +54,9 @@ internal static class CashFlowReconciliationEndpoints
 }
 
 internal sealed record CashFlowReconciliationResponse(
-    DateTimeOffset From,
-    DateTimeOffset To,
-    DateTimeOffset TrialBalanceAsOf,
+    DateOnly From,
+    DateOnly To,
+    DateOnly TrialBalanceAsOf,
     string Currency,
     decimal CashAccountDebits,
     decimal CashAccountCredits,

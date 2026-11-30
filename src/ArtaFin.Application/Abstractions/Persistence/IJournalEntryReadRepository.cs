@@ -25,4 +25,7 @@ public sealed record JournalEntryListItem(
     DateTimeOffset PostedAt,
     string Description,
     Guid? ReversesJournalEntryId,
-    int LineCount);
+    int LineCount)
+{
+    public DateOnly AccountingDate { get; init; }
+}

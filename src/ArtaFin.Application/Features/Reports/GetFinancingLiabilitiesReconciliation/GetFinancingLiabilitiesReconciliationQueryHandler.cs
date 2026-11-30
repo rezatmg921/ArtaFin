@@ -35,6 +35,9 @@ public sealed class GetFinancingLiabilitiesReconciliationQueryHandler(
                 throw new FinancialBookAccessDeniedException();
         }
 
+        static DateOnly AccountingDateOf(FinancingLiabilityLineSnapshot line) =>
+            line.AccountingDate == default ? DateOnly.FromDateTime(line.PostedAt.UtcDateTime) : line.AccountingDate;
+
         var snapshot = await readRepository.GetBeforeAsync(book.Id, query.To, cancellationToken);
         var entries = snapshot.Lines
             .GroupBy(line => line.JournalEntryId)
@@ -80,10 +83,10 @@ public sealed class GetFinancingLiabilitiesReconciliationQueryHandler(
                 line.Side == PostingSide.Credit ? line.Amount : -line.Amount;
 
             var opening = baseCurrencyLines
-                .Where(line => line.PostedAt < query.From)
+                .Where(line => AccountingDateOf(line) < DateOnly.FromDateTime(query.From.UtcDateTime))
                 .Sum(Signed);
             var closing = baseCurrencyLines
-                .Where(line => line.PostedAt < query.To)
+                .Where(line => AccountingDateOf(line) < DateOnly.FromDateTime(query.To.UtcDateTime))
                 .Sum(Signed);
 
             decimal cashChanges = 0m;
@@ -91,7 +94,7 @@ public sealed class GetFinancingLiabilitiesReconciliationQueryHandler(
             decimal unclassifiedChanges = 0m;
 
             foreach (var line in baseCurrencyLines.Where(line =>
-                         line.PostedAt >= query.From && line.PostedAt < query.To))
+                         AccountingDateOf(line) >= DateOnly.FromDateTime(query.From.UtcDateTime) && AccountingDateOf(line) < DateOnly.FromDateTime(query.To.UtcDateTime)))
             {
                 var key = (line.JournalEntryId, line.LineNumber);
                 var linkedCashAllocations = allocations.TryGetValue(key, out var matchedAllocations)

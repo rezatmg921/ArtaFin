@@ -37,7 +37,7 @@ internal sealed class BalanceSheetReadRepository(ArtaFinDbContext dbContext)
             .AsNoTracking()
             .Where(entry =>
                 entry.FinancialBookId == financialBookId &&
-                entry.PostedAt <= asOf)
+                entry.AccountingDate <= DateOnly.FromDateTime(asOf.UtcDateTime))
             .SelectMany(
                 entry => entry.Lines,
                 (entry, line) => new

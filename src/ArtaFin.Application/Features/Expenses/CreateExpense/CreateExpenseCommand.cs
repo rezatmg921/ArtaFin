@@ -12,4 +12,5 @@ public sealed record CreateExpenseCommand(
     Guid PaymentAccountId,
     string Description,
     Money Amount,
-    string? IdempotencyKey = null) : IRequest<Guid>;
+    string? IdempotencyKey = null,
+    DateOnly? AccountingDate = null) : IRequest<Guid>;

@@ -27,7 +27,10 @@ public sealed record FinancingLiabilityLineSnapshot(
     CashFlowAccountType CashFlowAccountType,
     PostingSide Side,
     decimal Amount,
-    string Currency);
+    string Currency)
+{
+    public DateOnly AccountingDate { get; init; }
+}
 
 public sealed record FinancingLiabilityCashAllocationSnapshot(
     Guid JournalEntryId,

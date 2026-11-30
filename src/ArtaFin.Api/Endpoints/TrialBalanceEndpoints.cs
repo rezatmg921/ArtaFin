@@ -26,14 +26,14 @@ internal static class TrialBalanceEndpoints
         Guid financialBookId,
         ISender sender,
         CancellationToken cancellationToken,
-        DateTimeOffset? asOf = null)
+        DateOnly? asOf = null)
     {
         var result = await sender.Send(
-            new GetTrialBalanceQuery(financialBookId, asOf),
+            new GetTrialBalanceQuery(financialBookId, asOf.HasValue ? new DateTimeOffset(asOf.Value.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) : null),
             cancellationToken);
 
         return Results.Ok(new TrialBalanceResponse(
-            result.AsOf,
+            DateOnly.FromDateTime(result.AsOf.UtcDateTime),
             result.Currency,
             result.Items.Select(item => new TrialBalanceAccountResponse(
                 item.AccountId,
@@ -50,7 +50,7 @@ internal static class TrialBalanceEndpoints
 }
 
 internal sealed record TrialBalanceResponse(
-    DateTimeOffset AsOf,
+    DateOnly AsOf,
     string Currency,
     IReadOnlyList<TrialBalanceAccountResponse> Items,
     decimal TotalDebitBalance,

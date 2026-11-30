@@ -31,7 +31,10 @@ public sealed record CashFlowStatementLineSnapshot(
     CashFlowAccountType CashFlowAccountType,
     PostingSide Side,
     decimal Amount,
-    string Currency);
+    string Currency)
+{
+    public DateOnly AccountingDate { get; init; }
+}
 
 public sealed record CashFlowStatementAllocationSnapshot(
     Guid JournalEntryId,
@@ -55,4 +58,7 @@ public sealed record CashFlowNonCashDisclosureSnapshot(
     string Currency,
     CashFlowActivity Activity,
     string Category,
-    string? Memo);
+    string? Memo)
+{
+    public DateOnly AccountingDate { get; init; }
+}

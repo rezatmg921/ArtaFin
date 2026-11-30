@@ -56,6 +56,7 @@ public sealed class FinancialBookApiTests
         Assert.NotNull(factory.Writer.AddedBook);
         Assert.Equal(userId, factory.Writer.AddedBook!.OwnerId);
         Assert.Equal("EUR", factory.Writer.AddedBook.BaseCurrency.Code);
+        Assert.Equal("UTC", factory.Writer.AddedBook.TimeZoneId);
         Assert.Equal(1, factory.UnitOfWork.SaveChangesCalls);
         Assert.NotEmpty(factory.Accounts.AddedAccounts);
     }

@@ -20,7 +20,7 @@ public sealed class GetTrialBalanceQueryHandler(
         if (query.FinancialBookId == Guid.Empty)
             throw new ArgumentException("Financial book id cannot be empty.", nameof(query));
 
-        var asOf = query.AsOf ?? timeProvider.GetUtcNow();
+        var requestedAsOf = query.AsOf;
         var book = await financialBookRepository.GetByIdAsync(
             query.FinancialBookId, cancellationToken);
 
@@ -35,6 +35,7 @@ public sealed class GetTrialBalanceQueryHandler(
                 throw new FinancialBookAccessDeniedException();
         }
 
+        var asOf = requestedAsOf ?? new DateTimeOffset(book.GetAccountingDate(timeProvider.GetUtcNow()).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
         var accounts = await trialBalanceReadRepository.GetAsOfAsync(
             book.Id, asOf, cancellationToken);
 

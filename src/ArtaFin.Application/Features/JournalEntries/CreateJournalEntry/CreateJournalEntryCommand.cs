@@ -17,4 +17,5 @@ public sealed record JournalEntryLineCommand(
 public sealed record CreateJournalEntryCommand(
     Guid FinancialBookId,
     string Description,
-    IReadOnlyCollection<JournalEntryLineCommand> Lines) : IRequest<Guid>;
+    IReadOnlyCollection<JournalEntryLineCommand> Lines,
+    DateOnly? AccountingDate = null) : IRequest<Guid>;

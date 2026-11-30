@@ -612,6 +612,13 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<string>("TimeZoneId")
+                        .ValueGeneratedOnAdd()
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasDefaultValue("UTC")
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<Guid>("OwnerId")
                         .HasColumnType("uniqueidentifier");
 
@@ -716,6 +723,9 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("IdempotencyUserId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateOnly>("AccountingDate")
+                        .HasColumnType("date");
+
                     b.Property<DateTimeOffset>("PostedAt")
                         .HasColumnType("datetimeoffset(7)");
 
@@ -731,6 +741,9 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasAlternateKey("FinancialBookId", "Id");
+
+                    b.HasIndex("FinancialBookId", "AccountingDate")
+                        .HasDatabaseName("IX_JournalEntries_FinancialBookId_AccountingDate");
 
                     b.HasIndex("ReversesJournalEntryId")
                         .IsUnique()

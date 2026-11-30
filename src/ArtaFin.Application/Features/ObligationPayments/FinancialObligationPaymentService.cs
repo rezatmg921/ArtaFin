@@ -130,7 +130,8 @@ public sealed class FinancialObligationPaymentService(
             };
             var journalEntry = JournalEntry.Post(
                 Guid.NewGuid(), financialBookId, now,
-                normalizedDescription, journalLines);
+                normalizedDescription, journalLines,
+                accountingDate: paymentDate);
 
             var payment = FinancialObligationPayment.Create(
                 Guid.NewGuid(), financialBookId, obligationId, cashAccountId,
@@ -235,7 +236,8 @@ public sealed class FinancialObligationPaymentService(
             var reversalDescription = $"Payment reversal: {normalizedReason}";
             var reversal = JournalEntry.Reverse(
                 Guid.NewGuid(), originalJournalEntry, now, reversalDescription,
-                userId, normalizedKey, hash);
+                userId, normalizedKey, hash,
+                accountingDate: book.GetAccountingDate(now));
 
             var remainingPaid = await paymentRepository.GetAllocatedAmountExcludingPaymentAsync(
                 obligationId, paymentId, ct);

@@ -10,4 +10,5 @@ public sealed record CreateIncomeCommand(
     Guid DepositAccountId,
     string Description,
     Money Amount,
-    string? IdempotencyKey = null) : IRequest<Guid>;
+    string? IdempotencyKey = null,
+    DateOnly? AccountingDate = null) : IRequest<Guid>;

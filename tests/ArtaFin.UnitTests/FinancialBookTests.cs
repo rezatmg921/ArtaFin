@@ -19,6 +19,28 @@ public sealed class FinancialBookTests
         Assert.False(book.IsOwnedBy(Guid.NewGuid()));
     }
 
+
+    [Fact]
+    public void Create_UsesConfiguredTimeZoneForAccountingDate()
+    {
+        var book = FinancialBook.Create(
+            Guid.NewGuid(), Guid.NewGuid(), "Tehran", "IRR",
+            new DateTimeOffset(2026, 1, 1, 21, 0, 0, TimeSpan.Zero),
+            "Asia/Tehran");
+
+        Assert.Equal("Asia/Tehran", book.TimeZoneId);
+        Assert.Equal(new DateOnly(2026, 1, 2),
+            book.GetAccountingDate(new DateTimeOffset(2026, 1, 1, 21, 0, 0, TimeSpan.Zero)));
+    }
+
+    [Fact]
+    public void Create_RejectsUnknownTimeZone()
+    {
+        Assert.Throws<ArgumentException>(() => FinancialBook.Create(
+            Guid.NewGuid(), Guid.NewGuid(), "Home", "EUR",
+            DateTimeOffset.UtcNow, "Not/A_Real_Zone"));
+    }
+
     [Fact]
     public void Create_RejectsMissingOwner()
     {

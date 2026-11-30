@@ -25,7 +25,7 @@ public sealed class TrialBalanceApiTests
     {
         var ownerId = Guid.NewGuid();
         var book = FinancialBook.Create(Guid.NewGuid(), ownerId, "Trial balance API test", "USD", DateTimeOffset.UtcNow);
-        var asOf = DateTimeOffset.UtcNow.AddDays(-1);
+        var asOf = DateOnly.FromDateTime(DateTimeOffset.UtcNow.AddDays(-1).UtcDateTime);
         var repository = new FakeTrialBalanceRepository(
         [
             new TrialBalanceAccountSnapshot(Guid.NewGuid(), "1000", "Cash", AccountType.Asset, AccountNormalBalance.Debit, 150m, 40m),
@@ -35,7 +35,7 @@ public sealed class TrialBalanceApiTests
         using var client = CreateAuthenticatedClient(factory, ownerId);
 
         using var response = await client.GetAsync(
-            $"/api/financial-books/{book.Id}/reports/trial-balance?asOf={Uri.EscapeDataString(asOf.ToString("O"))}");
+            $"/api/financial-books/{book.Id}/reports/trial-balance?asOf={asOf:yyyy-MM-dd}");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var payload = await response.Content.ReadFromJsonAsync<TrialBalanceResponse>();
@@ -46,7 +46,7 @@ public sealed class TrialBalanceApiTests
         Assert.Equal(110m, payload.TotalCreditBalance);
         Assert.Equal(110m, payload.Items[0].DebitBalance);
         Assert.Equal(110m, payload.Items[1].CreditBalance);
-        Assert.Equal(asOf, repository.LastAsOf);
+        Assert.Equal(new DateTimeOffset(asOf.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero), repository.LastAsOf);
     }
 
     [Fact]
@@ -135,7 +135,7 @@ public sealed class TrialBalanceApiTests
     }
 
     private sealed record TrialBalanceResponse(
-        DateTimeOffset AsOf,
+        DateOnly AsOf,
         string Currency,
         IReadOnlyList<TrialBalanceItemResponse> Items,
         decimal TotalDebitBalance,

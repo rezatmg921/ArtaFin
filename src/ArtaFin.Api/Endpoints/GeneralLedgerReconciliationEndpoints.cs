@@ -25,8 +25,8 @@ internal static class GeneralLedgerReconciliationEndpoints
 
     private static async Task<IResult> GetAsync(
         Guid financialBookId,
-        DateTimeOffset from,
-        DateTimeOffset to,
+        DateOnly from,
+        DateOnly to,
         ISender sender,
         CancellationToken cancellationToken)
     {
@@ -39,13 +39,13 @@ internal static class GeneralLedgerReconciliationEndpoints
         }
 
         var result = await sender.Send(
-            new GetGeneralLedgerReconciliationQuery(financialBookId, from, to),
+            new GetGeneralLedgerReconciliationQuery(financialBookId, new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero), new DateTimeOffset(to.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero)),
             cancellationToken);
 
         return Results.Ok(new GeneralLedgerReconciliationResponse(
-            result.From,
-            result.To,
-            result.TrialBalanceAsOf,
+            DateOnly.FromDateTime(result.From.UtcDateTime),
+            DateOnly.FromDateTime(result.To.UtcDateTime),
+            DateOnly.FromDateTime(result.TrialBalanceAsOf.UtcDateTime),
             result.Currency,
             result.EquityAccounts.Select(item => new GeneralLedgerReconciliationAccountResponse(
                 item.AccountId,
@@ -69,9 +69,9 @@ internal static class GeneralLedgerReconciliationEndpoints
 }
 
 internal sealed record GeneralLedgerReconciliationResponse(
-    DateTimeOffset From,
-    DateTimeOffset To,
-    DateTimeOffset TrialBalanceAsOf,
+    DateOnly From,
+    DateOnly To,
+    DateOnly TrialBalanceAsOf,
     string Currency,
     IReadOnlyList<GeneralLedgerReconciliationAccountResponse> EquityAccounts,
     decimal ExpectedEquity,

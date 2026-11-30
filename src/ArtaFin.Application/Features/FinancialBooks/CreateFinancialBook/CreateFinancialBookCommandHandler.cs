@@ -26,7 +26,8 @@ public sealed class CreateFinancialBookCommandHandler(
             currentUser.UserId,
             command.Name,
             command.BaseCurrency,
-            timeProvider.GetUtcNow());
+            timeProvider.GetUtcNow(),
+            command.TimeZoneId);
 
         await financialBookWriter.AddAsync(financialBook, cancellationToken);
 

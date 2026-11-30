@@ -51,11 +51,18 @@ internal static class FinancialBookEndpoints
             }
         }
 
+        var timeZoneId = string.IsNullOrWhiteSpace(request.TimeZoneId) ? "UTC" : request.TimeZoneId.Trim();
+        if (timeZoneId.Length > FinancialBook.MaxTimeZoneIdLength)
+            errors["timeZoneId"] = [$"Time zone id cannot exceed {FinancialBook.MaxTimeZoneIdLength} characters."];
+        try { _ = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId); }
+        catch (TimeZoneNotFoundException) { errors["timeZoneId"] = ["Time zone id is not recognized."]; }
+        catch (InvalidTimeZoneException) { errors["timeZoneId"] = ["Time zone id is invalid."]; }
+
         if (errors.Count > 0)
             return Results.ValidationProblem(errors);
 
         var id = await handler.HandleAsync(
-            new CreateFinancialBookCommand(request.Name!, request.BaseCurrency!),
+            new CreateFinancialBookCommand(request.Name!, request.BaseCurrency!, timeZoneId),
             cancellationToken);
 
         return Results.Created(
@@ -64,5 +71,5 @@ internal static class FinancialBookEndpoints
     }
 }
 
-internal sealed record CreateFinancialBookRequest(string? Name, string? BaseCurrency);
+internal sealed record CreateFinancialBookRequest(string? Name, string? BaseCurrency, string? TimeZoneId = "UTC");
 internal sealed record CreateFinancialBookResponse(Guid Id);

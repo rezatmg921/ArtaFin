@@ -25,8 +25,8 @@ public sealed class IncomeStatementApiTests
     {
         var ownerId = Guid.NewGuid();
         var book = FinancialBook.Create(Guid.NewGuid(), ownerId, "Income statement API test", "USD", DateTimeOffset.UtcNow);
-        var from = DateTimeOffset.UtcNow.AddDays(-30);
-        var to = DateTimeOffset.UtcNow;
+        var from = DateOnly.FromDateTime(DateTimeOffset.UtcNow.AddDays(-30).UtcDateTime);
+        var to = DateOnly.FromDateTime(DateTimeOffset.UtcNow.UtcDateTime);
         var repository = new FakeIncomeStatementRepository(
         [
             new IncomeStatementAccountSnapshot(Guid.NewGuid(), "4000", "Sales", AccountType.Income, 10m, 150m),
@@ -37,7 +37,7 @@ public sealed class IncomeStatementApiTests
         using var client = CreateAuthenticatedClient(factory, ownerId);
 
         using var response = await client.GetAsync(
-            $"/api/financial-books/{book.Id}/reports/income-statement?from={Uri.EscapeDataString(from.ToString("O"))}&to={Uri.EscapeDataString(to.ToString("O"))}");
+            $"/api/financial-books/{book.Id}/reports/income-statement?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var payload = await response.Content.ReadFromJsonAsync<IncomeStatementResponse>();
@@ -50,8 +50,8 @@ public sealed class IncomeStatementApiTests
         Assert.Equal(105m, payload.NetProfit);
         Assert.Equal(2, payload.ExpenseAccounts.Count);
         Assert.Equal(0m, Assert.Single(payload.ExpenseAccounts, item => item.Code == "6100").Amount);
-        Assert.Equal(from, repository.LastFrom);
-        Assert.Equal(to, repository.LastTo);
+        Assert.Equal(new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero), repository.LastFrom);
+        Assert.Equal(new DateTimeOffset(to.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero), repository.LastTo);
     }
 
     [Fact]
@@ -79,7 +79,7 @@ public sealed class IncomeStatementApiTests
         using var client = factory.CreateClient();
 
         using var response = await client.GetAsync(
-            $"/api/financial-books/{book.Id}/reports/income-statement?from=2026-11-01T00:00:00Z&to=2026-12-01T00:00:00Z");
+            $"/api/financial-books/{book.Id}/reports/income-statement?from=2026-11-01&to=2026-12-01");
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.Equal(0, repository.Calls);
@@ -154,8 +154,8 @@ public sealed class IncomeStatementApiTests
     }
 
     private sealed record IncomeStatementResponse(
-        DateTimeOffset From,
-        DateTimeOffset To,
+        DateOnly From,
+        DateOnly To,
         string Currency,
         IReadOnlyList<IncomeStatementItemResponse> IncomeAccounts,
         IReadOnlyList<IncomeStatementItemResponse> ExpenseAccounts,

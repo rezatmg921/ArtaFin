@@ -92,7 +92,8 @@ public sealed class ReverseJournalEntryCommandHandler(
             Guid.NewGuid(),
             original,
             now,
-            command.Description);
+            command.Description,
+            accountingDate: command.AccountingDate ?? financialBook.GetAccountingDate(now));
 
         await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {

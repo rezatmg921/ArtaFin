@@ -195,6 +195,7 @@ public sealed class JournalEntryListApiTests
     private sealed record JournalEntryListItemResponse(
         Guid Id,
         DateTimeOffset PostedAt,
+        DateOnly AccountingDate,
         string Description,
         Guid? ReversesJournalEntryId,
         int LineCount);

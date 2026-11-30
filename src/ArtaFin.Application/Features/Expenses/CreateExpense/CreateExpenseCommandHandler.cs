@@ -74,7 +74,8 @@ public sealed class CreateExpenseCommandHandler(
             command.PaymentAccountId.ToString("N"),
             command.Description.Trim(),
             command.Amount.Amount.ToString("G29", CultureInfo.InvariantCulture),
-            command.Amount.Currency);
+            command.Amount.Currency,
+            (command.AccountingDate ?? financialBook.GetAccountingDate(now)).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
 
         var entryId = Guid.Empty;
         await unitOfWork.ExecuteInTransactionAsync(async ct =>
@@ -135,7 +136,8 @@ public sealed class CreateExpenseCommandHandler(
                 ],
                 idempotencyUserId: idempotencyKey is null ? null : currentUser.UserId,
                 idempotencyKey: idempotencyKey,
-                requestHash: idempotencyKey is null ? null : requestHash);
+                requestHash: idempotencyKey is null ? null : requestHash,
+                accountingDate: command.AccountingDate ?? financialBook.GetAccountingDate(now));
 
             await unitOfWork.EnsureCanPostAsync(financialBook.Id, entry.Lines, ct);
             await journalEntryRepository.AddAsync(entry, ct);

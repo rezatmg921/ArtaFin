@@ -117,7 +117,8 @@ public sealed class CreateJournalEntryCommandHandler(
             financialBook.Id,
             now,
             command.Description,
-            lines);
+            lines,
+            accountingDate: command.AccountingDate ?? financialBook.GetAccountingDate(now));
 
         await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {

@@ -41,12 +41,12 @@ internal sealed class ChangesInEquityReadRepository(ArtaFinDbContext dbContext)
             .AsNoTracking()
             .Where(entry =>
                 entry.FinancialBookId == financialBookId &&
-                entry.PostedAt < to)
+                entry.AccountingDate < toDate)
             .SelectMany(
                 entry => entry.Lines,
                 (entry, line) => new
                 {
-                    entry.PostedAt,
+                    entry.AccountingDate,
                     line.AccountId,
                     line.Side,
                     EquityMovementType = dbContext.EquityMovementCorrections
@@ -65,55 +65,55 @@ internal sealed class ChangesInEquityReadRepository(ArtaFinDbContext dbContext)
             {
                 AccountId = group.Key,
                 OpeningDebits = group.Sum(line =>
-                    line.PostedAt < from && line.Side == PostingSide.Debit ? line.Amount : 0m),
+                    line.AccountingDate < fromDate && line.Side == PostingSide.Debit ? line.Amount : 0m),
                 OpeningCredits = group.Sum(line =>
-                    line.PostedAt < from && line.Side == PostingSide.Credit ? line.Amount : 0m),
+                    line.AccountingDate < fromDate && line.Side == PostingSide.Credit ? line.Amount : 0m),
                 PeriodDebits = group.Sum(line =>
-                    line.PostedAt >= from && line.PostedAt < to && line.Side == PostingSide.Debit ? line.Amount : 0m),
+                    line.AccountingDate >= fromDate && line.AccountingDate < toDate && line.Side == PostingSide.Debit ? line.Amount : 0m),
                 PeriodCredits = group.Sum(line =>
-                    line.PostedAt >= from && line.PostedAt < to && line.Side == PostingSide.Credit ? line.Amount : 0m),
+                    line.AccountingDate >= fromDate && line.AccountingDate < toDate && line.Side == PostingSide.Credit ? line.Amount : 0m),
                 ClosingDebits = group.Sum(line =>
                     line.Side == PostingSide.Debit ? line.Amount : 0m),
                 ClosingCredits = group.Sum(line =>
                     line.Side == PostingSide.Credit ? line.Amount : 0m),
                 OwnerContributionCredits = group.Sum(line =>
-                    line.PostedAt >= from && line.PostedAt < to &&
+                    line.AccountingDate >= fromDate && line.AccountingDate < toDate &&
                     line.EquityMovementType == EquityMovementType.OwnerContribution &&
                     line.Side == PostingSide.Credit ? line.Amount : 0m),
                 OwnerContributionDebits = group.Sum(line =>
-                    line.PostedAt >= from && line.PostedAt < to &&
+                    line.AccountingDate >= fromDate && line.AccountingDate < toDate &&
                     line.EquityMovementType == EquityMovementType.OwnerContribution &&
                     line.Side == PostingSide.Debit ? line.Amount : 0m),
                 OwnerDistributionDebits = group.Sum(line =>
-                    line.PostedAt >= from && line.PostedAt < to &&
+                    line.AccountingDate >= fromDate && line.AccountingDate < toDate &&
                     line.EquityMovementType == EquityMovementType.OwnerDistribution &&
                     line.Side == PostingSide.Debit ? line.Amount : 0m),
                 OwnerDistributionCredits = group.Sum(line =>
-                    line.PostedAt >= from && line.PostedAt < to &&
+                    line.AccountingDate >= fromDate && line.AccountingDate < toDate &&
                     line.EquityMovementType == EquityMovementType.OwnerDistribution &&
                     line.Side == PostingSide.Credit ? line.Amount : 0m),
                 TransfersIn = group.Sum(line =>
-                    line.PostedAt >= from && line.PostedAt < to &&
+                    line.AccountingDate >= fromDate && line.AccountingDate < toDate &&
                     line.EquityMovementType == EquityMovementType.TransferBetweenEquityAccounts &&
                     line.Side == PostingSide.Credit ? line.Amount : 0m),
                 TransfersOut = group.Sum(line =>
-                    line.PostedAt >= from && line.PostedAt < to &&
+                    line.AccountingDate >= fromDate && line.AccountingDate < toDate &&
                     line.EquityMovementType == EquityMovementType.TransferBetweenEquityAccounts &&
                     line.Side == PostingSide.Debit ? line.Amount : 0m),
                 OtherIncreases = group.Sum(line =>
-                    line.PostedAt >= from && line.PostedAt < to &&
+                    line.AccountingDate >= fromDate && line.AccountingDate < toDate &&
                     line.EquityMovementType == EquityMovementType.Other &&
                     line.Side == PostingSide.Credit ? line.Amount : 0m),
                 OtherDecreases = group.Sum(line =>
-                    line.PostedAt >= from && line.PostedAt < to &&
+                    line.AccountingDate >= fromDate && line.AccountingDate < toDate &&
                     line.EquityMovementType == EquityMovementType.Other &&
                     line.Side == PostingSide.Debit ? line.Amount : 0m),
                 UnclassifiedIncreases = group.Sum(line =>
-                    line.PostedAt >= from && line.PostedAt < to &&
+                    line.AccountingDate >= fromDate && line.AccountingDate < toDate &&
                     line.EquityMovementType == EquityMovementType.Unclassified &&
                     line.Side == PostingSide.Credit ? line.Amount : 0m),
                 UnclassifiedDecreases = group.Sum(line =>
-                    line.PostedAt >= from && line.PostedAt < to &&
+                    line.AccountingDate >= fromDate && line.AccountingDate < toDate &&
                     line.EquityMovementType == EquityMovementType.Unclassified &&
                     line.Side == PostingSide.Debit ? line.Amount : 0m)
             })

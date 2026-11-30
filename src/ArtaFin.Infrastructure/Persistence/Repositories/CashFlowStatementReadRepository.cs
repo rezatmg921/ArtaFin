@@ -18,7 +18,7 @@ internal sealed class CashFlowStatementReadRepository(ArtaFinDbContext dbContext
     {
         var entryIds = await (
             from entry in dbContext.JournalEntries.AsNoTracking()
-            where entry.FinancialBookId == financialBookId && entry.PostedAt < to
+            where entry.FinancialBookId == financialBookId && entry.AccountingDate < DateOnly.FromDateTime(to.UtcDateTime)
             from line in entry.Lines
             join account in dbContext.Accounts.AsNoTracking()
                 on new { line.FinancialBookId, line.AccountId }
@@ -35,7 +35,7 @@ internal sealed class CashFlowStatementReadRepository(ArtaFinDbContext dbContext
         var lines = await (
             from entry in dbContext.JournalEntries.AsNoTracking()
             where entry.FinancialBookId == financialBookId &&
-                  entry.PostedAt < to &&
+                  entry.AccountingDate < DateOnly.FromDateTime(to.UtcDateTime) &&
                   entryIds.Contains(entry.Id)
             from line in entry.Lines
             join account in dbContext.Accounts.AsNoTracking()
@@ -53,7 +53,8 @@ internal sealed class CashFlowStatementReadRepository(ArtaFinDbContext dbContext
                 account.CashFlowAccountType,
                 line.Side,
                 EF.Property<decimal>(line, "_amount"),
-                EF.Property<string>(line, "_currency")))
+                EF.Property<string>(line, "_currency"))
+            { AccountingDate = entry.AccountingDate })
             .ToListAsync(cancellationToken);
 
         var sets = await dbContext.CashFlowAllocationSets
@@ -90,7 +91,7 @@ internal sealed class CashFlowStatementReadRepository(ArtaFinDbContext dbContext
                 on disclosure.JournalEntryId equals entry.Id
             where disclosure.FinancialBookId == financialBookId &&
                   entry.FinancialBookId == financialBookId &&
-                  entry.PostedAt < to
+                  entry.AccountingDate < DateOnly.FromDateTime(to.UtcDateTime)
             orderby entry.PostedAt, disclosure.SourceLineNumber
             select new CashFlowNonCashDisclosureSnapshot(
                 disclosure.Id,
@@ -102,7 +103,8 @@ internal sealed class CashFlowStatementReadRepository(ArtaFinDbContext dbContext
                 disclosure.Currency,
                 disclosure.Activity,
                 disclosure.Category,
-                disclosure.Memo))
+                disclosure.Memo)
+            { AccountingDate = entry.AccountingDate })
             .ToListAsync(cancellationToken);
 
         return new CashFlowStatementReadSnapshot(lines, finalized, drafts, nonCashDisclosures);

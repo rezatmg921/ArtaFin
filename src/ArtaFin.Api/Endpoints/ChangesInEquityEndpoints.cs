@@ -25,8 +25,8 @@ internal static class ChangesInEquityEndpoints
 
     private static async Task<IResult> GetAsync(
         Guid financialBookId,
-        DateTimeOffset from,
-        DateTimeOffset to,
+        DateOnly from,
+        DateOnly to,
         ISender sender,
         CancellationToken cancellationToken)
     {
@@ -39,12 +39,12 @@ internal static class ChangesInEquityEndpoints
         }
 
         var result = await sender.Send(
-            new GetChangesInEquityQuery(financialBookId, from, to),
+            new GetChangesInEquityQuery(financialBookId, new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero), new DateTimeOffset(to.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero)),
             cancellationToken);
 
         return Results.Ok(new ChangesInEquityResponse(
-            result.From,
-            result.To,
+            DateOnly.FromDateTime(result.From.UtcDateTime),
+            DateOnly.FromDateTime(result.To.UtcDateTime),
             result.Currency,
             result.Components,
             result.OpeningEquity,
@@ -59,8 +59,8 @@ internal static class ChangesInEquityEndpoints
 }
 
 internal sealed record ChangesInEquityResponse(
-    DateTimeOffset From,
-    DateTimeOffset To,
+    DateOnly From,
+    DateOnly To,
     string Currency,
     IReadOnlyList<ChangesInEquityAccountResult> Components,
     decimal OpeningEquity,

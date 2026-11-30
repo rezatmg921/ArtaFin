@@ -40,8 +40,8 @@ internal sealed class IncomeStatementReadRepository(ArtaFinDbContext dbContext)
             .AsNoTracking()
             .Where(entry =>
                 entry.FinancialBookId == financialBookId &&
-                entry.PostedAt >= from &&
-                entry.PostedAt < to)
+                entry.AccountingDate >= DateOnly.FromDateTime(from.UtcDateTime) &&
+                entry.AccountingDate < DateOnly.FromDateTime(to.UtcDateTime))
             .SelectMany(
                 entry => entry.Lines,
                 (entry, line) => new

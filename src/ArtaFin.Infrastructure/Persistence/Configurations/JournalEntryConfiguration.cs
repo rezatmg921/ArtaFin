@@ -14,6 +14,8 @@ public sealed class JournalEntryConfiguration : IEntityTypeConfiguration<Journal
                 "([IdempotencyKey] IS NULL AND [IdempotencyUserId] IS NULL AND [RequestHash] IS NULL) OR ([IdempotencyKey] IS NOT NULL AND [IdempotencyUserId] IS NOT NULL AND [RequestHash] IS NOT NULL)"));
         builder.HasKey(entry => entry.Id);
         builder.HasAlternateKey(entry => new { entry.FinancialBookId, entry.Id });
+        builder.HasIndex(entry => new { entry.FinancialBookId, entry.AccountingDate })
+            .HasDatabaseName("IX_JournalEntries_FinancialBookId_AccountingDate");
         builder.Property(entry => entry.FinancialBookId).IsRequired();
         builder.Property(entry => entry.PostedAt).HasColumnType("datetimeoffset(7)").IsRequired();
         builder.Property(entry => entry.Description).HasMaxLength(JournalEntry.MaxDescriptionLength).IsRequired();

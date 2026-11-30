@@ -69,6 +69,7 @@ internal static class JournalEntryEndpoints
             entry.Id,
             entry.FinancialBookId,
             entry.PostedAt,
+            entry.AccountingDate,
             entry.Description,
             entry.ReversesJournalEntryId,
             entry.Lines.Select(line => new JournalEntryLineResponse(
@@ -172,7 +173,7 @@ internal static class JournalEntryEndpoints
             return Results.ValidationProblem(errors);
 
         var entryId = await sender.Send(
-            new CreateJournalEntryCommand(financialBookId, request.Description!, lines),
+            new CreateJournalEntryCommand(financialBookId, request.Description!, lines, request.AccountingDate),
             cancellationToken);
 
         var location = $"/api/financial-books/{financialBookId}/journal-entries/{entryId}";
@@ -206,7 +207,8 @@ internal static class JournalEntryEndpoints
             new ReverseJournalEntryCommand(
                 financialBookId,
                 journalEntryId,
-                request.Description),
+                request.Description,
+                request.AccountingDate),
             cancellationToken);
 
         var location = $"/api/financial-books/{financialBookId}/journal-entries/{reversalId}";
@@ -216,7 +218,8 @@ internal static class JournalEntryEndpoints
 
 internal sealed record CreateJournalEntryRequest(
     string? Description,
-    IReadOnlyList<CreateJournalEntryLineRequest?>? Lines);
+    IReadOnlyList<CreateJournalEntryLineRequest?>? Lines,
+    DateOnly? AccountingDate = null);
 
 internal sealed record CreateJournalEntryLineRequest(
     Guid AccountId,
@@ -227,7 +230,7 @@ internal sealed record CreateJournalEntryLineRequest(
 
 internal sealed record CreateJournalEntryResponse(Guid Id);
 
-internal sealed record ReverseJournalEntryRequest(string? Description);
+internal sealed record ReverseJournalEntryRequest(string? Description, DateOnly? AccountingDate = null);
 
 internal sealed record ReverseJournalEntryResponse(Guid Id);
 
@@ -235,6 +238,7 @@ internal sealed record JournalEntryResponse(
     Guid Id,
     Guid FinancialBookId,
     DateTimeOffset PostedAt,
+    DateOnly AccountingDate,
     string Description,
     Guid? ReversesJournalEntryId,
     IReadOnlyList<JournalEntryLineResponse> Lines);

@@ -79,7 +79,8 @@ internal static class ExpenseEndpoints
                 request.PaymentAccountId,
                 request.Description!,
                 amount,
-                idempotencyKey),
+                idempotencyKey,
+                request.AccountingDate),
             cancellationToken);
 
         var location = $"/api/financial-books/{financialBookId}/journal-entries/{entryId}";
@@ -92,6 +93,7 @@ internal sealed record CreateExpenseRequest(
     Guid PaymentAccountId,
     string? Description,
     decimal Amount,
-    string? Currency);
+    string? Currency,
+    DateOnly? AccountingDate = null);
 
 internal sealed record CreateExpenseResponse(Guid JournalEntryId);

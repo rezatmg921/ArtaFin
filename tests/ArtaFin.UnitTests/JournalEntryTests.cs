@@ -24,6 +24,39 @@ public sealed class JournalEntryTests
         Assert.Equal([1, 2], entry.Lines.Select(line => line.LineNumber));
     }
 
+
+    [Fact]
+    public void Post_PreservesExplicitAccountingDateSeparatelyFromPostedAt()
+    {
+        var postedAt = new DateTimeOffset(2026, 1, 2, 0, 15, 0, TimeSpan.Zero);
+        var accountingDate = new DateOnly(2026, 1, 1);
+
+        var entry = JournalEntry.Post(
+            Guid.NewGuid(), BookId, postedAt, "Late posting",
+            [
+                new JournalLine(ExpenseAccount, PostingSide.Debit, new Money(10m, "EUR")),
+                new JournalLine(CashAccount, PostingSide.Credit, new Money(10m, "EUR"))
+            ],
+            accountingDate: accountingDate);
+
+        Assert.Equal(postedAt, entry.PostedAt);
+        Assert.Equal(accountingDate, entry.AccountingDate);
+    }
+
+    [Fact]
+    public void Post_DefaultsAccountingDateToUtcCalendarDate()
+    {
+        var postedAt = new DateTimeOffset(2026, 1, 1, 23, 30, 0, TimeSpan.FromHours(-2));
+        var entry = JournalEntry.Post(
+            Guid.NewGuid(), BookId, postedAt, "UTC date",
+            [
+                new JournalLine(ExpenseAccount, PostingSide.Debit, new Money(10m, "EUR")),
+                new JournalLine(CashAccount, PostingSide.Credit, new Money(10m, "EUR"))
+            ]);
+
+        Assert.Equal(new DateOnly(2026, 1, 2), entry.AccountingDate);
+    }
+
     [Fact]
     public void Post_RejectsUnbalancedLines()
     {

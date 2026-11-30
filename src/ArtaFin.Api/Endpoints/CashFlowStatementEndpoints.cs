@@ -25,8 +25,8 @@ internal static class CashFlowStatementEndpoints
 
     private static async Task<IResult> GetAsync(
         Guid financialBookId,
-        DateTimeOffset from,
-        DateTimeOffset to,
+        DateOnly from,
+        DateOnly to,
         ISender sender,
         CancellationToken cancellationToken)
     {
@@ -39,12 +39,12 @@ internal static class CashFlowStatementEndpoints
         }
 
         var result = await sender.Send(
-            new GetCashFlowStatementQuery(financialBookId, from, to),
+            new GetCashFlowStatementQuery(financialBookId, new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero), new DateTimeOffset(to.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero)),
             cancellationToken);
 
         return Results.Ok(new CashFlowStatementResponse(
-            result.From,
-            result.To,
+            DateOnly.FromDateTime(result.From.UtcDateTime),
+            DateOnly.FromDateTime(result.To.UtcDateTime),
             result.Currency,
             result.OpeningCashAndCashEquivalents,
             result.Activities.Select(item => new CashFlowActivityResponse(
@@ -96,8 +96,8 @@ internal static class CashFlowStatementEndpoints
 }
 
 internal sealed record CashFlowStatementResponse(
-    DateTimeOffset From,
-    DateTimeOffset To,
+    DateOnly From,
+    DateOnly To,
     string Currency,
     decimal OpeningCashAndCashEquivalents,
     IReadOnlyList<CashFlowActivityResponse> Activities,

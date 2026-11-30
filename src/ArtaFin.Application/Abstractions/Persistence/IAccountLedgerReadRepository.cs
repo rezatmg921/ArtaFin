@@ -32,4 +32,7 @@ public sealed record AccountLedgerLine(
     PostingSide Side,
     decimal Amount,
     string Currency,
-    decimal BalanceAfter);
+    decimal BalanceAfter)
+{
+    public DateOnly AccountingDate { get; init; }
+}

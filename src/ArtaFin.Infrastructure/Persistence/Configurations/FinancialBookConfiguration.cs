@@ -27,6 +27,11 @@ public sealed class FinancialBookConfiguration : IEntityTypeConfiguration<Financ
             .IsFixedLength()
             .IsRequired();
 
+        builder.Property(book => book.TimeZoneId)
+            .HasMaxLength(100)
+            .HasDefaultValue("UTC")
+            .IsRequired();
+
         builder.Property(book => book.CreatedAt)
             .HasColumnType("datetimeoffset(7)")
             .IsRequired();

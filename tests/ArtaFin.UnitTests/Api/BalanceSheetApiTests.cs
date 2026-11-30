@@ -25,7 +25,7 @@ public sealed class BalanceSheetApiTests
     {
         var ownerId = Guid.NewGuid();
         var book = FinancialBook.Create(Guid.NewGuid(), ownerId, "Balance sheet API test", "USD", DateTimeOffset.UtcNow);
-        var asOf = DateTimeOffset.UtcNow.AddMinutes(-1);
+        var asOf = DateOnly.FromDateTime(DateTimeOffset.UtcNow.AddMinutes(-1).UtcDateTime);
         var repository = new FakeBalanceSheetRepository(
         [
             new BalanceSheetAccountSnapshot(Guid.NewGuid(), "1000", "Cash", AccountType.Asset, 200m, 0m, BalanceSheetClassification.Current),
@@ -42,7 +42,7 @@ public sealed class BalanceSheetApiTests
         using var client = CreateAuthenticatedClient(factory, ownerId);
 
         using var response = await client.GetAsync(
-            $"/api/financial-books/{book.Id}/reports/balance-sheet?asOf={Uri.EscapeDataString(asOf.ToString("O"))}");
+            $"/api/financial-books/{book.Id}/reports/balance-sheet?asOf={asOf:yyyy-MM-dd}");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var payload = await response.Content.ReadFromJsonAsync<BalanceSheetResponse>();
@@ -74,7 +74,7 @@ public sealed class BalanceSheetApiTests
         Assert.Equal(50m, payload.CurrentLiabilitiesTotal);
         Assert.Equal(0m, payload.NonCurrentLiabilitiesTotal);
         Assert.Equal(0m, payload.UnclassifiedLiabilitiesTotal);
-        Assert.Equal(asOf, repository.LastAsOf);
+        Assert.Equal(new DateTimeOffset(asOf.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero), repository.LastAsOf);
     }
 
     [Fact]
@@ -170,7 +170,7 @@ public sealed class BalanceSheetApiTests
     }
 
     private sealed record BalanceSheetResponse(
-        DateTimeOffset AsOf,
+        DateOnly AsOf,
         string Currency,
         IReadOnlyList<BalanceSheetItemResponse> Assets,
         IReadOnlyList<BalanceSheetItemResponse> Liabilities,

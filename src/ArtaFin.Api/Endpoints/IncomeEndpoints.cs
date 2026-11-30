@@ -53,7 +53,7 @@ internal static class IncomeEndpoints
             return Results.ValidationProblem(errors);
 
         var entryId = await sender.Send(new CreateIncomeCommand(
-            financialBookId, request.IncomeAccountId, request.DepositAccountId, request.Description!, amount, idempotencyKey), cancellationToken);
+            financialBookId, request.IncomeAccountId, request.DepositAccountId, request.Description!, amount, idempotencyKey, request.AccountingDate), cancellationToken);
         return Results.Created(
             $"/api/financial-books/{financialBookId}/journal-entries/{entryId}",
             new CreateIncomeResponse(entryId));
@@ -61,5 +61,6 @@ internal static class IncomeEndpoints
 }
 
 internal sealed record CreateIncomeRequest(
-    Guid IncomeAccountId, Guid DepositAccountId, string? Description, decimal Amount, string? Currency);
+    Guid IncomeAccountId, Guid DepositAccountId, string? Description, decimal Amount, string? Currency,
+    DateOnly? AccountingDate = null);
 internal sealed record CreateIncomeResponse(Guid JournalEntryId);

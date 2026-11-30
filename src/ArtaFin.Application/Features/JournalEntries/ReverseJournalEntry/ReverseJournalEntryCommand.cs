@@ -8,4 +8,5 @@ namespace ArtaFin.Application.Features.JournalEntries.ReverseJournalEntry;
 public sealed record ReverseJournalEntryCommand(
     Guid FinancialBookId,
     Guid JournalEntryId,
-    string Description) : IRequest<Guid>;
+    string Description,
+    DateOnly? AccountingDate = null) : IRequest<Guid>;

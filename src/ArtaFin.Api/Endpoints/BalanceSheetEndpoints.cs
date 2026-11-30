@@ -25,14 +25,14 @@ internal static class BalanceSheetEndpoints
         Guid financialBookId,
         ISender sender,
         CancellationToken cancellationToken,
-        DateTimeOffset? asOf = null)
+        DateOnly? asOf = null)
     {
         var result = await sender.Send(
-            new GetBalanceSheetQuery(financialBookId, asOf),
+            new GetBalanceSheetQuery(financialBookId, asOf.HasValue ? new DateTimeOffset(asOf.Value.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) : null),
             cancellationToken);
 
         return Results.Ok(new BalanceSheetResponse(
-            result.AsOf,
+            DateOnly.FromDateTime(result.AsOf.UtcDateTime),
             result.Currency,
             result.Assets.Select(ToResponse).ToArray(),
             result.Liabilities.Select(ToResponse).ToArray(),
@@ -64,7 +64,7 @@ internal static class BalanceSheetEndpoints
 }
 
 internal sealed record BalanceSheetResponse(
-    DateTimeOffset AsOf,
+    DateOnly AsOf,
     string Currency,
     IReadOnlyList<BalanceSheetAccountResponse> Assets,
     IReadOnlyList<BalanceSheetAccountResponse> Liabilities,

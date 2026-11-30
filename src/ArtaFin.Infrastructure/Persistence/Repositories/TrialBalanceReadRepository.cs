@@ -50,7 +50,7 @@ internal sealed class TrialBalanceReadRepository(ArtaFinDbContext dbContext)
             .AsNoTracking()
             .Where(entry =>
                 entry.FinancialBookId == financialBookId &&
-                (inclusive ? entry.PostedAt <= asOf : entry.PostedAt < asOf))
+                (inclusive ? entry.AccountingDate <= DateOnly.FromDateTime(asOf.UtcDateTime) : entry.AccountingDate < DateOnly.FromDateTime(asOf.UtcDateTime)))
             .SelectMany(
                 entry => entry.Lines,
                 (entry, line) => new

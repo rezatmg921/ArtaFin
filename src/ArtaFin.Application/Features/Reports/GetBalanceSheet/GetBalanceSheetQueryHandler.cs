@@ -23,7 +23,7 @@ public sealed class GetBalanceSheetQueryHandler(
         if (query.FinancialBookId == Guid.Empty)
             throw new ArgumentException("Financial book id cannot be empty.", nameof(query));
 
-        var asOf = query.AsOf ?? timeProvider.GetUtcNow();
+        var requestedAsOf = query.AsOf;
         var book = await financialBookRepository.GetByIdAsync(
             query.FinancialBookId, cancellationToken);
 
@@ -38,6 +38,8 @@ public sealed class GetBalanceSheetQueryHandler(
                 throw new FinancialBookAccessDeniedException();
         }
 
+        var asOf = requestedAsOf ?? new DateTimeOffset(book.GetAccountingDate(timeProvider.GetUtcNow()).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var asOfDate = DateOnly.FromDateTime(asOf.UtcDateTime);
         var snapshots = await balanceSheetReadRepository.GetAsOfAsync(
             book.Id, asOf, cancellationToken);
 
@@ -87,7 +89,7 @@ public sealed class GetBalanceSheetQueryHandler(
                 var installments = group.SelectMany(snapshot => snapshot.Installments).ToArray();
                 var payments = group.SelectMany(snapshot => snapshot.Payments).ToArray();
                 var maturity = ObligationMaturityCalculator.Calculate(
-                    DateOnly.FromDateTime(asOf.DateTime), installments, payments);
+                    asOfDate, installments, payments);
 
                 var expectedAccountType = group.Key.Direction == FinancialObligationDirection.Payable
                     ? AccountType.Liability

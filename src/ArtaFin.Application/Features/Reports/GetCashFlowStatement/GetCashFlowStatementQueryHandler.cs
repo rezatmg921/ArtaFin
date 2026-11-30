@@ -40,6 +40,12 @@ public sealed class GetCashFlowStatementQueryHandler(
         var snapshot = await cashFlowStatementReadRepository.GetBeforeAsync(
             book.Id, query.To, cancellationToken);
 
+        static DateOnly AccountingDateOf(DateOnly accountingDate, DateTimeOffset postedAt) =>
+            accountingDate == default ? DateOnly.FromDateTime(postedAt.UtcDateTime) : accountingDate;
+
+        var fromDate = DateOnly.FromDateTime(query.From.UtcDateTime);
+        var toDate = DateOnly.FromDateTime(query.To.UtcDateTime);
+
         var entries = snapshot.Lines
             .GroupBy(line => line.JournalEntryId)
             .ToDictionary(group => group.Key, group => group.ToArray());
@@ -56,16 +62,16 @@ public sealed class GetCashFlowStatementQueryHandler(
         var internalCashTransfers = new List<CashFlowInternalTransferResult>();
         var categoryTotals = new Dictionary<(CashFlowActivity Activity, string Category), (decimal Receipts, decimal Payments)>();
 
-        decimal CashBalanceAt(DateTimeOffset instant) =>
+        decimal CashBalanceAt(DateOnly date) =>
             snapshot.Lines
                 .Where(line =>
-                    line.PostedAt < instant &&
+                    AccountingDateOf(line.AccountingDate, line.PostedAt) < date &&
                     (line.CashFlowAccountType is CashFlowAccountType.Cash or CashFlowAccountType.CashEquivalent) &&
                     StringComparer.Ordinal.Equals(line.Currency, book.BaseCurrency.Code))
                 .Sum(line => line.Side == PostingSide.Debit ? line.Amount : -line.Amount);
 
-        var openingCash = CashBalanceAt(query.From);
-        var closingCash = CashBalanceAt(query.To);
+        var openingCash = CashBalanceAt(fromDate);
+        var closingCash = CashBalanceAt(toDate);
 
         foreach (var line in snapshot.Lines.Where(line =>
                      (line.CashFlowAccountType is CashFlowAccountType.Cash or CashFlowAccountType.CashEquivalent) &&
@@ -91,14 +97,14 @@ public sealed class GetCashFlowStatementQueryHandler(
             if (cashLines.Length == entry.Length)
             {
                 var postedAt = cashLines[0].PostedAt;
-                if (postedAt >= query.From && postedAt < query.To)
+                if (AccountingDateOf(cashLines[0].AccountingDate, cashLines[0].PostedAt) >= fromDate && AccountingDateOf(cashLines[0].AccountingDate, cashLines[0].PostedAt) < toDate)
                     internalCashTransfers.AddRange(BuildInternalTransfers(cashLines));
                 continue;
             }
 
             foreach (var cashLine in cashLines.Where(line =>
-                         line.PostedAt >= query.From &&
-                         line.PostedAt < query.To &&
+                         AccountingDateOf(line.AccountingDate, line.PostedAt) >= fromDate &&
+                         AccountingDateOf(line.AccountingDate, line.PostedAt) < toDate &&
                          StringComparer.Ordinal.Equals(line.Currency, book.BaseCurrency.Code)))
             {
                 var key = (cashLine.JournalEntryId, cashLine.LineNumber);
@@ -190,7 +196,7 @@ public sealed class GetCashFlowStatementQueryHandler(
             exceptions,
             internalCashTransfers.OrderBy(item => item.PostedAt).ThenBy(item => item.JournalEntryId).ToArray(),
             snapshot.NonCashDisclosures
-                .Where(item => item.PostedAt >= query.From && item.PostedAt < query.To)
+                .Where(item => AccountingDateOf(item.AccountingDate, item.PostedAt) >= fromDate && AccountingDateOf(item.AccountingDate, item.PostedAt) < toDate)
                 .Select(item => new CashFlowNonCashDisclosureResult(
                     item.Id,
                     item.JournalEntryId,

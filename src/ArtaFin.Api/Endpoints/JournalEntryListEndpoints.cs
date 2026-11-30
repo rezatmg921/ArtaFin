@@ -67,6 +67,7 @@ internal static class JournalEntryListEndpoints
             result.Items.Select(entry => new JournalEntryListItemResponse(
                 entry.Id,
                 entry.PostedAt,
+                entry.AccountingDate,
                 entry.Description,
                 entry.ReversesJournalEntryId,
                 entry.LineCount)).ToArray()));
@@ -82,6 +83,7 @@ internal sealed record JournalEntryListResponse(
 internal sealed record JournalEntryListItemResponse(
     Guid Id,
     DateTimeOffset PostedAt,
+    DateOnly AccountingDate,
     string Description,
     Guid? ReversesJournalEntryId,
     int LineCount);

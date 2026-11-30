@@ -14,7 +14,7 @@ internal sealed class FinancingLiabilitiesReconciliationReadRepository(ArtaFinDb
     {
         var entryIds = await (
             from entry in dbContext.JournalEntries.AsNoTracking()
-            where entry.FinancialBookId == financialBookId && entry.PostedAt < to
+            where entry.FinancialBookId == financialBookId && entry.AccountingDate < DateOnly.FromDateTime(to.UtcDateTime)
             from line in entry.Lines
             join account in dbContext.Accounts.AsNoTracking()
                 on new { line.FinancialBookId, line.AccountId }
@@ -27,7 +27,7 @@ internal sealed class FinancingLiabilitiesReconciliationReadRepository(ArtaFinDb
         var lines = await (
             from entry in dbContext.JournalEntries.AsNoTracking()
             where entry.FinancialBookId == financialBookId &&
-                  entry.PostedAt < to &&
+                  entry.AccountingDate < DateOnly.FromDateTime(to.UtcDateTime) &&
                   entryIds.Contains(entry.Id)
             from line in entry.Lines
             join account in dbContext.Accounts.AsNoTracking()
@@ -45,7 +45,8 @@ internal sealed class FinancingLiabilitiesReconciliationReadRepository(ArtaFinDb
                 account.CashFlowAccountType,
                 line.Side,
                 EF.Property<decimal>(line, "_amount"),
-                EF.Property<string>(line, "_currency")))
+                EF.Property<string>(line, "_currency"))
+            { AccountingDate = entry.AccountingDate })
             .ToListAsync(cancellationToken);
 
         var sets = await dbContext.CashFlowAllocationSets
@@ -72,7 +73,7 @@ internal sealed class FinancingLiabilitiesReconciliationReadRepository(ArtaFinDb
             where disclosure.FinancialBookId == financialBookId &&
                   entry.FinancialBookId == financialBookId &&
                   entryIds.Contains(entry.Id) &&
-                  entry.PostedAt < to
+                  entry.AccountingDate < DateOnly.FromDateTime(to.UtcDateTime)
             select new FinancingLiabilityNonCashDisclosureSnapshot(
                 entry.Id,
                 disclosure.SourceLineNumber,

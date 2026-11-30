@@ -64,6 +64,7 @@ internal static class AccountLedgerEndpoints
             result.Items.Select(line => new AccountLedgerLineResponse(
                 line.JournalEntryId,
                 line.PostedAt,
+                line.AccountingDate,
                 line.Description,
                 line.ReversesJournalEntryId,
                 line.LineNumber,
@@ -90,6 +91,7 @@ internal sealed record AccountLedgerResponse(
 internal sealed record AccountLedgerLineResponse(
     Guid JournalEntryId,
     DateTimeOffset PostedAt,
+    DateOnly AccountingDate,
     string Description,
     Guid? ReversesJournalEntryId,
     int LineNumber,
