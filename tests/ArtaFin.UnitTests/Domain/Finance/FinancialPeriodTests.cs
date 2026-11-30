@@ -1,5 +1,6 @@
 using ArtaFin.Domain.Common;
 using ArtaFin.Domain.Finance;
+using Xunit;
 
 namespace ArtaFin.UnitTests.Domain.Finance;
 
