@@ -74,8 +74,9 @@ public sealed class GetBalanceSheetQueryHandler(
             _ => 0m
         });
 
+        var maturityAsOf = GetEndOfAccountingDay(book, asOfDate);
         var obligationSnapshots = await obligationMaturityReadRepository.GetAsOfAsync(
-            book.Id, asOf, cancellationToken);
+            book.Id, maturityAsOf, cancellationToken);
         var accountById = snapshots.ToDictionary(account => account.AccountId);
         var obligationMaturities = obligationSnapshots
             .GroupBy(snapshot => new
@@ -145,6 +146,14 @@ public sealed class GetBalanceSheetQueryHandler(
             liabilities.Where(account => account.BalanceSheetClassification == BalanceSheetClassification.Current).Sum(account => account.Amount),
             liabilities.Where(account => account.BalanceSheetClassification == BalanceSheetClassification.NonCurrent).Sum(account => account.Amount),
             liabilities.Where(account => account.BalanceSheetClassification == BalanceSheetClassification.Unclassified).Sum(account => account.Amount));
+    }
+
+    private static DateTimeOffset GetEndOfAccountingDay(FinancialBook book, DateOnly accountingDate)
+    {
+        var timeZone = TimeZoneInfo.FindSystemTimeZoneById(book.TimeZoneId);
+        var nextDay = accountingDate.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
+        var endOfDay = nextDay.AddTicks(-1);
+        return new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(endOfDay, timeZone), TimeSpan.Zero);
     }
 
     private static BalanceSheetAccountResult ToResult(

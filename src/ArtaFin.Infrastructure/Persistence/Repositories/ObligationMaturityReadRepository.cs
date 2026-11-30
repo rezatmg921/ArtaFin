@@ -9,7 +9,13 @@ internal sealed class ObligationMaturityReadRepository(ArtaFinDbContext dbContex
     public async Task<IReadOnlyList<ObligationMaturitySnapshot>> GetAsOfAsync(
         Guid financialBookId, DateTimeOffset asOf, CancellationToken cancellationToken)
     {
-        var asOfDate = DateOnly.FromDateTime(asOf.DateTime);
+        var timeZoneId = await dbContext.FinancialBooks
+            .AsNoTracking()
+            .Where(book => book.Id == financialBookId)
+            .Select(book => book.TimeZoneId)
+            .SingleAsync(cancellationToken);
+        var timeZone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
+        var asOfDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(asOf, timeZone).DateTime);
 
         var obligations = await dbContext.FinancialObligations
             .AsNoTracking()

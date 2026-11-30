@@ -96,7 +96,6 @@ public sealed class GetCashFlowStatementQueryHandler(
             // is an internal movement and is excluded from external cash flows.
             if (cashLines.Length == entry.Length)
             {
-                var postedAt = cashLines[0].PostedAt;
                 if (AccountingDateOf(cashLines[0].AccountingDate, cashLines[0].PostedAt) >= fromDate && AccountingDateOf(cashLines[0].AccountingDate, cashLines[0].PostedAt) < toDate)
                     internalCashTransfers.AddRange(BuildInternalTransfers(cashLines));
                 continue;
