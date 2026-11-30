@@ -79,6 +79,9 @@ public sealed class CreateExpenseCommandHandler(
         var entryId = Guid.Empty;
         await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
+            await unitOfWork.EnsureCanPostJournalEntriesAsync(
+                financialBook.Id, financialBook.OwnerId, currentUser.UserId, now, ct);
+
             if (idempotencyKey is not null)
             {
                 await unitOfWork.AcquireIdempotencyLockAsync(

@@ -1,6 +1,7 @@
 using System.Data.Common;
 using ArtaFin.Application.Abstractions.Persistence;
 using ArtaFin.Application.Features.FinancialBooks.InviteMember;
+using ArtaFin.Application.Features.JournalEntries.CreateJournalEntry;
 using ArtaFin.Domain.Finance;
 using ArtaFin.Domain.Security;
 using ArtaFin.Infrastructure;
@@ -123,6 +124,34 @@ public sealed class FinancialBookMemberPersistenceTests : IAsyncLifetime
                 Guid.NewGuid(), bookId, userId, FinancialBookRole.Auditor, now.AddMinutes(1)));
 
         await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task PostingAuthorization_RejectsRevokedMembershipInsideTransaction()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var bookId = Guid.NewGuid();
+        var ownerId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+
+        await using (var setup = new ArtaFinDbContext(_options))
+        {
+            setup.FinancialBooks.Add(FinancialBook.Create(
+                bookId, ownerId, "Revoked posting access", "USD", now));
+            setup.Users.Add(AppUser.Register(userId, "revoked-poster@example.com", now));
+            var member = FinancialBookMember.Grant(
+                Guid.NewGuid(), bookId, userId, FinancialBookRole.Accountant, now.AddMinutes(-5));
+            member.Revoke(now.AddMinutes(-1));
+            setup.FinancialBookMembers.Add(member);
+            await setup.SaveChangesAsync();
+        }
+
+        await using var context = new ArtaFinDbContext(_options);
+        await Assert.ThrowsAsync<JournalEntryAccessDeniedException>(() =>
+            context.ExecuteInTransactionAsync(
+                ct => context.EnsureCanPostJournalEntriesAsync(
+                    bookId, ownerId, userId, now, ct),
+                CancellationToken.None));
     }
 
     [Fact]

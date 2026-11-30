@@ -686,7 +686,8 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("FinancialBookId", "UserId")
                         .IsUnique()
-                        .HasDatabaseName("UX_FinancialBookMembers_BookId_UserId");
+                        .HasDatabaseName("UX_FinancialBookMembers_Active_BookId_UserId")
+                        .HasFilter("[RevokedAt] IS NULL");
 
                     b.ToTable("FinancialBookMembers", null, t =>
                         {

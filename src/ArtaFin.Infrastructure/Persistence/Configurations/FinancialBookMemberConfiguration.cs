@@ -30,7 +30,8 @@ public sealed class FinancialBookMemberConfiguration : IEntityTypeConfiguration<
 
         builder.HasIndex(member => new { member.FinancialBookId, member.UserId })
             .IsUnique()
-            .HasDatabaseName("UX_FinancialBookMembers_BookId_UserId");
+            .HasFilter("[RevokedAt] IS NULL")
+            .HasDatabaseName("UX_FinancialBookMembers_Active_BookId_UserId");
 
         builder.HasIndex(member => member.UserId)
             .HasDatabaseName("IX_FinancialBookMembers_UserId");

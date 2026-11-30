@@ -219,6 +219,41 @@ public sealed class ArtaFinDbContext(
     }
 
     /// <summary>
+    /// Must be called inside ExecuteInTransactionAsync. The active membership row,
+    /// or its key range when no active membership exists, remains locked until commit.
+    /// This serializes posting against concurrent membership revocation.
+    /// </summary>
+    public async Task EnsureCanPostJournalEntriesAsync(
+        Guid financialBookId,
+        Guid ownerUserId,
+        Guid userId,
+        DateTimeOffset at,
+        CancellationToken cancellationToken)
+    {
+        if (financialBookId == Guid.Empty)
+            throw new ArgumentException("Financial book id cannot be empty.", nameof(financialBookId));
+        if (ownerUserId == Guid.Empty)
+            throw new ArgumentException("Owner user id cannot be empty.", nameof(ownerUserId));
+        if (userId == Guid.Empty)
+            throw new ArgumentException("User id cannot be empty.", nameof(userId));
+        if (Database.CurrentTransaction is null)
+            throw new InvalidOperationException("Posting authorization must run inside a posting transaction.");
+        if (ownerUserId == userId)
+            return;
+
+        var membership = await FinancialBookMembers
+            .FromSqlInterpolated($@"SELECT * FROM [FinancialBookMembers] WITH (UPDLOCK, HOLDLOCK)
+                WHERE [FinancialBookId] = {financialBookId}
+                  AND [UserId] = {userId}
+                  AND [RevokedAt] IS NULL")
+            .AsNoTracking()
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (membership is null || !membership.CanPostJournalEntriesAt(at))
+            throw new JournalEntryAccessDeniedException();
+    }
+
+    /// <summary>
     /// Must be called inside ExecuteInTransactionAsync. Account rows are locked
     /// in deterministic order until the journal entry is committed, preventing
     /// concurrent postings from spending the same available balance.

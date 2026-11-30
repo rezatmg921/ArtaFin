@@ -96,6 +96,8 @@ public sealed class ReverseJournalEntryCommandHandler(
 
         await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
+            await unitOfWork.EnsureCanPostJournalEntriesAsync(
+                financialBook.Id, financialBook.OwnerId, currentUser.UserId, now, ct);
             await unitOfWork.EnsureCanPostAsync(financialBook.Id, reversal.Lines, ct);
             await journalEntryRepository.AddAsync(reversal, ct);
             await unitOfWork.SaveChangesAsync(ct);

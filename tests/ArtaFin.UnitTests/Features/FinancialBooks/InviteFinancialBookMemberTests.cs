@@ -34,6 +34,33 @@ public sealed class InviteFinancialBookMemberTests
     }
 
     [Fact]
+    public async Task HandleAsync_WhenPreviousMembershipWasRevoked_CreatesNewMembership()
+    {
+        var ownerId = Guid.NewGuid();
+        var target = AppUser.Register(Guid.NewGuid(), "returning@artafin.test", DateTimeOffset.UtcNow);
+        var book = CreateBook(ownerId);
+        var previous = FinancialBookMember.Grant(
+            Guid.NewGuid(), book.Id, target.Id, FinancialBookRole.Viewer, DateTimeOffset.UtcNow.AddDays(-2));
+        previous.Revoke(DateTimeOffset.UtcNow.AddDays(-1));
+        var books = new FakeFinancialBookRepository(book, previous);
+        var users = new FakeUserRepository(target);
+        var unitOfWork = new FakeUnitOfWork();
+        var handler = CreateHandler(ownerId, books, users, unitOfWork);
+
+        var newMemberId = await handler.HandleAsync(
+            new InviteFinancialBookMemberCommand(
+                book.Id, target.Email, FinancialBookRole.Accountant),
+            CancellationToken.None);
+
+        Assert.NotEqual(previous.Id, newMemberId);
+        Assert.NotNull(books.AddedMember);
+        Assert.Equal(FinancialBookRole.Accountant, books.AddedMember!.Role);
+        Assert.Equal(previous.Id, books.PreviousMember!.Id);
+        Assert.NotNull(books.PreviousMember.RevokedAt);
+        Assert.Equal(1, unitOfWork.SaveChangesCalls);
+    }
+
+    [Fact]
     public async Task HandleAsync_WhenCallerIsNotOwner_RejectsWithoutWriting()
     {
         var ownerId = Guid.NewGuid();
@@ -94,10 +121,13 @@ public sealed class InviteFinancialBookMemberTests
         public Guid UserId { get; } = userId;
     }
 
-    private sealed class FakeFinancialBookRepository(FinancialBook? book)
+    private sealed class FakeFinancialBookRepository(
+        FinancialBook? book,
+        FinancialBookMember? previousMember = null)
         : IFinancialBookRepository
     {
         public FinancialBookMember? AddedMember { get; private set; }
+        public FinancialBookMember? PreviousMember { get; } = previousMember;
 
         public Task<FinancialBook?> GetByIdAsync(
             Guid financialBookId, CancellationToken cancellationToken) =>
@@ -105,7 +135,13 @@ public sealed class InviteFinancialBookMemberTests
 
         public Task<FinancialBookMember?> GetMemberAsync(
             Guid financialBookId, Guid userId, CancellationToken cancellationToken) =>
-            Task.FromResult<FinancialBookMember?>(null);
+            Task.FromResult<FinancialBookMember?>(
+                PreviousMember is not null &&
+                PreviousMember.FinancialBookId == financialBookId &&
+                PreviousMember.UserId == userId &&
+                PreviousMember.RevokedAt is null
+                    ? PreviousMember
+                    : null);
 
         public Task<FinancialBookMember?> GetMemberByIdAsync(
             Guid financialBookId, Guid membershipId, CancellationToken cancellationToken) =>

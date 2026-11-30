@@ -24,4 +24,15 @@ public interface IUnitOfWork
         Guid financialBookId,
         IReadOnlyCollection<JournalLine> lines,
         CancellationToken cancellationToken) => Task.CompletedTask;
+
+    /// <summary>
+    /// Revalidates posting permission while holding a transaction-scoped lock on
+    /// the membership row (or its key range) until the journal entry is committed.
+    /// </summary>
+    Task EnsureCanPostJournalEntriesAsync(
+        Guid financialBookId,
+        Guid ownerUserId,
+        Guid userId,
+        DateTimeOffset at,
+        CancellationToken cancellationToken) => Task.CompletedTask;
 }

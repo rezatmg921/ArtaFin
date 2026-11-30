@@ -37,7 +37,8 @@ internal sealed class FinancialBookRepository(ArtaFinDbContext dbContext)
             .AsNoTracking()
             .SingleOrDefaultAsync(
                 member => member.FinancialBookId == financialBookId &&
-                          member.UserId == userId,
+                          member.UserId == userId &&
+                          member.RevokedAt == null,
                 cancellationToken);
     }
 

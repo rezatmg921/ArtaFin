@@ -68,6 +68,8 @@ public sealed class FinancialObligationPaymentService(
         CreateObligationPaymentResult? result = null;
         await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
+            await unitOfWork.EnsureCanPostJournalEntriesAsync(
+                book.Id, book.OwnerId, userId, timeProvider.GetUtcNow(), ct);
             await unitOfWork.AcquireIdempotencyLockAsync(financialBookId, userId, normalizedIdempotencyKey, ct);
             var existing = await paymentRepository.GetByIdempotencyKeyAsync(
                 financialBookId, userId, normalizedIdempotencyKey, ct);
@@ -172,6 +174,8 @@ public sealed class FinancialObligationPaymentService(
         ReverseObligationPaymentResult? result = null;
         await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
+            await unitOfWork.EnsureCanPostJournalEntriesAsync(
+                book.Id, book.OwnerId, userId, timeProvider.GetUtcNow(), ct);
             await unitOfWork.AcquireIdempotencyLockAsync(financialBookId, userId, normalizedKey, ct);
             var obligation = await paymentRepository.GetObligationForPaymentAsync(
                 financialBookId, obligationId, ct);

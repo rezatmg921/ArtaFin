@@ -121,6 +121,8 @@ public sealed class CreateJournalEntryCommandHandler(
 
         await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
+            await unitOfWork.EnsureCanPostJournalEntriesAsync(
+                financialBook.Id, financialBook.OwnerId, userId, now, ct);
             await unitOfWork.EnsureCanPostAsync(financialBook.Id, entry.Lines, ct);
             await journalEntryRepository.AddAsync(entry, ct);
             await unitOfWork.SaveChangesAsync(ct);

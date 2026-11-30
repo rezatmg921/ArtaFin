@@ -68,6 +68,9 @@ public sealed class CreateIncomeCommandHandler(
         var entryId = Guid.Empty;
         await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
+            await unitOfWork.EnsureCanPostJournalEntriesAsync(
+                book.Id, book.OwnerId, currentUser.UserId, now, ct);
+
             if (idempotencyKey is not null)
             {
                 await unitOfWork.AcquireIdempotencyLockAsync(
