@@ -41,15 +41,11 @@ public sealed class GetGeneralLedgerReconciliationQueryHandler(
                 throw new FinancialBookAccessDeniedException();
         }
 
-        var changesTask = changesInEquityReadRepository.GetPeriodAsync(
+        var changes = await changesInEquityReadRepository.GetPeriodAsync(
             book.Id, query.From, query.To, cancellationToken);
-        var trialBalanceTask = trialBalanceReadRepository.GetBeforeAsync(
+
+        var trialBalance = await trialBalanceReadRepository.GetBeforeAsync(
             book.Id, query.To, cancellationToken);
-
-        await Task.WhenAll(changesTask, trialBalanceTask);
-
-        var changes = await changesTask;
-        var trialBalance = await trialBalanceTask;
 
         var ledgerByAccountId = trialBalance.ToDictionary(account => account.AccountId);
 
