@@ -135,7 +135,7 @@ public sealed class UpdateAccountCommandHandler(
             result = await accountRepository.GetReadSnapshotByIdAsync(
                 book.Id,
                 command.AccountId,
-                cancellationToken);
+                ct);
         }, cancellationToken);
 
         return result;
