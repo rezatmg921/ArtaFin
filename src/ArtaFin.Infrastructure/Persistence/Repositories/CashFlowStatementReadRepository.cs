@@ -62,25 +62,13 @@ internal sealed class CashFlowStatementReadRepository(ArtaFinDbContext dbContext
                 on new { line.FinancialBookId, line.AccountId }
                 equals new { account.FinancialBookId, AccountId = account.Id }
             let movementType = dbContext.AccountCashFlowClassifications
-                .Where(item => item.FinancialBookId == entry.FinancialBookId &&
-                               item.AccountId == account.Id &&
-                               item.EffectiveFrom <= entry.AccountingDate)
-                .OrderByDescending(item => item.EffectiveFrom)
-                .Select(item => item.CashFlowAccountType)
+                .EffectiveCashFlowTypeAt(entry.FinancialBookId, account.Id, entry.AccountingDate)
                 .FirstOrDefault()
             let openingType = dbContext.AccountCashFlowClassifications
-                .Where(item => item.FinancialBookId == entry.FinancialBookId &&
-                               item.AccountId == account.Id &&
-                               item.EffectiveFrom <= fromDate)
-                .OrderByDescending(item => item.EffectiveFrom)
-                .Select(item => item.CashFlowAccountType)
+                .EffectiveCashFlowTypeAt(entry.FinancialBookId, account.Id, fromDate)
                 .FirstOrDefault()
             let closingType = dbContext.AccountCashFlowClassifications
-                .Where(item => item.FinancialBookId == entry.FinancialBookId &&
-                               item.AccountId == account.Id &&
-                               item.EffectiveFrom <= closingDate)
-                .OrderByDescending(item => item.EffectiveFrom)
-                .Select(item => item.CashFlowAccountType)
+                .EffectiveCashFlowTypeAt(entry.FinancialBookId, account.Id, closingDate)
                 .FirstOrDefault()
             select new CashFlowStatementLineSnapshot(
                 entry.Id, entry.PostedAt, entry.Description, line.LineNumber,
