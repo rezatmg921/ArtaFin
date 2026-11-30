@@ -16,9 +16,11 @@ internal sealed class CashFlowStatementReadRepository(ArtaFinDbContext dbContext
         DateTimeOffset to,
         CancellationToken cancellationToken)
     {
+        var cutoffDate = DateOnly.FromDateTime(to.UtcDateTime);
         var entryIds = await (
             from entry in dbContext.JournalEntries.AsNoTracking()
-            where entry.FinancialBookId == financialBookId && entry.AccountingDate < DateOnly.FromDateTime(to.UtcDateTime)
+            where entry.FinancialBookId == financialBookId && (entry.AccountingDate < cutoffDate ||
+                (entry.AccountingDate == cutoffDate && entry.PostedAt < to))
             from line in entry.Lines
             join account in dbContext.Accounts.AsNoTracking()
                 on new { line.FinancialBookId, line.AccountId }
@@ -35,7 +37,8 @@ internal sealed class CashFlowStatementReadRepository(ArtaFinDbContext dbContext
         var lines = await (
             from entry in dbContext.JournalEntries.AsNoTracking()
             where entry.FinancialBookId == financialBookId &&
-                  entry.AccountingDate < DateOnly.FromDateTime(to.UtcDateTime) &&
+                  (entry.AccountingDate < cutoffDate ||
+                (entry.AccountingDate == cutoffDate && entry.PostedAt < to)) &&
                   entryIds.Contains(entry.Id)
             from line in entry.Lines
             join account in dbContext.Accounts.AsNoTracking()
@@ -91,7 +94,8 @@ internal sealed class CashFlowStatementReadRepository(ArtaFinDbContext dbContext
                 on disclosure.JournalEntryId equals entry.Id
             where disclosure.FinancialBookId == financialBookId &&
                   entry.FinancialBookId == financialBookId &&
-                  entry.AccountingDate < DateOnly.FromDateTime(to.UtcDateTime)
+                  (entry.AccountingDate < cutoffDate ||
+                (entry.AccountingDate == cutoffDate && entry.PostedAt < to))
             orderby entry.PostedAt, disclosure.SourceLineNumber
             select new CashFlowNonCashDisclosureSnapshot(
                 disclosure.Id,
