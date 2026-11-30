@@ -129,7 +129,7 @@ public sealed class FinancialPeriodServiceTests
         public Task<FinancialBookMember?> GetMemberByIdAsync(Guid financialBookId, Guid membershipId, CancellationToken cancellationToken) =>
             Task.FromResult<FinancialBookMember?>(null);
         public Task<IReadOnlyList<FinancialBookMemberSummary>> GetActiveMembersAsync(Guid financialBookId, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<FinancialBookMemberSummary>(Array.Empty<FinancialBookMemberSummary>());
+            Task.FromResult<IReadOnlyList<FinancialBookMemberSummary>>(Array.Empty<FinancialBookMemberSummary>());
         public Task AddMemberAsync(FinancialBookMember member, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
