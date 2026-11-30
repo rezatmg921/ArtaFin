@@ -39,7 +39,7 @@ public sealed class AccountLedgerApiTests
         using var client = CreateAuthenticatedClient(factory, ownerId);
 
         using var response = await client.GetAsync(
-            $"/api/financial-books/{book.Id}/accounts/{account.Id}/ledger?page=1&pageSize=10");
+            $"/api/financial-books/{book.Id}/accounts/{account.Id}/ledger?page=1&pageSize=10&from=2026-11-16&to=2026-11-17");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var payload = await response.Content.ReadFromJsonAsync<AccountLedgerResponse>();
@@ -54,6 +54,8 @@ public sealed class AccountLedgerApiTests
         Assert.Equal(100m, item.BalanceAfter);
         Assert.Equal(AccountNormalBalance.Debit, repository.NormalBalance);
         Assert.Equal(account.Id, repository.AccountId);
+        Assert.Equal(accountingDate, repository.From);
+        Assert.Equal(accountingDate.AddDays(1), repository.To);
     }
 
     [Fact]

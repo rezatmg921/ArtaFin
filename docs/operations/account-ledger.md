@@ -10,8 +10,8 @@ No database migration is required.
 
 Query parameters:
 
-- `from` (optional): inclusive lower timestamp, ISO 8601.
-- `to` (optional): exclusive upper timestamp, ISO 8601.
+- `from` (optional): inclusive lower accounting date, ISO 8601 date (`YYYY-MM-DD`).
+- `to` (optional): exclusive upper accounting date, ISO 8601 date (`YYYY-MM-DD`).
 - `page` (optional, default 1): one-based page number.
 - `pageSize` (optional, default 50): between 1 and 100.
 
@@ -34,8 +34,9 @@ line (or, for an empty first page with a date range, immediately before
 after that journal line. For page 2 and later, the opening balance carries
 forward all prior activity, including lines from earlier pages.
 
-Rows are ordered deterministically by posting timestamp, journal-entry ID,
-and line number. Reversal entries appear on their own posting timestamp and
+Rows are ordered deterministically by accounting date, posting timestamp,
+journal-entry ID, and line number. The accounting date is the primary ordering
+and filtering key; `postedAt` remains the actual system posting timestamp. Reversal entries appear on their own posting timestamp and
 reference the original entry through `reversesJournalEntryId`.
 
 The response also includes account identity, account type, normal-balance
