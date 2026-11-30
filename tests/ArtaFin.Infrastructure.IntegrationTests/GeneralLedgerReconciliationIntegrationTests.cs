@@ -146,6 +146,43 @@ public sealed class GeneralLedgerReconciliationIntegrationTests : IAsyncLifetime
                 CancellationToken.None));
     }
 
+    [Theory]
+    [InlineData(FinancialBookRole.Accountant)]
+    [InlineData(FinancialBookRole.Auditor)]
+    [InlineData(FinancialBookRole.Viewer)]
+    public async Task Handle_AllowsActiveMembersToReadReport(FinancialBookRole role)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var ownerId = Guid.NewGuid();
+        var memberId = Guid.NewGuid();
+        var bookId = Guid.NewGuid();
+        var book = FinancialBook.Create(
+            bookId, ownerId, $"Active {role} reconciliation", "USD", now.AddDays(-2));
+        var member = FinancialBookMember.Grant(
+            Guid.NewGuid(), bookId, memberId, role, now.AddDays(-2));
+
+        await using (var write = new ArtaFinDbContext(_options))
+        {
+            write.FinancialBooks.Add(book);
+            write.Users.Add(AppUser.Register(
+                memberId, $"active-{role}-{Guid.NewGuid():N}@example.com", now.AddDays(-2)));
+            write.FinancialBookMembers.Add(member);
+            await write.SaveChangesAsync();
+        }
+
+        await using var provider = CreateProvider(memberId);
+        await using var scope = provider.CreateAsyncScope();
+        var sender = scope.ServiceProvider.GetRequiredService<ISender>();
+
+        var result = await sender.Send(
+            new GetGeneralLedgerReconciliationQuery(
+                bookId, now.AddDays(-1), now.AddDays(1)),
+            CancellationToken.None);
+
+        Assert.True(result.IsReconciled);
+        Assert.Empty(result.EquityAccounts);
+    }
+
     [Fact]
     public async Task Handle_DeniesRevokedBookMember()
     {
