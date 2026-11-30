@@ -13,6 +13,11 @@ internal sealed class FinancialPeriodRepository(ArtaFinDbContext dbContext) : IF
             .ThenBy(period => period.Id)
             .ToListAsync(cancellationToken);
 
+    public Task<FinancialPeriod?> GetByIdAsync(Guid financialBookId, Guid financialPeriodId, CancellationToken cancellationToken) =>
+        dbContext.FinancialPeriods.AsNoTracking().SingleOrDefaultAsync(
+            period => period.FinancialBookId == financialBookId && period.Id == financialPeriodId,
+            cancellationToken);
+
     public Task<FinancialPeriod?> GetByIdForUpdateAsync(Guid financialBookId, Guid financialPeriodId, CancellationToken cancellationToken) =>
         dbContext.FinancialPeriods
             .FromSqlInterpolated($@"SELECT * FROM [FinancialPeriods] WITH (UPDLOCK, HOLDLOCK)

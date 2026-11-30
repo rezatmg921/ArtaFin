@@ -22,7 +22,7 @@ public sealed class FinancialPeriodService(
     public async Task<IReadOnlyList<FinancialPeriodEventResult>> GetEventsAsync(Guid financialBookId, Guid financialPeriodId, CancellationToken cancellationToken)
     {
         await EnsureCanReadAsync(financialBookId, cancellationToken);
-        if (await periodRepository.GetByIdForUpdateAsync(financialBookId, financialPeriodId, cancellationToken) is null)
+        if (await periodRepository.GetByIdAsync(financialBookId, financialPeriodId, cancellationToken) is null)
             throw new FinancialPeriodNotFoundException();
         var events = await periodRepository.GetEventsAsync(financialBookId, financialPeriodId, cancellationToken);
         return events.Select(item => new FinancialPeriodEventResult(item.Id, item.EventType.ToString(), item.PerformedByUserId, item.OccurredAt, item.Reason)).ToArray();
