@@ -57,7 +57,7 @@ public sealed class CashFlowAllocationApiTests
         var problem = await response.Content.ReadFromJsonAsync<ProblemDetailsResponse>();
         Assert.NotNull(problem);
         Assert.Equal(404, problem.Status);
-        Assert.Equal("Cash-flow allocation source not found", problem.Title);
+        Assert.Equal("Financial book not found", problem.Title);
     }
 
     [Fact]

@@ -768,9 +768,11 @@ public sealed class CashFlowAllocationServiceIntegrationTests : IAsyncLifetime
         await Assert.ThrowsAsync<JournalEntryAccessDeniedException>(() =>
             otherOwnerService.GetHistoryAsync(bookId, entryId, 1, CancellationToken.None));
 
-        await Assert.ThrowsAsync<CashFlowAllocationSetNotFoundException>(() =>
+        // Authorization is evaluated before resource lookup so an inaccessible
+        // financial book is consistently hidden as an access-denied condition.
+        await Assert.ThrowsAsync<JournalEntryAccessDeniedException>(() =>
             ownerService.GetAsync(otherBookId, draft.Id, CancellationToken.None));
-        await Assert.ThrowsAsync<CashFlowSourceLineNotFoundException>(() =>
+        await Assert.ThrowsAsync<JournalEntryAccessDeniedException>(() =>
             ownerService.GetHistoryAsync(otherBookId, entryId, 1, CancellationToken.None));
     }
 
