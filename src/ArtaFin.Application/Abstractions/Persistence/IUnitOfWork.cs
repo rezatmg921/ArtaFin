@@ -20,6 +20,10 @@ public interface IUnitOfWork
         Func<CancellationToken, Task> operation,
         CancellationToken cancellationToken) => operation(cancellationToken);
 
+    Task AcquireFinancialBookPeriodLockAsync(Guid financialBookId, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    Task EnsureAccountingDateIsOpenAsync(Guid financialBookId, DateOnly accountingDate, CancellationToken cancellationToken) => Task.CompletedTask;
+
     Task EnsureCanPostAsync(
         Guid financialBookId,
         IReadOnlyCollection<JournalLine> lines,

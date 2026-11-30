@@ -7,6 +7,7 @@ using ArtaFin.Application.Features.Accounts.DeleteAccount;
 using ArtaFin.Application.Features.Accounts.UpdateAccount;
 using ArtaFin.Application.Features.JournalEntries.CreateJournalEntry;
 using ArtaFin.Application.Features.JournalEntries.ReverseJournalEntry;
+using ArtaFin.Application.Features.FinancialPeriods;
 using ArtaFin.Domain.Contacts;
 using ArtaFin.Domain.Finance;
 using ArtaFin.Domain.Obligations;
@@ -198,6 +199,33 @@ public sealed class ArtaFinDbContext(
                 exception,
                 diagnostics);
         }
+    }
+
+    public async Task AcquireFinancialBookPeriodLockAsync(Guid financialBookId, CancellationToken cancellationToken)
+    {
+        if (financialBookId == Guid.Empty)
+            throw new ArgumentException("Financial book id cannot be empty.", nameof(financialBookId));
+        if (Database.CurrentTransaction is null)
+            throw new InvalidOperationException("A financial-period lock requires an active transaction.");
+        var resource = $"ArtaFin:FinancialBookPeriods:{financialBookId:N}";
+        await Database.ExecuteSqlInterpolatedAsync(
+            $"DECLARE @result int; EXEC @result = sys.sp_getapplock @Resource = {resource}, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000; IF @result < 0 THROW 51001, 'Unable to acquire financial-period lock.', 1;",
+            cancellationToken);
+    }
+
+    public async Task EnsureAccountingDateIsOpenAsync(Guid financialBookId, DateOnly accountingDate, CancellationToken cancellationToken)
+    {
+        if (Database.CurrentTransaction is null)
+            throw new InvalidOperationException("Financial-period validation requires an active transaction.");
+        var closedPeriod = await FinancialPeriods
+            .FromSqlInterpolated($@"SELECT * FROM [FinancialPeriods] WITH (UPDLOCK, HOLDLOCK)
+                WHERE [FinancialBookId] = {financialBookId}
+                  AND [StartDate] <= {accountingDate}
+                  AND [EndDate] >= {accountingDate}")
+            .AsNoTracking()
+            .SingleOrDefaultAsync(period => period.Status == FinancialPeriodStatus.Closed, cancellationToken);
+        if (closedPeriod is not null)
+            throw new FinancialPeriodClosedException(financialBookId, closedPeriod.Id, accountingDate);
     }
 
     public async Task AcquireIdempotencyLockAsync(

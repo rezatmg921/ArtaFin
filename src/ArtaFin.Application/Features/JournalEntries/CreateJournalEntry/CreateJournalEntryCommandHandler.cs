@@ -122,6 +122,8 @@ public sealed class CreateJournalEntryCommandHandler(
 
         await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
+            await unitOfWork.AcquireFinancialBookPeriodLockAsync(financialBook.Id, ct);
+            await unitOfWork.EnsureAccountingDateIsOpenAsync(financialBook.Id, entry.AccountingDate, ct);
             await unitOfWork.EnsureCanPostJournalEntriesAsync(
                 financialBook.Id, financialBook.OwnerId, userId, now, ct);
             await unitOfWork.EnsureCanPostAsync(financialBook.Id, entry.Lines, ct);

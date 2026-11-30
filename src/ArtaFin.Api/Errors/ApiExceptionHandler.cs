@@ -18,6 +18,7 @@ using ArtaFin.Application.Features.UserManagement;
 using ArtaFin.Application.Features.FinancialBooks.ManageMember;
 using ArtaFin.Application.Features.JournalEntries.CreateJournalEntry;
 using ArtaFin.Application.Features.JournalEntries.ReverseJournalEntry;
+using ArtaFin.Application.Features.FinancialPeriods;
 using ArtaFin.Domain.Common;
 using ArtaFin.Domain.Finance;
 using Microsoft.AspNetCore.Diagnostics;
@@ -93,6 +94,8 @@ internal sealed class ApiExceptionHandler(
             FinancialObligationPaymentAlreadyReversedException => 
                 (StatusCodes.Status409Conflict, "Payment already reversed",
                     "This obligation payment has already been reversed with a different request."),
+            FinancialPeriodClosedException =>
+                (StatusCodes.Status409Conflict, "Financial period is closed", exception.Message),
             JournalEntryAlreadyReversedException =>
                 (StatusCodes.Status409Conflict, "Journal entry already reversed",
                     "This journal entry already has a reversal entry."),
