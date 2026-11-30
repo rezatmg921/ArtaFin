@@ -132,6 +132,34 @@ public sealed class CashFlowStatementQueryHandlerTests
         Assert.False(result.Exceptions.Any());
     }
 
+    [Fact]
+    public async Task Handle_ReportsUnsupportedCurrencyOnlyForMovementsInsideRequestedPeriod()
+    {
+        var ownerId = Guid.NewGuid();
+        var bookId = Guid.NewGuid();
+        var from = new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.Zero);
+        var to = from.AddMonths(1);
+        var book = FinancialBook.Create(bookId, ownerId, "Foreign currency period scope", "USD", from.AddDays(-10));
+
+        var historicalForeign = Entry(Guid.NewGuid(), from.AddDays(-2), "Historical foreign receipt",
+            Line(1, "1100", "EUR cash", CashFlowAccountType.Cash, PostingSide.Debit, 25m) with { Currency = "EUR" },
+            Line(2, "4000", "Revenue", CashFlowAccountType.None, PostingSide.Credit, 25m) with { Currency = "EUR" });
+        var periodForeign = Entry(Guid.NewGuid(), from.AddDays(2), "Period foreign receipt",
+            Line(1, "1100", "EUR cash", CashFlowAccountType.Cash, PostingSide.Debit, 40m) with { Currency = "EUR" },
+            Line(2, "4000", "Revenue", CashFlowAccountType.None, PostingSide.Credit, 40m) with { Currency = "EUR" });
+
+        var snapshot = new CashFlowStatementReadSnapshot(
+            historicalForeign.Concat(periodForeign).ToArray(), [], [], []);
+        var handler = CreateHandler(ownerId, book, snapshot);
+
+        var result = await handler.Handle(
+            new GetCashFlowStatementQuery(bookId, from, to), CancellationToken.None);
+
+        var exception = Assert.Single(result.Exceptions);
+        Assert.Equal("UNSUPPORTED_CURRENCY", exception.Code);
+        Assert.Equal(periodForeign[0].JournalEntryId, exception.JournalEntryId);
+        Assert.Equal(40m, exception.Amount);
+    }
     private static GetCashFlowStatementQueryHandler CreateHandler(
         Guid ownerId,
         FinancialBook book,

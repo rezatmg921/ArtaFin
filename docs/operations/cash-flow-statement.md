@@ -31,7 +31,9 @@ Cash inflows are derived from debit-side cash/cash-equivalent lines; outflows ar
 - Cash lines in mixed cash/non-cash entries require explicit finalized allocation. Missing or Draft-only allocations are returned as exceptions and are not silently classified as Operating.
 - Finalized allocations are checked again for a valid opposite-side, non-cash counterpart.
 - Amounts in a currency other than the financial book base currency are not converted or added to base-currency totals. They are returned as `UNSUPPORTED_CURRENCY` exceptions; FX translation is not implemented.
-- Non-cash disclosures are loaded independently of cash-classified journal entries and filtered by the linked entry's `PostedAt` in the same half-open period. They never affect cash receipts, payments, net cash flow, or reconciliation.
+- Report period membership is determined by the journal entry's `AccountingDate` using the half-open interval [From, To); `PostedAt` remains the actual system posting timestamp and is not the reporting-period date.
+- Unsupported-currency exceptions are limited to foreign-currency cash movements inside the requested period; historical foreign-currency movements do not contaminate later period reports.
+- Non-cash disclosures are loaded independently of cash-classified journal entries and filtered by the linked entry's `AccountingDate` in the same half-open period. They never affect cash receipts, payments, net cash flow, or reconciliation.
 - Opening and closing balances are derived from posted journal lines and are not stored.
 - The report is considered reconciled only when there are no exceptions and the closing-minus-opening cash movement equals the net cash flows.
 
@@ -48,7 +50,7 @@ Independent control report:
 
 `GET /api/financial-books/{financialBookId}/reports/cash-flow-reconciliation?from={from}&to={to}`
 
-The report uses the same half-open period as the Cash Flow Statement. Trial Balance's underlying as-of query is inclusive, so the report requests snapshots one database timestamp tick before `From` and `To`. This reproduces the Cash Flow Statement's exclusive boundary semantics and calculates period cash-account debit/credit turnover from their difference. The response's `TrialBalanceAsOf` reports the logical exclusive `To` boundary. Cash and cash-equivalent accounts are identified using the account classification used by the Cash Flow Statement.
+The report uses the same half-open period as the Cash Flow Statement. Trial Balance's underlying as-of query is inclusive by accounting date, so the report requests snapshots for the preceding calendar day (`From - 1 day` and `To - 1 day`). This reproduces the Cash Flow Statement's exclusive date boundaries and calculates period cash-account debit/credit turnover from their difference. The response's `TrialBalanceAsOf` reports the logical exclusive `To` boundary. Cash and cash-equivalent accounts are identified using the account classification used by the Cash Flow Statement.
 
 Internal transfers in the period are deducted once from cash-account debits and once from cash-account credits. The resulting external inflows and outflows are compared separately with Cash Flow Statement receipts and payments. The response includes account-level turnover, both differences, the Trial Balance cutoff, and `IsReconciled`.
 

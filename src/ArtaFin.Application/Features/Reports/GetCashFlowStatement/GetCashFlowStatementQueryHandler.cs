@@ -74,6 +74,8 @@ public sealed class GetCashFlowStatementQueryHandler(
         var closingCash = CashBalanceAt(toDate);
 
         foreach (var line in snapshot.Lines.Where(line =>
+                     AccountingDateOf(line.AccountingDate, line.PostedAt) >= fromDate &&
+                     AccountingDateOf(line.AccountingDate, line.PostedAt) < toDate &&
                      (line.CashFlowAccountType is CashFlowAccountType.Cash or CashFlowAccountType.CashEquivalent) &&
                      !StringComparer.Ordinal.Equals(line.Currency, book.BaseCurrency.Code)))
         {
