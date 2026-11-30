@@ -18,6 +18,7 @@ public sealed record CashFlowCategoryResult(
 public sealed record CashFlowInternalTransferResult(
     Guid JournalEntryId,
     DateTimeOffset PostedAt,
+    DateOnly AccountingDate,
     string Description,
     string FromAccountCode,
     string FromAccountName,
@@ -32,6 +33,7 @@ public sealed record CashFlowStatementExceptionResult(
     Guid JournalEntryId,
     int SourceLineNumber,
     DateTimeOffset PostedAt,
+    DateOnly AccountingDate,
     string Description,
     decimal Amount,
     string Currency);
@@ -41,6 +43,7 @@ public sealed record CashFlowNonCashDisclosureResult(
     Guid JournalEntryId,
     int SourceLineNumber,
     DateTimeOffset PostedAt,
+    DateOnly AccountingDate,
     string Description,
     decimal Amount,
     string Currency,

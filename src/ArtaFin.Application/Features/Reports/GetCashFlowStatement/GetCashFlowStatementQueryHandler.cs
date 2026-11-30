@@ -203,6 +203,7 @@ public sealed class GetCashFlowStatementQueryHandler(
                     item.JournalEntryId,
                     item.SourceLineNumber,
                     item.PostedAt,
+                    AccountingDateOf(item.AccountingDate, item.PostedAt),
                     item.Description,
                     item.Amount,
                     item.Currency,
@@ -241,6 +242,7 @@ public sealed class GetCashFlowStatementQueryHandler(
                     transfers.Add(new CashFlowInternalTransferResult(
                         debit.JournalEntryId,
                         debit.PostedAt,
+                        debit.AccountingDate == default ? DateOnly.FromDateTime(debit.PostedAt.UtcDateTime) : debit.AccountingDate,
                         debit.Description,
                         credit.AccountCode,
                         credit.AccountName,
@@ -268,5 +270,6 @@ public sealed class GetCashFlowStatementQueryHandler(
         string message,
         CashFlowStatementLineSnapshot line) =>
         new(code, message, line.JournalEntryId, line.LineNumber,
-            line.PostedAt, line.Description, line.Amount, line.Currency);
+            line.PostedAt, line.AccountingDate == default ? DateOnly.FromDateTime(line.PostedAt.UtcDateTime) : line.AccountingDate,
+            line.Description, line.Amount, line.Currency);
 }

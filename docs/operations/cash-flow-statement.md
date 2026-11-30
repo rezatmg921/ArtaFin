@@ -17,8 +17,8 @@ The report returns:
 - Closing cash and cash equivalents immediately before `To`.
 - Reconciliation difference and an `IsReconciled` indicator.
 - Explicit exceptions for cash movements that cannot be safely included.
-- A separate `InternalCashTransfers` collection listing internal movements between cash/cash-equivalent accounts, including source and destination accounts, amount, currency, posting date, and journal entry.
-- A separate `NonCashDisclosures` collection for non-cash investing and financing transactions, with source journal entry/line, posting date, amount, currency, activity, category, and memo.
+- A separate `InternalCashTransfers` collection listing internal movements between cash/cash-equivalent accounts, including source and destination accounts, amount, currency, effective accounting date, actual posting timestamp, and journal entry.
+- A separate `NonCashDisclosures` collection for non-cash investing and financing transactions, with source journal entry/line, effective accounting date, actual posting timestamp, amount, currency, activity, category, and memo.
 
 Cash inflows are derived from debit-side cash/cash-equivalent lines; outflows are derived from credit-side lines. Their finalized allocations provide the activity and category. A split source line contributes to each category according to its allocation amount.
 
@@ -31,7 +31,7 @@ Cash inflows are derived from debit-side cash/cash-equivalent lines; outflows ar
 - Cash lines in mixed cash/non-cash entries require explicit finalized allocation. Missing or Draft-only allocations are returned as exceptions and are not silently classified as Operating.
 - Finalized allocations are checked again for a valid opposite-side, non-cash counterpart.
 - Amounts in a currency other than the financial book base currency are not converted or added to base-currency totals. They are returned as `UNSUPPORTED_CURRENCY` exceptions; FX translation is not implemented.
-- Report period membership is determined by the journal entry's `AccountingDate` using the half-open interval [From, To); `PostedAt` remains the actual system posting timestamp and is not the reporting-period date.
+- Report period membership is determined by the journal entry's `AccountingDate` using the half-open interval [From, To); `PostedAt` remains the actual system posting timestamp and is not the reporting-period date. Exception, internal-transfer, and non-cash disclosure rows expose both values so users can distinguish accounting-effective date from posting time.
 - Unsupported-currency exceptions are limited to foreign-currency cash movements inside the requested period; historical foreign-currency movements do not contaminate later period reports.
 - Non-cash disclosures are loaded independently of cash-classified journal entries and filtered by the linked entry's `AccountingDate` in the same half-open period. They never affect cash receipts, payments, net cash flow, or reconciliation.
 - Opening and closing balances are derived from posted journal lines and are not stored.

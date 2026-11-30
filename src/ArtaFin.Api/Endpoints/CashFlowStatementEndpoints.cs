@@ -65,6 +65,7 @@ internal static class CashFlowStatementEndpoints
             result.InternalCashTransfers.Select(item => new CashFlowInternalTransferResponse(
                 item.JournalEntryId,
                 item.PostedAt,
+                item.AccountingDate,
                 item.Description,
                 item.FromAccountCode,
                 item.FromAccountName,
@@ -78,6 +79,7 @@ internal static class CashFlowStatementEndpoints
                 item.JournalEntryId,
                 item.SourceLineNumber,
                 item.PostedAt,
+                item.AccountingDate,
                 item.Description,
                 item.Amount,
                 item.Currency)).ToArray(),
@@ -86,6 +88,7 @@ internal static class CashFlowStatementEndpoints
                 item.JournalEntryId,
                 item.SourceLineNumber,
                 item.PostedAt,
+                item.AccountingDate,
                 item.Description,
                 item.Amount,
                 item.Currency,
@@ -126,6 +129,7 @@ internal sealed record CashFlowCategoryResponse(
 internal sealed record CashFlowInternalTransferResponse(
     Guid JournalEntryId,
     DateTimeOffset PostedAt,
+    DateOnly AccountingDate,
     string Description,
     string FromAccountCode,
     string FromAccountName,
@@ -140,6 +144,7 @@ internal sealed record CashFlowStatementExceptionResponse(
     Guid JournalEntryId,
     int SourceLineNumber,
     DateTimeOffset PostedAt,
+    DateOnly AccountingDate,
     string Description,
     decimal Amount,
     string Currency);
@@ -149,6 +154,7 @@ internal sealed record CashFlowNonCashDisclosureResponse(
     Guid JournalEntryId,
     int SourceLineNumber,
     DateTimeOffset PostedAt,
+    DateOnly AccountingDate,
     string Description,
     decimal Amount,
     string Currency,

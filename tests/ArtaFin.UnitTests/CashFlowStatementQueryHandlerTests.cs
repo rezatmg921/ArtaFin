@@ -59,6 +59,7 @@ public sealed class CashFlowStatementQueryHandlerTests
         Assert.Empty(result.Exceptions);
         var internalTransfer = Assert.Single(result.InternalCashTransfers);
         Assert.Equal(10m, internalTransfer.Amount);
+        Assert.Equal(DateOnly.FromDateTime(from.AddDays(4).UtcDateTime), internalTransfer.AccountingDate);
         Assert.Equal("1010", internalTransfer.ToAccountCode);
         Assert.Equal("1000", internalTransfer.FromAccountCode);
 
@@ -101,6 +102,7 @@ public sealed class CashFlowStatementQueryHandlerTests
         Assert.False(result.IsReconciled);
         var exception = Assert.Single(result.Exceptions);
         Assert.Equal("ALLOCATION_DRAFT_NOT_FINALIZED", exception.Code);
+        Assert.Equal(DateOnly.FromDateTime(from.AddDays(1).UtcDateTime), exception.AccountingDate);
     }
 
 
@@ -115,7 +117,8 @@ public sealed class CashFlowStatementQueryHandlerTests
         var disclosure = new CashFlowNonCashDisclosureSnapshot(
             Guid.NewGuid(), Guid.NewGuid(), 2, from.AddDays(4),
             "Equipment acquired through finance lease", 125_000m, "USD",
-            CashFlowActivity.Investing, "ASSET_ACQUIRED_THROUGH_LEASE", "No cash paid at commencement");
+            CashFlowActivity.Investing, "ASSET_ACQUIRED_THROUGH_LEASE", "No cash paid at commencement")
+        { AccountingDate = DateOnly.FromDateTime(from.AddDays(4).UtcDateTime) };
         var afterPeriod = disclosure with { Id = Guid.NewGuid(), PostedAt = to };
         var snapshot = new CashFlowStatementReadSnapshot([], [], [], [disclosure, afterPeriod]);
         var handler = CreateHandler(ownerId, book, snapshot);
@@ -129,6 +132,7 @@ public sealed class CashFlowStatementQueryHandlerTests
         var disclosed = Assert.Single(result.NonCashDisclosures);
         Assert.Equal(125_000m, disclosed.Amount);
         Assert.Equal(CashFlowActivity.Investing, disclosed.Activity);
+        Assert.Equal(DateOnly.FromDateTime(from.AddDays(4).UtcDateTime), disclosed.AccountingDate);
         Assert.False(result.Exceptions.Any());
     }
 
