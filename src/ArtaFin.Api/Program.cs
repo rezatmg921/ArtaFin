@@ -226,6 +226,7 @@ app.MapChangesInEquityEndpoints();
 app.MapCashFlowStatementEndpoints();
 app.MapCashFlowReconciliationEndpoints();
 app.MapFinancingLiabilitiesReconciliationEndpoints();
+app.MapGeneralLedgerReconciliationEndpoints();
 app.MapCashFlowAllocationEndpoints();
 app.MapCashFlowNonCashDisclosureEndpoints();
 app.MapEquityMovementCorrectionEndpoints();
