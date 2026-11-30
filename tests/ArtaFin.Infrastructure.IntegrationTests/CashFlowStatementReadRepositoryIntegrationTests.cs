@@ -197,6 +197,71 @@ public sealed class CashFlowStatementReadRepositoryIntegrationTests : IAsyncLife
         Assert.Equal(CashFlowAccountType.Cash, periodCashLine.CashFlowAccountTypeAtClosing);
     }
 
+    [Fact]
+    public async Task GetForPeriodAsync_UsesOnlyCurrentFinalizedAllocationVersionAfterRevision()
+    {
+        var now = new DateTimeOffset(2026, 11, 17, 12, 0, 0, TimeSpan.Zero);
+        var bookId = Guid.NewGuid();
+        var ownerId = Guid.NewGuid();
+        var book = FinancialBook.Create(bookId, ownerId, "Cash-flow allocation revision report", "USD", now.AddDays(-10));
+        var cash = Account.Create(Guid.NewGuid(), bookId, "1000", "Cash", AccountType.Asset, now.AddDays(-10));
+        cash.ConfigureCashFlowClassification(CashFlowAccountType.Cash);
+        var income = Account.Create(Guid.NewGuid(), bookId, "4000", "Service income", AccountType.Income, now.AddDays(-10));
+        var entry = JournalEntry.Post(
+            Guid.NewGuid(), bookId, now.AddDays(-1), "Customer receipt",
+            [
+                new JournalLine(cash.Id, PostingSide.Debit, new Money(100m, "USD")),
+                new JournalLine(income.Id, PostingSide.Credit, new Money(100m, "USD"))
+            ]);
+
+        var original = CashFlowAllocationSet.Create(
+            Guid.NewGuid(), bookId, entry.Id, 1, 100m, "USD", ownerId, now.AddDays(-1));
+        original.AddAllocation(
+            Guid.NewGuid(), 100m, CashFlowActivity.Operating, "ORIGINAL_CLASSIFICATION", 2);
+        original.Finalize(ownerId, now.AddDays(-1).AddMinutes(1));
+        original.MarkSuperseded();
+
+        var revision = CashFlowAllocationSet.Create(
+            Guid.NewGuid(), bookId, entry.Id, 1, 100m, "USD", ownerId, now,
+            version: 2, supersedesAllocationSetId: original.Id);
+        revision.AddAllocation(
+            Guid.NewGuid(), 100m, CashFlowActivity.Financing, "REVISED_CLASSIFICATION", 2);
+        revision.Finalize(ownerId, now.AddMinutes(1));
+
+        await using (var write = new ArtaFinDbContext(_options))
+        {
+            write.FinancialBooks.Add(book);
+            write.Accounts.AddRange(cash, income);
+            write.JournalEntries.Add(entry);
+            await write.SaveChangesAsync();
+
+            write.CashFlowAllocationSets.AddRange(original, revision);
+            await write.SaveChangesAsync();
+        }
+
+        var services = new ServiceCollection();
+        var appConfiguration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:ArtaFin"] = _connectionString
+            }).Build();
+        services.AddInfrastructure(appConfiguration);
+        await using var provider = services.BuildServiceProvider();
+        await using var scope = provider.CreateAsyncScope();
+        var repository = scope.ServiceProvider.GetRequiredService<ICashFlowStatementReadRepository>();
+
+        var result = await repository.GetForPeriodAsync(
+            bookId, DateOnly.MinValue, now, CancellationToken.None);
+
+        var allocation = Assert.Single(result.FinalizedAllocations);
+        Assert.Equal(entry.Id, allocation.JournalEntryId);
+        Assert.Equal(1, allocation.SourceLineNumber);
+        Assert.Equal(100m, allocation.Amount);
+        Assert.Equal(CashFlowActivity.Financing, allocation.Activity);
+        Assert.Equal("REVISED_CLASSIFICATION", allocation.Category);
+        Assert.Empty(result.Drafts);
+    }
+
     public async Task DisposeAsync()
     {
         await using var context = new ArtaFinDbContext(_options);
