@@ -56,8 +56,8 @@ public sealed class GetGeneralLedgerReconciliationQueryHandlerTests
             new GetGeneralLedgerReconciliationQuery(bookId, from, to),
             CancellationToken.None);
 
-        var capital = Assert.Single(result.EquityAccounts.Where(x => x.AccountId == capitalId));
-        var drawings = Assert.Single(result.EquityAccounts.Where(x => x.AccountId == drawingsId));
+        var capital = Assert.Single(result.EquityAccounts, x => x.AccountId == capitalId);
+        var drawings = Assert.Single(result.EquityAccounts, x => x.AccountId == drawingsId);
 
         Assert.Equal(900m, capital.ExpectedBalance);
         Assert.Equal(900m, capital.LedgerBalance);
