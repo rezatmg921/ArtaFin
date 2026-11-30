@@ -119,6 +119,45 @@ public sealed class CashFlowStatementQueryHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ReportsInternalTransferReversalInOppositeDirection()
+    {
+        var ownerId = Guid.NewGuid();
+        var bookId = Guid.NewGuid();
+        var from = new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.Zero);
+        var to = from.AddMonths(1);
+        var book = FinancialBook.Create(bookId, ownerId, "Internal transfer reversal", "USD", from.AddDays(-1));
+
+        var original = Entry(Guid.NewGuid(), from.AddDays(2), "Cash to bank",
+            Line(1, "1010", "Bank", CashFlowAccountType.Cash, PostingSide.Debit, 40m),
+            Line(2, "1000", "Cash", CashFlowAccountType.Cash, PostingSide.Credit, 40m));
+        var reversal = Entry(Guid.NewGuid(), from.AddDays(3), "Reverse cash to bank",
+            Line(1, "1010", "Bank", CashFlowAccountType.Cash, PostingSide.Credit, 40m),
+            Line(2, "1000", "Cash", CashFlowAccountType.Cash, PostingSide.Debit, 40m));
+
+        var handler = CreateHandler(ownerId, book,
+            new CashFlowStatementReadSnapshot(original.Concat(reversal).ToArray(), [], [], []));
+
+        var result = await handler.Handle(
+            new GetCashFlowStatementQuery(bookId, from, to), CancellationToken.None);
+
+        Assert.True(result.IsReconciled);
+        Assert.Empty(result.Exceptions);
+        Assert.Equal(0m, result.NetIncreaseDecrease);
+        Assert.Equal(2, result.InternalCashTransfers.Count);
+        Assert.Equal(80m, result.InternalCashTransfers.Sum(item => item.Amount));
+
+        var originalTransfer = result.InternalCashTransfers[0];
+        Assert.Equal(original[0].JournalEntryId, originalTransfer.JournalEntryId);
+        Assert.Equal("1000", originalTransfer.FromAccountCode);
+        Assert.Equal("1010", originalTransfer.ToAccountCode);
+
+        var reversedTransfer = result.InternalCashTransfers[1];
+        Assert.Equal(reversal[0].JournalEntryId, reversedTransfer.JournalEntryId);
+        Assert.Equal("1010", reversedTransfer.FromAccountCode);
+        Assert.Equal("1000", reversedTransfer.ToAccountCode);
+    }
+
+    [Fact]
     public async Task Handle_ReportsDraftAllocationAsExceptionAndDoesNotIncludeItInCashFlows()
     {
         var ownerId = Guid.NewGuid();
