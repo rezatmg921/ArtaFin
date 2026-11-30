@@ -215,6 +215,7 @@ app.MapAuthenticationEndpoints();
 app.MapRoleManagementEndpoints();
 app.MapUserManagementEndpoints();
 app.MapFinancialBookEndpoints();
+app.MapFinancialPeriodEndpoints();
 app.MapAccountEndpoints();
 app.MapAccountListEndpoints();
 app.MapAccountLedgerEndpoints();

@@ -3,6 +3,7 @@ using ArtaFin.Application.Features.Contacts;
 using ArtaFin.Application.Features.Obligations;
 using ArtaFin.Application.Features.ObligationPayments;
 using ArtaFin.Application.Features.CashFlowAllocations;
+using ArtaFin.Application.Features.FinancialPeriods;
 using ArtaFin.Application.Features.CashFlowNonCashDisclosures;
 using ArtaFin.Application.Features.EquityMovementCorrections;
 using ArtaFin.Application.Features.Authentication;
@@ -33,6 +34,7 @@ public static class DependencyInjection
         services.AddScoped<FinancialObligationService>();
         services.AddScoped<FinancialObligationPaymentService>();
         services.AddScoped<CashFlowAllocationService>();
+        services.AddScoped<FinancialPeriodService>();
         services.AddScoped<CashFlowNonCashDisclosureService>();
         services.AddScoped<EquityMovementCorrectionService>();
         services.AddScoped<LeaseContractService>();

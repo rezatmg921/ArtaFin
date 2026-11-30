@@ -94,6 +94,10 @@ internal sealed class ApiExceptionHandler(
             FinancialObligationPaymentAlreadyReversedException => 
                 (StatusCodes.Status409Conflict, "Payment already reversed",
                     "This obligation payment has already been reversed with a different request."),
+            FinancialPeriodNotFoundException =>
+                (StatusCodes.Status404NotFound, "Financial period not found", "The financial period was not found in this financial book."),
+            FinancialPeriodOverlapException =>
+                (StatusCodes.Status409Conflict, "Financial period overlaps", "Financial periods in the same financial book cannot overlap."),
             FinancialPeriodClosedException =>
                 (StatusCodes.Status409Conflict, "Financial period is closed", exception.Message),
             JournalEntryAlreadyReversedException =>
