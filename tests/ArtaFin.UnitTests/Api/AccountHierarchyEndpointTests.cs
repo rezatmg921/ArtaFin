@@ -146,10 +146,14 @@ public sealed class AccountHierarchyEndpointTests
     {
         public Task HandleAsync(AuthorizationHandlerContext context)
         {
-            foreach (var requirement in context.PendingRequirements
+            foreach (var requirement in context.Requirements
                          .OfType<PermissionRequirement>())
             {
-                if (context.User.HasClaim("permission", requirement.PermissionCode))
+                var hasPermission = context.User.Claims.Any(claim =>
+                    string.Equals(claim.Type, "permission", StringComparison.Ordinal) &&
+                    string.Equals(claim.Value, requirement.PermissionCode, StringComparison.Ordinal));
+
+                if (hasPermission)
                     context.Succeed(requirement);
             }
 
