@@ -99,6 +99,7 @@ public sealed class AccountHierarchyEndpointTests
                     .AddScheme<AuthenticationSchemeOptions, TestAuthenticationHandler>(
                         TestAuthenticationHandler.Scheme, _ => { });
 
+                services.RemoveAll<IAuthorizationHandler>();
                 services.AddSingleton<IAuthorizationHandler, TestPermissionAuthorizationHandler>();
 
                 services.RemoveAll<IRequestHandler<
@@ -121,7 +122,7 @@ public sealed class AccountHierarchyEndpointTests
 
         protected override Task<AuthenticateResult> HandleAuthenticateAsync()
         {
-            if (!string.Equals(Request.Headers.Authorization, "Test", StringComparison.Ordinal))
+            if (!string.Equals(Request.Headers["Authorization"].ToString(), "Test", StringComparison.Ordinal))
                 return Task.FromResult(AuthenticateResult.NoResult());
 
             var claims = new List<Claim>
