@@ -145,6 +145,44 @@ public sealed class SeedStandardAccountsForExistingBooksTests
         Assert.Equal(0, unitOfWork.SaveChangesCalls);
     }
 
+    [Fact]
+    public void StandardChartCatalogMetadata_ValidatesBuiltInCatalogWithoutIssues()
+    {
+        var issues = StandardChartCatalogMetadata.Validate();
+
+        Assert.Empty(issues);
+    }
+
+    [Fact]
+    public void StandardChartCatalogValidator_ReportsDuplicateAndIncompatibleDefinitions()
+    {
+        var definitions = new[]
+        {
+            new StandardChartAccountDefinition(
+                " 1000 ", "Cash", AccountType.Asset),
+            new StandardChartAccountDefinition(
+                "1000", "Duplicate cash", AccountType.Asset),
+            new StandardChartAccountDefinition(
+                "5000", "Expense with balance sheet classification", AccountType.Expense,
+                CashFlowAccountType: CashFlowAccountType.Cash,
+                FinancingLiabilityType: FinancingLiabilityType.Borrowings,
+                BalanceSheetClassification: BalanceSheetClassification.Current),
+            new StandardChartAccountDefinition(
+                "7000", "Invalid enum", (AccountType)999,
+                NormalBalance: (AccountNormalBalance)999)
+        };
+
+        var issues = StandardChartCatalogValidator.Validate(definitions);
+
+        Assert.Contains(issues, issue => issue.Code == "1000" && issue.Message.Contains("duplicated"));
+        Assert.Contains(issues, issue => issue.Code == " 1000 " && issue.Message.Contains("whitespace"));
+        Assert.Contains(issues, issue => issue.Code == "5000" && issue.Message.Contains("Only asset and liability"));
+        Assert.Contains(issues, issue => issue.Code == "5000" && issue.Message.Contains("Only asset accounts"));
+        Assert.Contains(issues, issue => issue.Code == "5000" && issue.Message.Contains("Only liability accounts"));
+        Assert.Contains(issues, issue => issue.Code == "7000" && issue.Message.Contains("Unknown account type"));
+        Assert.Contains(issues, issue => issue.Code == "7000" && issue.Message.Contains("Unknown normal balance"));
+    }
+
     private sealed class FakeFinancialBookIdReadRepository(params Guid[] ids)
         : IFinancialBookIdReadRepository
     {
