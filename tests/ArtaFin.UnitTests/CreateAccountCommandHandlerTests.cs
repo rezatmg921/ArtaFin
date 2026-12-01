@@ -14,6 +14,30 @@ public sealed class CreateAccountCommandHandlerTests
         new(2026, 11, 7, 9, 0, 0, TimeSpan.Zero);
 
     [Fact]
+    public async Task HandleAsync_WhenExplicitCreditNormalBalanceIsRequested_PersistsContraAsset()
+    {
+        var accountRepository = new FakeAccountRepository();
+        var unitOfWork = new FakeUnitOfWork();
+        var handler = CreateHandler(
+            new FakeFinancialBookRepository(CreateBook(OwnerId)),
+            accountRepository,
+            unitOfWork,
+            OwnerId);
+
+        await handler.HandleAsync(
+            new CreateAccountCommand(
+                BookId, "1510", "Accumulated depreciation", AccountType.Asset,
+                BalanceSheetClassification: BalanceSheetClassification.NonCurrent,
+                NormalBalance: AccountNormalBalance.Credit),
+            CancellationToken.None);
+
+        Assert.Equal(AccountType.Asset, accountRepository.AddedAccount!.Type);
+        Assert.Equal(AccountNormalBalance.Credit, accountRepository.AddedAccount.NormalBalance);
+        Assert.Equal(BalanceSheetClassification.NonCurrent, accountRepository.AddedAccount.BalanceSheetClassification);
+        Assert.Equal(1, unitOfWork.SaveChangesCalls);
+    }
+
+    [Fact]
     public async Task HandleAsync_WhenUserOwnsBook_CreatesAccountAndCommits()
     {
         var accountRepository = new FakeAccountRepository();
