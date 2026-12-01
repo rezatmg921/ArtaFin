@@ -1,8 +1,8 @@
 # Standard Chart of Accounts Hierarchy Proposal
 
 **Status:** Initial catalog metadata implemented; flagged mappings remain unresolved  
-**Catalog:** `artafin-general-2026.1`  
-**Scope:** Design only. This document does not change catalog templates, ledger accounts, or database rows.
+**Catalog:** `artafin-general-2026.2`  
+**Scope:** Catalog hierarchy metadata only. No persisted ledger-account hierarchy or database rows are changed.
 
 ## 1. Design principles
 
