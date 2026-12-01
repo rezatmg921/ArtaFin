@@ -188,6 +188,7 @@ public sealed class ArtaFinDbContext(
         EnsureFinancialObligationInstallmentsAreImmutable();
         EnsureFinancialObligationPaymentsAreImmutable();
         EnsureFinancialPeriodEventsAreImmutable();
+        EnsureAccountHierarchyChangesAreImmutable();
 
         try
         {

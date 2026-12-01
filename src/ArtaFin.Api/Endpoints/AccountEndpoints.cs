@@ -3,6 +3,7 @@ using ArtaFin.Application.Features.Accounts.ChangeAccountStatus;
 using ArtaFin.Application.Features.Accounts.ChangeAccountParent;
 using ArtaFin.Application.Features.Accounts.DeleteAccount;
 using ArtaFin.Application.Features.Accounts.GetAccount;
+using ArtaFin.Application.Features.Accounts.GetAccountHierarchyChanges;
 using ArtaFin.Application.Features.Accounts.UpdateAccount;
 using ArtaFin.Domain.Finance;
 using MediatR;
