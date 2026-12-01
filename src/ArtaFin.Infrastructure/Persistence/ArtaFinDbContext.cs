@@ -37,6 +37,8 @@ public sealed class ArtaFinDbContext(
     public DbSet<FinancialBook> FinancialBooks => Set<FinancialBook>();
     public DbSet<FinancialPeriod> FinancialPeriods => Set<FinancialPeriod>();
     public DbSet<FinancialPeriodEvent> FinancialPeriodEvents => Set<FinancialPeriodEvent>();
+    public DbSet<FixedAsset> FixedAssets => Set<FixedAsset>();
+    public DbSet<FixedAssetEvent> FixedAssetEvents => Set<FixedAssetEvent>();
     public DbSet<FinancialBookMember> FinancialBookMembers => Set<FinancialBookMember>();
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<AccountCashFlowClassification> AccountCashFlowClassifications => Set<AccountCashFlowClassification>();
@@ -65,6 +67,8 @@ public sealed class ArtaFinDbContext(
         modelBuilder.Entity<FinancialBook>();
         modelBuilder.Entity<FinancialPeriod>();
         modelBuilder.Entity<FinancialPeriodEvent>();
+        modelBuilder.Entity<FixedAsset>();
+        modelBuilder.Entity<FixedAssetEvent>();
         modelBuilder.Entity<FinancialBookMember>();
         modelBuilder.Entity<Account>();
         modelBuilder.Entity<AccountCashFlowClassification>();
@@ -92,6 +96,8 @@ public sealed class ArtaFinDbContext(
         modelBuilder.ApplyConfiguration(new FinancialBookConfiguration());
         modelBuilder.ApplyConfiguration(new FinancialPeriodConfiguration());
         modelBuilder.ApplyConfiguration(new FinancialPeriodEventConfiguration());
+        modelBuilder.ApplyConfiguration(new FixedAssetConfiguration());
+        modelBuilder.ApplyConfiguration(new FixedAssetEventConfiguration());
         modelBuilder.ApplyConfiguration(new FinancialBookMemberConfiguration());
         modelBuilder.ApplyConfiguration(new AccountConfiguration());
         modelBuilder.ApplyConfiguration(new AccountCashFlowClassificationConfiguration());
@@ -125,6 +131,7 @@ public sealed class ArtaFinDbContext(
         EnsureFinancialObligationInstallmentsAreImmutable();
         EnsureFinancialObligationPaymentsAreImmutable();
         EnsureFinancialPeriodEventsAreImmutable();
+        EnsureFixedAssetEventsAreImmutable();
 
         try
         {
@@ -414,6 +421,17 @@ public sealed class ArtaFinDbContext(
             exception,
             "EF Core optimistic concurrency conflict. Affected entries: {ConcurrencyEntries}",
             diagnostics);
+    }
+
+    private void EnsureFixedAssetEventsAreImmutable()
+    {
+        ChangeTracker.DetectChanges();
+        if (ChangeTracker.Entries<FixedAssetEvent>()
+            .Any(entry => entry.State is EntityState.Modified or EntityState.Deleted))
+        {
+            throw new InvalidOperationException(
+                "Fixed-asset audit events are append-only and cannot be modified or deleted.");
+        }
     }
 
     private void EnsureFinancialPeriodEventsAreImmutable()

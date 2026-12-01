@@ -62,6 +62,76 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                         t.HasCheckConstraint("CK_FinancialPeriodEvents_Type_Valid", "[EventType] IN (1, 2)"));
                 });
 
+            modelBuilder.Entity("ArtaFin.Domain.Finance.FixedAsset", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uniqueidentifier");
+                    b.Property<DateOnly>("AcquisitionDate").HasColumnType("date");
+                    b.Property<decimal>("AcquisitionCost").HasPrecision(18, 2).HasColumnType("decimal(18,2)");
+                    b.Property<string>("AssetClass").IsRequired().HasMaxLength(200).HasColumnType("nvarchar(200)");
+                    b.Property<string>("AssetNumber").IsRequired().HasMaxLength(100).HasColumnType("nvarchar(100)");
+                    b.Property<DateTimeOffset?>("CapitalizedAt").HasColumnType("datetimeoffset(7)");
+                    b.Property<Guid?>("CapitalizationJournalEntryId").HasColumnType("uniqueidentifier");
+                    b.Property<string>("Currency").IsRequired().IsFixedLength().IsUnicode(false).HasMaxLength(3).HasColumnType("char(3)");
+                    b.Property<string>("Custodian").HasMaxLength(200).HasColumnType("nvarchar(200)");
+                    b.Property<DateTimeOffset>("CreatedAt").HasColumnType("datetimeoffset(7)");
+                    b.Property<Guid>("CostAccountId").HasColumnType("uniqueidentifier");
+                    b.Property<string>("Description").HasMaxLength(500).HasColumnType("nvarchar(500)");
+                    b.Property<Guid?>("DisposalGainLossAccountId").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("DepreciationExpenseAccountId").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("AccumulatedDepreciationAccountId").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("FinancialBookId").HasColumnType("uniqueidentifier");
+                    b.Property<DateOnly>("InServiceDate").HasColumnType("date");
+                    b.Property<string>("Location").HasMaxLength(200).HasColumnType("nvarchar(200)");
+                    b.Property<string>("Name").IsRequired().HasMaxLength(200).HasColumnType("nvarchar(200)");
+                    b.Property<decimal>("ResidualValue").HasPrecision(18, 2).HasColumnType("decimal(18,2)");
+                    b.Property<byte>("Status").HasColumnType("tinyint");
+                    b.Property<int>("UsefulLifeMonths").HasColumnType("int");
+                    b.HasKey("Id");
+                    b.HasAlternateKey("FinancialBookId", "Id").HasName("AK_FixedAssets_FinancialBookId_Id");
+                    b.HasIndex("FinancialBookId", "CapitalizationJournalEntryId");
+                    b.HasIndex("FinancialBookId", "CostAccountId");
+                    b.HasIndex("FinancialBookId", "AccumulatedDepreciationAccountId");
+                    b.HasIndex("FinancialBookId", "DepreciationExpenseAccountId");
+                    b.HasIndex("FinancialBookId", "DisposalGainLossAccountId");
+                    b.HasIndex("FinancialBookId", "Status", "InServiceDate").HasDatabaseName("IX_FixedAssets_Book_Status_InServiceDate");
+                    b.HasIndex("FinancialBookId", "AssetNumber").IsUnique().HasDatabaseName("UX_FixedAssets_Book_AssetNumber");
+                    b.ToTable("FixedAssets", null, t =>
+                    {
+                        t.HasCheckConstraint("CK_FixedAssets_Dates_Valid", "[InServiceDate] >= [AcquisitionDate]");
+                        t.HasCheckConstraint("CK_FixedAssets_Cost_Positive", "[AcquisitionCost] > 0");
+                        t.HasCheckConstraint("CK_FixedAssets_ResidualValue_Valid", "[ResidualValue] >= 0 AND [ResidualValue] <= [AcquisitionCost]");
+                        t.HasCheckConstraint("CK_FixedAssets_UsefulLifeMonths_Valid", "[UsefulLifeMonths] BETWEEN 1 AND 12000");
+                        t.HasCheckConstraint("CK_FixedAssets_Status_Valid", "[Status] IN (1, 2, 3, 4)");
+                        t.HasCheckConstraint("CK_FixedAssets_Accounts_Distinct", "[CostAccountId] <> [AccumulatedDepreciationAccountId] AND [CostAccountId] <> [DepreciationExpenseAccountId] AND [AccumulatedDepreciationAccountId] <> [DepreciationExpenseAccountId] AND ([DisposalGainLossAccountId] IS NULL OR ([DisposalGainLossAccountId] <> [CostAccountId] AND [DisposalGainLossAccountId] <> [AccumulatedDepreciationAccountId] AND [DisposalGainLossAccountId] <> [DepreciationExpenseAccountId]))");
+                    });
+                });
+
+            modelBuilder.Entity("ArtaFin.Domain.Finance.FixedAssetEvent", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uniqueidentifier");
+                    b.Property<DateOnly>("AccountingDate").HasColumnType("date");
+                    b.Property<decimal>("Amount").HasPrecision(18, 2).HasColumnType("decimal(18,2)");
+                    b.Property<string>("Currency").IsRequired().IsFixedLength().IsUnicode(false).HasMaxLength(3).HasColumnType("char(3)");
+                    b.Property<Guid?>("CorrectsEventId").HasColumnType("uniqueidentifier");
+                    b.Property<byte>("EventType").HasColumnType("tinyint");
+                    b.Property<Guid>("FinancialBookId").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("FixedAssetId").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("JournalEntryId").HasColumnType("uniqueidentifier");
+                    b.Property<DateTimeOffset>("OccurredAt").HasColumnType("datetimeoffset(7)");
+                    b.Property<Guid>("PerformedByUserId").HasColumnType("uniqueidentifier");
+                    b.HasKey("Id");
+                    b.HasIndex("CorrectsEventId");
+                    b.HasIndex("FinancialBookId", "FixedAssetId");
+                    b.HasIndex("FinancialBookId", "JournalEntryId");
+                    b.HasIndex("FinancialBookId", "FixedAssetId", "AccountingDate").HasDatabaseName("IX_FixedAssetEvents_Book_Asset_AccountingDate");
+                    b.HasIndex("JournalEntryId", "FixedAssetId").IsUnique().HasDatabaseName("UX_FixedAssetEvents_JournalEntry_Asset");
+                    b.ToTable("FixedAssetEvents", null, t =>
+                    {
+                        t.HasCheckConstraint("CK_FixedAssetEvents_Type_Valid", "[EventType] IN (1, 2, 3, 4, 5, 6)");
+                        t.HasCheckConstraint("CK_FixedAssetEvents_Amount_Positive", "[Amount] > 0");
+                    });
+                });
+
             modelBuilder.Entity("ArtaFin.Domain.Finance.Account", b =>
                 {
                     b.Property<Guid>("Id")
@@ -771,6 +841,32 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                     b.HasOne("ArtaFin.Domain.Finance.FinancialPeriod", null).WithMany()
                         .HasForeignKey("FinancialBookId", "FinancialPeriodId")
                         .HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                });
+
+            modelBuilder.Entity("ArtaFin.Domain.Finance.FixedAsset", b =>
+                {
+                    b.HasOne("ArtaFin.Domain.Finance.FinancialBook", null).WithMany()
+                        .HasForeignKey("FinancialBookId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                    b.HasOne("ArtaFin.Domain.Finance.Account", null).WithMany()
+                        .HasForeignKey("FinancialBookId", "CostAccountId").HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                    b.HasOne("ArtaFin.Domain.Finance.Account", null).WithMany()
+                        .HasForeignKey("FinancialBookId", "AccumulatedDepreciationAccountId").HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                    b.HasOne("ArtaFin.Domain.Finance.Account", null).WithMany()
+                        .HasForeignKey("FinancialBookId", "DepreciationExpenseAccountId").HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                    b.HasOne("ArtaFin.Domain.Finance.Account", null).WithMany()
+                        .HasForeignKey("FinancialBookId", "DisposalGainLossAccountId").HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict);
+                    b.HasOne("ArtaFin.Domain.Finance.JournalEntry", null).WithMany()
+                        .HasForeignKey("FinancialBookId", "CapitalizationJournalEntryId").HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("ArtaFin.Domain.Finance.FixedAssetEvent", b =>
+                {
+                    b.HasOne("ArtaFin.Domain.Finance.FixedAsset", null).WithMany()
+                        .HasForeignKey("FinancialBookId", "FixedAssetId").HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                    b.HasOne("ArtaFin.Domain.Finance.JournalEntry", null).WithMany()
+                        .HasForeignKey("FinancialBookId", "JournalEntryId").HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                    b.HasOne("ArtaFin.Domain.Finance.FixedAssetEvent", null).WithMany()
+                        .HasForeignKey("CorrectsEventId").OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("ArtaFin.Domain.Finance.JournalEntry", b =>
