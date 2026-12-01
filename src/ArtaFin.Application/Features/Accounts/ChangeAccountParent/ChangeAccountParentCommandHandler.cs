@@ -28,6 +28,9 @@ public sealed class ChangeAccountParentCommandHandler(
             throw new ArgumentException("Account id cannot be empty.", nameof(command));
         if (command.ParentAccountId == Guid.Empty)
             throw new ArgumentException("Parent account id cannot be empty.", nameof(command));
+        if (string.IsNullOrWhiteSpace(command.Reason) ||
+            command.Reason.Trim().Length > AccountHierarchyChange.MaxReasonLength)
+            throw new ArgumentException($"A reason between 1 and {AccountHierarchyChange.MaxReasonLength} characters is required.", nameof(command));
 
         var book = await financialBookRepository.GetByIdAsync(command.FinancialBookId, cancellationToken);
         if (book is null)
@@ -47,6 +50,19 @@ public sealed class ChangeAccountParentCommandHandler(
             var child = await accountRepository.GetByIdAsync(book.Id, command.AccountId, ct);
             if (child is null)
                 return;
+
+            var previousParentAccountId = child.ParentAccountId;
+            if (previousParentAccountId == command.ParentAccountId)
+            {
+                updated = true;
+                return;
+            }
+
+            // ExecuteInTransactionAsync uses SERIALIZABLE isolation. The posting-history
+            // predicate is evaluated before the hierarchy mutation so concurrent posting
+            // cannot slip between the check and commit.
+            if (await accountRepository.HasPostedJournalEntriesAsync(book.Id, child.Id, ct))
+                throw new AccountHierarchyChangeNotAllowedException();
 
             if (command.ParentAccountId is null)
             {
@@ -76,6 +92,17 @@ public sealed class ChangeAccountParentCommandHandler(
                 child.ChangeParent(parent, ancestryIds);
             }
 
+            var change = AccountHierarchyChange.Record(
+                Guid.NewGuid(),
+                book.Id,
+                child.Id,
+                previousParentAccountId,
+                child.ParentAccountId,
+                currentUser.UserId,
+                timeProvider.GetUtcNow(),
+                command.Reason);
+
+            await accountRepository.AddHierarchyChangeAsync(change, ct);
             await unitOfWork.SaveChangesAsync(ct);
             updated = true;
         }, cancellationToken);

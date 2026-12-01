@@ -36,6 +36,14 @@ public interface IAccountRepository
 
     Task AddAsync(Account account, CancellationToken cancellationToken);
 
+    Task<bool> HasPostedJournalEntriesAsync(
+        Guid financialBookId, Guid accountId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("This repository does not support account posting-history checks.");
+
+    Task AddHierarchyChangeAsync(
+        AccountHierarchyChange change, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("This repository does not support account hierarchy audit records.");
+
     Task<AccountCashFlowClassification?> GetLatestCashFlowClassificationAsync(
         Guid financialBookId, Guid accountId, CancellationToken cancellationToken) =>
         Task.FromResult<AccountCashFlowClassification?>(null);

@@ -7,4 +7,4 @@ namespace ArtaFin.Application.Features.Accounts.ChangeAccountParent;
 public sealed record ChangeAccountParentCommand(
     Guid FinancialBookId,
     Guid AccountId,
-    Guid? ParentAccountId) : IRequest<bool>;
+    Guid? ParentAccountId, string Reason) : IRequest<bool>;

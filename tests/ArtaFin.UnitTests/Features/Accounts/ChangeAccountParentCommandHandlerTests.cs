@@ -23,7 +23,7 @@ public sealed class ChangeAccountParentCommandHandlerTests
         var handler = CreateHandler(ownerId, book, accounts, unitOfWork);
 
         var result = await handler.Handle(
-            new ChangeAccountParentCommand(book.Id, child.Id, parent.Id),
+            new ChangeAccountParentCommand(book.Id, child.Id, parent.Id, "Correct hierarchy"),
             CancellationToken.None);
 
         Assert.True(result);
@@ -31,6 +31,8 @@ public sealed class ChangeAccountParentCommandHandlerTests
         Assert.Equal(1, unitOfWork.TransactionCalls);
         Assert.Equal(1, unitOfWork.HierarchyLockCalls);
         Assert.Equal(1, unitOfWork.SaveChangesCalls);
+        Assert.Single(accounts.HierarchyChanges);
+        Assert.Equal("Correct hierarchy", accounts.HierarchyChanges[0].Reason);
     }
 
     [Fact]
@@ -46,12 +48,32 @@ public sealed class ChangeAccountParentCommandHandlerTests
         var handler = CreateHandler(ownerId, book, accounts, unitOfWork);
 
         var result = await handler.Handle(
-            new ChangeAccountParentCommand(book.Id, child.Id, null),
+            new ChangeAccountParentCommand(book.Id, child.Id, null, "Detach account"),
             CancellationToken.None);
 
         Assert.True(result);
         Assert.Null(child.ParentAccountId);
         Assert.Equal(1, unitOfWork.SaveChangesCalls);
+    }
+
+    [Fact]
+    public async Task Handle_WhenAccountHasPostedJournalEntries_RejectsParentChange()
+    {
+        var ownerId = Guid.NewGuid();
+        var book = CreateBook(ownerId);
+        var parent = CreateAccount(book.Id, "1000");
+        var child = CreateAccount(book.Id, "1100");
+        var accounts = new FakeAccountRepository(child, [parent, child], hasPostedEntries: true);
+        var unitOfWork = new FakeUnitOfWork();
+        var handler = CreateHandler(ownerId, book, accounts, unitOfWork);
+
+        await Assert.ThrowsAsync<AccountHierarchyChangeNotAllowedException>(() => handler.Handle(
+            new ChangeAccountParentCommand(book.Id, child.Id, parent.Id, "Reclassify account"),
+            CancellationToken.None));
+
+        Assert.Null(child.ParentAccountId);
+        Assert.Empty(accounts.HierarchyChanges);
+        Assert.Equal(0, unitOfWork.SaveChangesCalls);
     }
 
     [Fact]
@@ -67,7 +89,7 @@ public sealed class ChangeAccountParentCommandHandlerTests
         var handler = CreateHandler(ownerId, book, accounts, unitOfWork);
 
         await Assert.ThrowsAsync<DomainException>(() => handler.Handle(
-            new ChangeAccountParentCommand(book.Id, child.Id, descendant.Id),
+            new ChangeAccountParentCommand(book.Id, child.Id, descendant.Id, "Invalid cycle"),
             CancellationToken.None));
 
         Assert.Null(child.ParentAccountId);
@@ -86,7 +108,7 @@ public sealed class ChangeAccountParentCommandHandlerTests
         var handler = CreateHandler(ownerId, book, accounts, unitOfWork);
 
         await Assert.ThrowsAsync<DomainException>(() => handler.Handle(
-            new ChangeAccountParentCommand(book.Id, child.Id, foreignParent.Id),
+            new ChangeAccountParentCommand(book.Id, child.Id, foreignParent.Id, "Invalid foreign parent"),
             CancellationToken.None));
 
         Assert.Null(child.ParentAccountId);
@@ -103,7 +125,7 @@ public sealed class ChangeAccountParentCommandHandlerTests
         var handler = CreateHandler(ownerId, book, accounts, unitOfWork);
 
         var result = await handler.Handle(
-            new ChangeAccountParentCommand(book.Id, Guid.NewGuid(), null),
+            new ChangeAccountParentCommand(book.Id, Guid.NewGuid(), null, "Missing account"),
             CancellationToken.None);
 
         Assert.False(result);
@@ -147,8 +169,19 @@ public sealed class ChangeAccountParentCommandHandlerTests
             throw new NotImplementedException();
     }
 
-    private sealed class FakeAccountRepository(Account? child, IReadOnlyList<Account> hierarchy) : IAccountRepository
+    private sealed class FakeAccountRepository(
+        Account? child,
+        IReadOnlyList<Account> hierarchy,
+        bool hasPostedEntries = false) : IAccountRepository
     {
+        public List<AccountHierarchyChange> HierarchyChanges { get; } = [];
+        public Task<bool> HasPostedJournalEntriesAsync(Guid bookId, Guid accountId, CancellationToken ct) =>
+            Task.FromResult(hasPostedEntries);
+        public Task AddHierarchyChangeAsync(AccountHierarchyChange change, CancellationToken ct)
+        {
+            HierarchyChanges.Add(change);
+            return Task.CompletedTask;
+        }
         public Task<Account?> GetByIdAsync(Guid bookId, Guid accountId, CancellationToken ct) =>
             Task.FromResult<Account?>(child is not null && child.FinancialBookId == bookId && child.Id == accountId ? child : null);
 

@@ -90,6 +90,23 @@ internal sealed class AccountRepository(ArtaFinDbContext dbContext)
             cancellationToken);
     }
 
+    public Task<bool> HasPostedJournalEntriesAsync(
+        Guid financialBookId,
+        Guid accountId,
+        CancellationToken cancellationToken) =>
+        dbContext.JournalEntries.AnyAsync(
+            entry => entry.FinancialBookId == financialBookId &&
+                     entry.Lines.Any(line => line.AccountId == accountId),
+            cancellationToken);
+
+    public async Task AddHierarchyChangeAsync(
+        AccountHierarchyChange change,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        await dbContext.AccountHierarchyChanges.AddAsync(change, cancellationToken);
+    }
+
     public async Task<bool> DeleteIfUnusedAsync(
         Account account,
         CancellationToken cancellationToken)

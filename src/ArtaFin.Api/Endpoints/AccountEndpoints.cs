@@ -61,7 +61,8 @@ internal static class AccountEndpoints
             .Produces(StatusCodes.Status204NoContent)
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status404NotFound)
-            .ProducesValidationProblem();
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         endpoints.MapPost(
                 "/api/financial-books/{financialBookId:guid}/accounts/{accountId:guid}/deactivate",
@@ -557,16 +558,17 @@ internal static class AccountEndpoints
         ISender sender,
         CancellationToken cancellationToken)
     {
+        var errors = new Dictionary<string, string[]>();
         if (request.ParentAccountId == Guid.Empty)
-        {
-            return Results.ValidationProblem(new Dictionary<string, string[]>
-            {
-                ["parentAccountId"] = ["Parent account id cannot be empty."]
-            });
-        }
+            errors["parentAccountId"] = ["Parent account id cannot be empty."];
+        if (string.IsNullOrWhiteSpace(request.Reason) ||
+            request.Reason.Trim().Length > AccountHierarchyChange.MaxReasonLength)
+            errors["reason"] = [$"A reason between 1 and {AccountHierarchyChange.MaxReasonLength} characters is required."];
+        if (errors.Count > 0)
+            return Results.ValidationProblem(errors);
 
         var updated = await sender.Send(
-            new ChangeAccountParentCommand(financialBookId, accountId, request.ParentAccountId),
+            new ChangeAccountParentCommand(financialBookId, accountId, request.ParentAccountId, request.Reason!),
             cancellationToken);
 
         return updated ? Results.NoContent() : Results.NotFound();
@@ -617,7 +619,7 @@ internal sealed record UpdateAccountRequest(
     string? FinancingLiabilityType = null,
     string? BalanceSheetClassification = null);
 internal sealed record CreateAccountResponse(Guid Id);
-internal sealed record ChangeAccountParentRequest(Guid? ParentAccountId);
+internal sealed record ChangeAccountParentRequest(Guid? ParentAccountId, string? Reason);
 
 internal sealed record AccountResponse(
     Guid Id,
