@@ -1,9 +1,14 @@
+using System.Text;
 using ArtaFin.Application;
 using ArtaFin.Application.Features.FinancialBooks.CreateFinancialBook;
 using ArtaFin.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+// Keep Persian account names readable in terminals that support UTF-8.
+Console.OutputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
 var command = args.Length > 0 ? args[0] : "help";
 var operation = args.Length > 1 ? args[1] : string.Empty;
@@ -44,6 +49,9 @@ if (bookIdArgument is not null)
 
 var builder = Host.CreateApplicationBuilder([]);
 builder.Configuration.AddUserSecrets<Program>(optional: true);
+builder.Logging.AddFilter(
+    "Microsoft.EntityFrameworkCore.Database.Command",
+    LogLevel.Warning);
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
@@ -55,31 +63,58 @@ var seeder = scope.ServiceProvider
 if (operation == "plan")
 {
     var plan = await seeder.PlanAsync(financialBookId);
-    Console.WriteLine($"Financial books checked: {plan.FinancialBooksProcessed}");
-    Console.WriteLine($"Accounts that would be created: {plan.AccountsToCreate.Count}");
-    Console.WriteLine($"Existing accounts with conflicting settings: {plan.Conflicts.Count}");
 
-    foreach (var conflict in plan.Conflicts)
+    Console.WriteLine();
+    Console.WriteLine("برنامه بررسی سرفصل‌های استاندارد حسابداری");
+    Console.WriteLine("========================================");
+    Console.WriteLine($"تعداد دفاتر مالی بررسی‌شده: {plan.FinancialBooksProcessed}");
+    Console.WriteLine($"تعداد حساب‌های استاندارد مفقود: {plan.AccountsToCreate.Count}");
+    Console.WriteLine($"تعداد مغایرت‌ها: {plan.Conflicts.Count}");
+
+    if (plan.Conflicts.Count > 0)
     {
-        Console.WriteLine(
-            $"CONFLICT | Book: {conflict.FinancialBookId} | Code: {conflict.Code} | Name: {conflict.ExistingName}");
-        foreach (var difference in conflict.Differences)
-            Console.WriteLine($"  - {difference}");
+        Console.WriteLine();
+        Console.WriteLine("مغایرت‌ها (نیازمند بررسی؛ هیچ تغییری اعمال نشده است):");
+        foreach (var conflict in plan.Conflicts)
+        {
+            Console.WriteLine(
+                $"  دفتر: {conflict.FinancialBookId} | کد: {conflict.Code} | حساب موجود: {conflict.ExistingName}");
+            foreach (var difference in conflict.Differences)
+                Console.WriteLine($"    - {difference}");
+        }
     }
 
-    foreach (var item in plan.AccountsToCreate)
+    if (plan.AccountsToCreate.Count > 0)
     {
-        Console.WriteLine(
-            $"Book: {item.FinancialBookId} | Code: {item.Code} | Name: {item.Name}");
+        Console.WriteLine();
+        Console.WriteLine("حساب‌هایی که در صورت اجرای apply ایجاد خواهند شد:");
+        foreach (var item in plan.AccountsToCreate)
+        {
+            Console.WriteLine($"  کد: {item.Code} | نام: {item.Name}");
+            Console.WriteLine($"  دفتر مالی: {item.FinancialBookId}");
+        }
     }
+    else
+    {
+        Console.WriteLine();
+        Console.WriteLine("حساب استاندارد مفقودی وجود ندارد.");
+    }
+
+    Console.WriteLine();
+    Console.WriteLine(plan.Conflicts.Count == 0
+        ? "نتیجه: بررسی بدون مغایرت پایان یافت. دستور plan هیچ تغییری در پایگاه داده ایجاد نکرد."
+        : "نتیجه: به علت وجود مغایرت، اجرای apply مجاز نیست. ابتدا مغایرت‌ها را بررسی کنید.");
 
     return plan.Conflicts.Count == 0 ? 0 : 3;
 }
 
-Console.WriteLine("Applying standard chart-of-accounts updates...");
+Console.WriteLine("در حال اعمال سرفصل‌های استاندارد حسابداری...");
 var result = await seeder.SeedAsync(financialBookId);
-Console.WriteLine($"Financial books processed: {result.FinancialBooksProcessed}");
-Console.WriteLine($"Accounts created: {result.AccountsCreated}");
+Console.WriteLine();
+Console.WriteLine("نتیجه عملیات");
+Console.WriteLine("============");
+Console.WriteLine($"تعداد دفاتر مالی پردازش‌شده: {result.FinancialBooksProcessed}");
+Console.WriteLine($"تعداد حساب‌های ایجادشده: {result.AccountsCreated}");
 return 0;
 
 static string? GetOptionValue(string[] arguments, string option)
