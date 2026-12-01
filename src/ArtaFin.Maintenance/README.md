@@ -32,3 +32,13 @@ dotnet run --project src/ArtaFin.Maintenance -- chart-of-accounts apply --book-i
 
 The plan command is read-only. The apply command creates missing standard accounts and
 does not update or delete existing accounts.
+
+## Console output
+
+The maintenance CLI writes UTF-8 output so Persian account names can be displayed
+correctly in terminals configured for UTF-8. If names still appear garbled, configure
+the terminal itself to use UTF-8.
+
+Routine EF Core SQL command logs are suppressed by this executable; warnings and
+errors remain available. This logging filter is scoped to the Maintenance host and
+does not change API logging.
