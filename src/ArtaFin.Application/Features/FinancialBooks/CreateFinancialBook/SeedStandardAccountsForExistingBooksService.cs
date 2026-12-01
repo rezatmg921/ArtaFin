@@ -47,6 +47,20 @@ public sealed class SeedStandardAccountsForExistingBooksService(
 
             await unitOfWork.ExecuteInTransactionAsync(async token =>
             {
+                // Revalidate while the serializable transaction is active. The initial
+                // all-books preflight gives an early, global failure for known conflicts;
+                // this second check closes the race with account creation or modification
+                // between preflight and this book's apply transaction.
+                var transactionalPlan = await StandardChartOfAccounts.GetPlanAsync(
+                    bookId, accountRepository, token);
+                if (transactionalPlan.Conflicts.Count > 0)
+                {
+                    var details = string.Join("; ", transactionalPlan.Conflicts.Select(conflict =>
+                        $"code '{conflict.Code}'"));
+                    throw new InvalidOperationException(
+                        $"Standard chart conflicts were found during apply. No accounts were created for financial book '{bookId}'. Conflicts: {details}.");
+                }
+
                 createdForBook = await StandardChartOfAccounts.SeedAsync(
                     bookId,
                     accountRepository,
