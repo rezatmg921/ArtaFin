@@ -1,6 +1,6 @@
 # Standard Chart of Accounts Hierarchy Proposal
 
-**Status:** Draft for accounting review  
+**Status:** Initial catalog metadata implemented; flagged mappings remain unresolved  
 **Catalog:** `artafin-general-2026.1`  
 **Scope:** Design only. This document does not change catalog templates, ledger accounts, or database rows.
 
@@ -116,7 +116,13 @@ No current template is assigned `Detail` in this draft. The catalog does not yet
 
 The hierarchy level alone must not silently determine posting permission. Before enforcing non-posting parents, ArtaFin needs an explicit posting policy (for example, `AllowPostings`) and a migration/backfill strategy for existing accounts. Existing accounts must not unexpectedly become non-postable.
 
-## 6. Recommended implementation sequence
+## 6. Implementation status
+
+The first catalog-only implementation now includes the five root groups as virtual hierarchy nodes and assigns reviewed, non-controversial parent relationships to existing templates. Virtual groups are used for validation only and are not seeded as ledger accounts. The catalog version is `artafin-general-2026.2`.
+
+The relationships for 1201, 2101, 2102, 5002, and 1510 remain intentionally unassigned pending accounting review. No persisted parent-child relationship, posting restriction, database migration, or account-row update has been introduced.
+
+## 7. Recommended implementation sequence
 
 1. Review and approve the proposed group nodes and the flagged relationships above.
 2. Add approved parent/group definitions and hierarchy metadata to the catalog, then validate all parent links.
