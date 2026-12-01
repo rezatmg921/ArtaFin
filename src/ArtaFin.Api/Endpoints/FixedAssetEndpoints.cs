@@ -1,4 +1,5 @@
 using ArtaFin.Application.Features.FixedAssets.CreateFixedAsset;
+using ArtaFin.Application.Features.FixedAssets.CapitalizeFixedAsset;
 using ArtaFin.Application.Features.FixedAssets.ReadFixedAssets;
 using ArtaFin.Application.Features.FixedAssets.UpdateFixedAsset;
 using MediatR;
@@ -36,6 +37,17 @@ internal static class FixedAssetEndpoints
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status400BadRequest);
+
+        endpoints.MapPost("/api/financial-books/{financialBookId:guid}/fixed-assets/{fixedAssetId:guid}/capitalization", CapitalizeAsync)
+            .WithName("CapitalizeFixedAsset")
+            .WithTags("Fixed Assets")
+            .RequireAuthorization("Permission:Transactions.Create")
+            .Produces<CapitalizeFixedAssetResponse>(StatusCodes.Status201Created)
+            .ProducesValidationProblem()
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         endpoints.MapPost("/api/financial-books/{financialBookId:guid}/fixed-assets", CreateAsync)
             .WithName("CreateFixedAsset")
@@ -126,6 +138,34 @@ internal static class FixedAssetEndpoints
         asset.Currency, asset.CostAccountId, asset.AccumulatedDepreciationAccountId,
         asset.DepreciationExpenseAccountId, asset.DisposalGainLossAccountId, asset.Status.ToString(),
         asset.CapitalizationJournalEntryId, asset.CreatedAt, asset.CapitalizedAt);
+
+    private static async Task<IResult> CapitalizeAsync(
+        Guid financialBookId,
+        Guid fixedAssetId,
+        CapitalizeFixedAssetRequest request,
+        ISender sender,
+        CancellationToken cancellationToken)
+    {
+        if (request.CreditAccountId == Guid.Empty)
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["creditAccountId"] = ["A credit account is required."]
+            });
+        }
+
+        var journalEntryId = await sender.Send(
+            new CapitalizeFixedAssetCommand(
+                financialBookId, fixedAssetId, request.CreditAccountId, request.AccountingDate),
+            cancellationToken);
+
+        if (!journalEntryId.HasValue)
+            return Results.NotFound();
+
+        var location = $"/api/financial-books/{financialBookId}/journal-entries/{journalEntryId.Value}";
+        return Results.Created(location,
+            new CapitalizeFixedAssetResponse(fixedAssetId, journalEntryId.Value));
+    }
 
     private static async Task<IResult> CreateAsync(
         Guid financialBookId,
@@ -224,3 +264,6 @@ internal sealed record UpdateFixedAssetDraftRequest(
     string? Description = null,
     string? Location = null,
     string? Custodian = null);
+
+internal sealed record CapitalizeFixedAssetRequest(Guid CreditAccountId, DateOnly? AccountingDate = null);
+internal sealed record CapitalizeFixedAssetResponse(Guid FixedAssetId, Guid JournalEntryId);
