@@ -38,10 +38,12 @@ public sealed class CreateFixedAssetCommandHandler(
         var cost = await GetRequiredAccount(command.CostAccountId, book.Id, cancellationToken);
         var accumulated = await GetRequiredAccount(command.AccumulatedDepreciationAccountId, book.Id, cancellationToken);
         var expense = await GetRequiredAccount(command.DepreciationExpenseAccountId, book.Id, cancellationToken);
-        if (cost.Type != AccountType.Asset || accumulated.Type != AccountType.Asset)
-            throw new FixedAssetAccountInvalidException("Cost and accumulated-depreciation accounts must be Asset accounts.");
-        if (expense.Type != AccountType.Expense)
-            throw new FixedAssetAccountInvalidException("Depreciation-expense account must be an Expense account.");
+        if (cost.Type != AccountType.Asset || cost.NormalBalance != AccountNormalBalance.Debit)
+            throw new FixedAssetAccountInvalidException("Cost account must be a debit-normal Asset account.");
+        if (accumulated.Type != AccountType.Asset || accumulated.NormalBalance != AccountNormalBalance.Credit)
+            throw new FixedAssetAccountInvalidException("Accumulated-depreciation account must be a credit-normal contra-asset account.");
+        if (expense.Type != AccountType.Expense || expense.NormalBalance != AccountNormalBalance.Debit)
+            throw new FixedAssetAccountInvalidException("Depreciation-expense account must be a debit-normal Expense account.");
 
         if (command.DisposalGainLossAccountId is Guid disposalId)
         {
