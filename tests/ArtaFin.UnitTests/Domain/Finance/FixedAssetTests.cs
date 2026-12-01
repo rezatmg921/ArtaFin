@@ -46,6 +46,22 @@ public sealed class FixedAssetTests
     }
 
     [Fact]
+    public void UpdateDraftMetadata_ChangesOnlyDraftMetadata()
+    {
+        var asset = CreateAsset();
+        asset.UpdateDraftMetadata(" Server ", " IT Hardware ", " New description ", " Floor 2 ", " Finance ");
+
+        Assert.Equal("Server", asset.Name);
+        Assert.Equal("IT Hardware", asset.AssetClass);
+        Assert.Equal("New description", asset.Description);
+        Assert.Equal("Floor 2", asset.Location);
+        Assert.Equal("Finance", asset.Custodian);
+        Assert.Equal("FA-001", asset.AssetNumber);
+        Assert.Equal(1200m, asset.AcquisitionCost);
+        Assert.Equal(FixedAssetStatus.Draft, asset.Status);
+    }
+
+    [Fact]
     public void UpdateDraftMetadata_RejectsCapitalizedAsset()
     {
         var asset = CreateAsset();
