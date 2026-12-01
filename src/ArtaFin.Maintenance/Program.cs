@@ -57,6 +57,15 @@ if (operation == "plan")
     var plan = await seeder.PlanAsync(financialBookId);
     Console.WriteLine($"Financial books checked: {plan.FinancialBooksProcessed}");
     Console.WriteLine($"Accounts that would be created: {plan.AccountsToCreate.Count}");
+    Console.WriteLine($"Existing accounts with conflicting settings: {plan.Conflicts.Count}");
+
+    foreach (var conflict in plan.Conflicts)
+    {
+        Console.WriteLine(
+            $"CONFLICT | Book: {conflict.FinancialBookId} | Code: {conflict.Code} | Name: {conflict.ExistingName}");
+        foreach (var difference in conflict.Differences)
+            Console.WriteLine($"  - {difference}");
+    }
 
     foreach (var item in plan.AccountsToCreate)
     {
@@ -64,7 +73,7 @@ if (operation == "plan")
             $"Book: {item.FinancialBookId} | Code: {item.Code} | Name: {item.Name}");
     }
 
-    return 0;
+    return plan.Conflicts.Count == 0 ? 0 : 3;
 }
 
 Console.WriteLine("Applying standard chart-of-accounts updates...");
