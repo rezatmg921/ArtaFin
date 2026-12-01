@@ -19,17 +19,21 @@ public sealed class SeedStandardAccountsForExistingBooksService(
         var financialBookIds = await GetTargetFinancialBookIdsAsync(
             financialBookId, cancellationToken);
         var accountsToCreate = new List<StandardAccountToCreate>();
+        var conflicts = new List<StandardAccountConflictPlan>();
 
         foreach (var bookId in financialBookIds)
         {
-            var missingAccounts = await StandardChartOfAccounts.GetMissingAccountsAsync(
+            var bookPlan = await StandardChartOfAccounts.GetPlanAsync(
                 bookId, accountRepository, cancellationToken);
 
-            accountsToCreate.AddRange(missingAccounts.Select(account =>
+            accountsToCreate.AddRange(bookPlan.MissingAccounts.Select(account =>
                 new StandardAccountToCreate(bookId, account.Code, account.Name)));
+
+            conflicts.AddRange(bookPlan.Conflicts.Select(conflict =>
+                new StandardAccountConflictPlan(bookId, conflict.Code, conflict.ExistingName, conflict.Differences)));
         }
 
-        return new SeedStandardAccountsPlan(financialBookIds.Count, accountsToCreate);
+        return new SeedStandardAccountsPlan(financialBookIds.Count, accountsToCreate, conflicts);
     }
 
     public async Task<SeedStandardAccountsResult> SeedAsync(
@@ -42,6 +46,15 @@ public sealed class SeedStandardAccountsForExistingBooksService(
 
         foreach (var bookId in financialBookIds)
         {
+            var bookPlan = await StandardChartOfAccounts.GetPlanAsync(
+                bookId, accountRepository, cancellationToken);
+            if (bookPlan.Conflicts.Count > 0)
+            {
+                var codes = string.Join(", ", bookPlan.Conflicts.Select(conflict => conflict.Code));
+                throw new InvalidOperationException(
+                    $"Standard chart conflicts were found in financial book '{bookId}'. No accounts were created for this book. Conflicting codes: {codes}.");
+            }
+
             var createdForBook = 0;
 
             await unitOfWork.ExecuteInTransactionAsync(async token =>
@@ -86,9 +99,16 @@ public sealed record StandardAccountToCreate(
     string Code,
     string Name);
 
+public sealed record StandardAccountConflictPlan(
+    Guid FinancialBookId,
+    string Code,
+    string ExistingName,
+    IReadOnlyList<string> Differences);
+
 public sealed record SeedStandardAccountsPlan(
     int FinancialBooksProcessed,
-    IReadOnlyList<StandardAccountToCreate> AccountsToCreate);
+    IReadOnlyList<StandardAccountToCreate> AccountsToCreate,
+    IReadOnlyList<StandardAccountConflictPlan> Conflicts);
 
 public sealed record SeedStandardAccountsResult(
     int FinancialBooksProcessed,
