@@ -121,7 +121,8 @@ public sealed class Account : AggregateRoot
         AccountType type,
         DateTimeOffset createdAt,
         AccountBalancePolicy? balancePolicy = null,
-        BalanceSheetClassification balanceSheetClassification = BalanceSheetClassification.Unclassified)
+        BalanceSheetClassification balanceSheetClassification = BalanceSheetClassification.Unclassified,
+        AccountNormalBalance? normalBalance = null)
     {
         if (financialBookId == Guid.Empty)
             throw new ArgumentException("Financial book id cannot be empty.", nameof(financialBookId));
@@ -140,11 +141,13 @@ public sealed class Account : AggregateRoot
             throw new ArgumentOutOfRangeException(nameof(type));
         if (!Enum.IsDefined(balanceSheetClassification))
             throw new ArgumentOutOfRangeException(nameof(balanceSheetClassification));
+        if (normalBalance.HasValue && !Enum.IsDefined(normalBalance.Value))
+            throw new ArgumentOutOfRangeException(nameof(normalBalance));
         if (balanceSheetClassification != BalanceSheetClassification.Unclassified &&
             type is not (AccountType.Asset or AccountType.Liability))
             throw new DomainException("Only asset and liability accounts can have a current/non-current balance sheet classification.");
 
-        var normalBalance = type switch
+        var effectiveNormalBalance = normalBalance ?? type switch
         {
             AccountType.Asset or AccountType.Expense => AccountNormalBalance.Debit,
             AccountType.Liability or AccountType.Equity or AccountType.Income => AccountNormalBalance.Credit,
@@ -159,7 +162,7 @@ public sealed class Account : AggregateRoot
             throw new ArgumentOutOfRangeException(nameof(balancePolicy));
 
         return new Account(id, financialBookId, normalizedCode, normalizedName,
-            type, normalBalance, effectiveBalancePolicy, createdAt, balanceSheetClassification);
+            type, effectiveNormalBalance, effectiveBalancePolicy, createdAt, balanceSheetClassification);
     }
 
     public void Rename(string name)
