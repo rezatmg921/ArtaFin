@@ -6,7 +6,6 @@ using ArtaFin.Api.Errors;
 using ArtaFin.Api.Security;
 using ArtaFin.Application;
 using ArtaFin.Application.Abstractions.Security;
-using ArtaFin.Application.Features.FinancialBooks.CreateFinancialBook;
 using ArtaFin.Infrastructure;
 using ArtaFin.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -156,19 +155,6 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
 var app = builder.Build();
-
-if (args.Any(argument =>
-        string.Equals(argument, "--seed-standard-accounts", StringComparison.OrdinalIgnoreCase)))
-{
-    await using var scope = app.Services.CreateAsyncScope();
-    var seeder = scope.ServiceProvider
-        .GetRequiredService<SeedStandardAccountsForExistingBooksService>();
-    var result = await seeder.SeedAsync();
-
-    Console.WriteLine(
-        $"Standard chart of accounts processed {result.FinancialBooksProcessed} financial book(s); created {result.AccountsCreated} account(s).");
-    return;
-}
 
 if (args.Any(argument =>
         string.Equals(argument, "--seed-initial-data", StringComparison.OrdinalIgnoreCase)))
