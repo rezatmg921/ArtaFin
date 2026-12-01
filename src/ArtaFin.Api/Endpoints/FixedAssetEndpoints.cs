@@ -1,4 +1,6 @@
 using ArtaFin.Application.Features.FixedAssets.CreateFixedAsset;
+using ArtaFin.Application.Features.FixedAssets.ReadFixedAssets;
+using MediatR;
 using ArtaFin.Domain.Finance;
 
 namespace ArtaFin.Api.Endpoints;
@@ -7,6 +9,23 @@ internal static class FixedAssetEndpoints
 {
     public static IEndpointRouteBuilder MapFixedAssetEndpoints(this IEndpointRouteBuilder endpoints)
     {
+        endpoints.MapGet("/api/financial-books/{financialBookId:guid}/fixed-assets", ListAsync)
+            .WithName("ListFixedAssets")
+            .WithTags("Fixed Assets")
+            .RequireAuthorization("Permission:Accounts.Read")
+            .Produces<FixedAssetListResponse>()
+            .ProducesValidationProblem()
+            .Produces(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        endpoints.MapGet("/api/financial-books/{financialBookId:guid}/fixed-assets/{fixedAssetId:guid}", GetByIdAsync)
+            .WithName("GetFixedAsset")
+            .WithTags("Fixed Assets")
+            .RequireAuthorization("Permission:Accounts.Read")
+            .Produces<FixedAssetDetailResponse>()
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status404NotFound);
+
         endpoints.MapPost("/api/financial-books/{financialBookId:guid}/fixed-assets", CreateAsync)
             .WithName("CreateFixedAsset")
             .WithTags("Fixed Assets")
@@ -19,6 +38,55 @@ internal static class FixedAssetEndpoints
 
         return endpoints;
     }
+
+    private static async Task<IResult> ListAsync(
+        Guid financialBookId,
+        ISender sender,
+        CancellationToken cancellationToken,
+        int page = 1,
+        int pageSize = 50,
+        string? status = null)
+    {
+        if (page < 1)
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["page"] = ["Page must be greater than zero."] });
+        if (pageSize is < 1 or > 100)
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["pageSize"] = ["Page size must be between 1 and 100."] });
+
+        FixedAssetStatus? parsedStatus = null;
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            if (!Enum.TryParse<FixedAssetStatus>(status, true, out var value) || !Enum.IsDefined(value))
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["status"] = ["Status must be Draft, Active, FullyDepreciated, or Disposed."] });
+            parsedStatus = value;
+        }
+
+        var result = await sender.Send(new ListFixedAssetsQuery(financialBookId, parsedStatus, page, pageSize), cancellationToken);
+        return Results.Ok(new FixedAssetListResponse(page, pageSize, result.HasMore,
+            result.Items.Select(ToListItem).ToArray()));
+    }
+
+    private static async Task<IResult> GetByIdAsync(
+        Guid financialBookId,
+        Guid fixedAssetId,
+        ISender sender,
+        CancellationToken cancellationToken)
+    {
+        var asset = await sender.Send(new GetFixedAssetQuery(financialBookId, fixedAssetId), cancellationToken);
+        return asset is null ? Results.NotFound() : Results.Ok(ToDetail(asset));
+    }
+
+    private static FixedAssetListItemResponse ToListItem(FixedAsset asset) => new(
+        asset.Id, asset.AssetNumber, asset.Name, asset.AssetClass, asset.AcquisitionDate,
+        asset.InServiceDate, asset.AcquisitionCost, asset.ResidualValue, asset.Currency,
+        asset.Status.ToString());
+
+    private static FixedAssetDetailResponse ToDetail(FixedAsset asset) => new(
+        asset.Id, asset.FinancialBookId, asset.AssetNumber, asset.Name, asset.Description,
+        asset.Location, asset.Custodian, asset.AssetClass, asset.AcquisitionDate,
+        asset.InServiceDate, asset.AcquisitionCost, asset.ResidualValue, asset.UsefulLifeMonths,
+        asset.Currency, asset.CostAccountId, asset.AccumulatedDepreciationAccountId,
+        asset.DepreciationExpenseAccountId, asset.DisposalGainLossAccountId, asset.Status.ToString(),
+        asset.CapitalizationJournalEntryId, asset.CreatedAt, asset.CapitalizedAt);
 
     private static async Task<IResult> CreateAsync(
         Guid financialBookId,
@@ -95,3 +163,17 @@ internal sealed record CreateFixedAssetRequest(
     Guid? DisposalGainLossAccountId = null);
 
 internal sealed record CreateFixedAssetResponse(Guid FixedAssetId);
+
+
+internal sealed record FixedAssetListResponse(
+    int Page, int PageSize, bool HasMore, IReadOnlyList<FixedAssetListItemResponse> Items);
+internal sealed record FixedAssetListItemResponse(
+    Guid Id, string AssetNumber, string Name, string AssetClass, DateOnly AcquisitionDate,
+    DateOnly InServiceDate, decimal AcquisitionCost, decimal ResidualValue, string Currency, string Status);
+internal sealed record FixedAssetDetailResponse(
+    Guid Id, Guid FinancialBookId, string AssetNumber, string Name, string? Description,
+    string? Location, string? Custodian, string AssetClass, DateOnly AcquisitionDate,
+    DateOnly InServiceDate, decimal AcquisitionCost, decimal ResidualValue, int UsefulLifeMonths,
+    string Currency, Guid CostAccountId, Guid AccumulatedDepreciationAccountId,
+    Guid DepreciationExpenseAccountId, Guid? DisposalGainLossAccountId, string Status,
+    Guid? CapitalizationJournalEntryId, DateTimeOffset CreatedAt, DateTimeOffset? CapitalizedAt);
