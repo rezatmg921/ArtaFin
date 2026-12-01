@@ -20,6 +20,10 @@ public interface IAccountRepository
 
     Task<bool> ExistsByCodeAsync(Guid financialBookId, string normalizedCode, CancellationToken cancellationToken);
 
+    /// <summary>Returns an account by its normalized code for read-only chart validation.</summary>
+    Task<Account?> GetByCodeAsync(Guid financialBookId, string normalizedCode, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("This repository does not support account lookup by code.");
+
     /// <summary>
     /// Removes the account only when no journal line references it.
     /// Returns false when accounting history exists.
