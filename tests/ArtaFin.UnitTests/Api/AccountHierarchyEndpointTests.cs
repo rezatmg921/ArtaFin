@@ -100,8 +100,8 @@ public sealed class AccountHierarchyEndpointTests
                     .AddScheme<AuthenticationSchemeOptions, TestAuthenticationHandler>(
                         TestAuthenticationHandler.TestScheme, _ => { });
 
-                services.RemoveAll<IAuthorizationHandler>();
-                services.AddSingleton<IAuthorizationHandler, TestPermissionAuthorizationHandler>();
+                services.RemoveAll<IAuthorizationService>();
+                services.AddSingleton<IAuthorizationService, TestAuthorizationService>();
 
                 services.RemoveAll<IRequestHandler<
                     GetAccountHierarchyQuery,
@@ -142,23 +142,54 @@ public sealed class AccountHierarchyEndpointTests
         }
     }
 
-    private sealed class TestPermissionAuthorizationHandler : IAuthorizationHandler
+    private sealed class TestAuthorizationService : IAuthorizationService
     {
-        public Task HandleAsync(AuthorizationHandlerContext context)
+        public Task<AuthorizationResult> AuthorizeAsync(
+            ClaimsPrincipal user,
+            object? resource,
+            IEnumerable<IAuthorizationRequirement> requirements)
         {
-            foreach (var requirement in context.Requirements
-                         .OfType<PermissionRequirement>())
-            {
-                var hasPermission = context.User.Claims.Any(claim =>
-                    string.Equals(claim.Type, "permission", StringComparison.Ordinal) &&
-                    string.Equals(claim.Value, requirement.PermissionCode, StringComparison.Ordinal));
+            if (user.Identity?.IsAuthenticated != true)
+                return Task.FromResult(AuthorizationResult.Failed());
 
-                if (hasPermission)
-                    context.Succeed(requirement);
+            foreach (var requirement in requirements)
+            {
+                if (requirement is PermissionRequirement permissionRequirement &&
+                    !HasPermission(user, permissionRequirement.PermissionCode))
+                {
+                    return Task.FromResult(AuthorizationResult.Failed());
+                }
             }
 
-            return Task.CompletedTask;
+            return Task.FromResult(AuthorizationResult.Success());
         }
+
+        public Task<AuthorizationResult> AuthorizeAsync(
+            ClaimsPrincipal user,
+            object? resource,
+            string policyName)
+        {
+            if (user.Identity?.IsAuthenticated != true)
+                return Task.FromResult(AuthorizationResult.Failed());
+
+            if (!policyName.StartsWith(
+                    PermissionPolicyProvider.PolicyPrefix,
+                    StringComparison.Ordinal))
+            {
+                return Task.FromResult(AuthorizationResult.Failed());
+            }
+
+            var permissionCode = policyName[PermissionPolicyProvider.PolicyPrefix.Length..];
+            return Task.FromResult(
+                HasPermission(user, permissionCode)
+                    ? AuthorizationResult.Success()
+                    : AuthorizationResult.Failed());
+        }
+
+        private static bool HasPermission(ClaimsPrincipal user, string permissionCode) =>
+            user.Claims.Any(claim =>
+                string.Equals(claim.Type, "permission", StringComparison.Ordinal) &&
+                string.Equals(claim.Value, permissionCode, StringComparison.Ordinal));
     }
 
     private sealed class StubGetAccountHierarchyHandler
