@@ -10,4 +10,7 @@ public static class StandardChartCatalogMetadata
 {
     public const string Name = "ArtaFin General Chart";
     public const string Version = "artafin-general-2026.1";
+
+    public static IReadOnlyList<StandardChartCatalogValidationIssue> Validate() =>
+        StandardChartOfAccounts.ValidateCatalog();
 }
