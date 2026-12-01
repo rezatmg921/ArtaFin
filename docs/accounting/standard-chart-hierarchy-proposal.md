@@ -1,8 +1,8 @@
 # Standard Chart of Accounts Hierarchy Proposal
 
-**Status:** Initial catalog metadata implemented; flagged mappings remain unresolved  
+**Status:** Explicit account hierarchy and read/change APIs implemented; selected catalog parent links are persisted for newly created standard accounts  
 **Catalog:** `artafin-general-2026.2`  
-**Scope:** Catalog hierarchy metadata only. No persisted ledger-account hierarchy or database rows are changed.
+**Scope:** Documents catalog metadata, persisted parent relationships, maintenance behavior, and remaining accounting decisions.
 
 ## 1. Design principles
 
@@ -25,7 +25,7 @@ The current catalog has no explicit account-type group nodes. The following are 
 | `4` | درآمدها | Income | Group | — |
 | `5` | هزینه‌ها | Expense | Group | — |
 
-These one-character codes are proposed only to make the missing top level explicit. They require review before adoption; they are not yet part of the catalog.
+These one-character codes are virtual catalog nodes used to validate the top level. They are not created as ledger accounts and therefore do not appear as persisted nodes in an account hierarchy response.
 
 ## 3. Proposed relationships for existing templates
 
@@ -118,51 +118,47 @@ The hierarchy level alone must not silently determine posting permission. Before
 
 ## 6. Implementation status
 
-The first catalog-only implementation now includes the five root groups as virtual hierarchy nodes and assigns reviewed, non-controversial parent relationships to existing templates. Virtual groups are used for validation only and are not seeded as ledger accounts. The catalog version is `artafin-general-2026.2`.
+The catalog includes the five virtual root groups and the reviewed, non-controversial parent mappings listed above. The relationships for 1201, 2101, 2102, 5002, and 1510 remain intentionally unassigned pending accounting review. The catalog version is `artafin-general-2026.2`.
 
-The relationships for 1201, 2101, 2102, 5002, and 1510 remain intentionally unassigned pending accounting review. No persisted parent-child relationship, posting restriction, database migration, or account-row update has been introduced.
+Persisted hierarchy support is implemented:
 
-## 7. Recommended implementation sequence
+- `Account.ParentAccountId` stores an optional parent account.
+- The database uses a composite same-book self-reference, rejects self-parenting, and restricts deleting a parent that still has children.
+- Parent changes run inside a transaction with a per-financial-book hierarchy lock and validate the full ancestry to prevent cycles.
+- `GET /api/financial-books/{financialBookId}/accounts/tree` returns the explicit nested hierarchy. It never infers relationships from account-code prefixes.
+- `PUT /api/financial-books/{financialBookId}/accounts/{accountId}/parent` assigns or removes a parent.
+- The Maintenance CLI assigns a catalog parent only when creating a missing standard account and its declared parent is a real account in the same book. Virtual groups remain unpersisted.
 
-1. Review and approve the proposed group nodes and the flagged relationships above.
-2. Add approved parent/group definitions and hierarchy metadata to the catalog, then validate all parent links.
-3. Add automated tests for the complete approved hierarchy.
-4. Separately design persisted parent-child relationships and posting eligibility in the `Account` aggregate and database.
-5. Provide a read-only migration/maintenance plan before any existing ledger account is changed.
+The hierarchy migration is `20261201120000_AddAccountParentHierarchy`. Existing account rows are not automatically backfilled or rewritten by the Maintenance CLI. In particular, running `chart-of-accounts apply` creates missing standard accounts but does not modify existing accounts or their parent links.
 
-**No database migration, seed, or apply operation is part of this proposal.**
+## 7. Remaining decisions and recommended work
+
+1. Review the unresolved mappings for 1201, 2101, 2102, 5002, and 1510 before assigning any parent.
+2. Decide whether any account types or levels should be non-postable. Do not derive posting eligibility from `Group`, `Control`, or `Subsidiary` alone.
+3. Add `Detail` templates only when their accounting purpose and parent are explicitly reviewed.
+4. If existing accounts need catalog parent links, prepare a separate read-only candidate report and explicit, reviewed backfill operation. Do not silently backfill from code prefixes.
+5. Continue expanding integration tests for hierarchy persistence, deletion restrictions, and concurrent parent changes.
 
 ## 8. Persistence and posting-path review
 
-The current implementation was reviewed before designing a persisted hierarchy. This section records the observed architecture, not a schema change.
+### Implemented account and database safeguards
 
-### Existing account and journal safeguards
+- `Account` stores nullable `ParentAccountId`. Hierarchy level and posting eligibility are not persisted as part of this change.
+- `AccountConfiguration` maps the composite self-reference `(FinancialBookId, ParentAccountId)` to `(FinancialBookId, Id)`, with restrictive delete behavior.
+- A database check constraint rejects `ParentAccountId = Id`. Longer cycles are prevented by the application operation, not by a row-level check.
+- The domain method validates that parent and child belong to the same financial book, have the same account type, and that the supplied ancestry contains the parent but not the child.
+- `ChangeAccountParentCommandHandler` acquires a transaction-owned per-book SQL Server application lock before loading and validating the hierarchy. This serializes parent changes within one book.
+- The hierarchy query validates stored references and rejects missing parents, cycles, or disconnected components instead of returning a misleading partial tree.
+- Deleting an account that still has children is translated to a conflict response. Journal-line delete protections remain separate and intact.
 
-- `Account` is an aggregate root. It stores `FinancialBookId`, code, type, normal balance, balance policy, status, and reporting classifications. It currently has no persisted parent ID, hierarchy level, or posting-eligibility flag.
-- `AccountConfiguration` already defines the alternate key `(FinancialBookId, Id)`. This is important because it allows child records to reference an account while proving that both belong to the same financial book.
-- `JournalEntryConfiguration` maps journal lines with a composite foreign key `(FinancialBookId, AccountId)` to that account alternate key. The database therefore already prevents a journal line in one book from referencing an account in another book.
-- `CreateJournalEntryCommandHandler` loads every requested account by both financial-book ID and account ID, rejects missing or inactive accounts, and then revalidates posting inside a transaction.
-- `ArtaFinDbContext.EnsureCanPostAsync` locks account rows in deterministic order, rechecks account status and balance policy, and prevents a posting from worsening a prohibited negative normal-balance amount.
-- `ReverseJournalEntryCommandHandler` also goes through the transactional posting checks. Reversal is not a bypass around account posting validation.
-- Posted journal entries and their lines are immutable through the DbContext save pipeline.
+### Posting-path boundary
 
-### Consequences for a future persisted hierarchy
+The hierarchy implementation does not change journal posting eligibility. Existing posting operations continue to validate account ownership, status, and balance policy through their established transactional safeguards. A parent account may still receive postings unless a separate, explicit posting-policy feature is designed and adopted.
 
-1. A nullable `ParentAccountId` is the preferred first persistence field. Its foreign key should be composite: `(FinancialBookId, ParentAccountId)` references `Accounts(FinancialBookId, Id)`. This reuses the existing alternate key and enforces same-book parentage at the database level.
-2. A database check constraint should reject `ParentAccountId = Id`. Longer cycles (A → B → C → A) cannot be prevented by a simple row check; parent changes must use a transactional application operation with cycle detection and suitable serialization.
-3. Parent and child must belong to the same financial book and have compatible account types. The composite foreign key enforces the first condition; the application/domain operation must enforce the second.
-4. Parent changes must not rewrite account codes, normal balances, or reporting classifications. Those remain explicit properties.
-5. A foreign key with restrictive delete behavior should prevent deleting a parent while children exist. Existing journal-line references must remain protected as they are today.
-6. Hierarchy level and posting eligibility must remain separate concepts. Do not infer that a Group or Control account is non-postable merely from its level. If posting eligibility is introduced, its default and legacy backfill behavior need explicit review.
-7. Existing account rows must not be assigned parents by code-prefix heuristics. Only reviewed catalog mappings may be proposed for backfill; unresolved accounts remain without a parent until an accounting decision is made.
-8. Parent assignment, parent changes, and any future posting-eligibility change must be designed so they cannot race with journal posting. The existing posting transaction locks the account rows being posted; hierarchy mutation needs a compatible concurrency/locking policy.
+### Safe maintenance boundary
 
-### Safe implementation boundary
-
-The next implementation should be split into separate, reviewable steps:
-
-1. Agree on the exact persisted model and parent-change invariants.
-2. Add domain behavior and application use cases with unit tests, without changing existing account rows.
-3. Add EF mapping and a nullable-column migration with the composite self-reference. Do not backfill uncertain relationships in that migration.
-4. Add a read-only maintenance report that identifies candidate parent mappings, missing parents, type mismatches, and cycles.
-5. Only after reviewing that report, prepare a separate explicit backfill plan. No production `apply` operation is implied by this design.
+- Standard catalog parent links are applied only to newly created accounts when the declared parent is a real account already available in that book.
+- Virtual group nodes are validation/catalog nodes only; they are not seeded as accounts.
+- Existing accounts are left untouched. There is no implicit migration backfill and no prefix-based parent inference.
+- Unresolved catalog mappings remain unassigned until accounting review is complete.
+- Any future backfill must begin with a read-only report and require explicit approval before changing existing account rows.
