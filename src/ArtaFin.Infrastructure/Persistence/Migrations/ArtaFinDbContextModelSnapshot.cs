@@ -855,16 +855,12 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                         .HasForeignKey("FinancialBookId", "DepreciationExpenseAccountId").HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired();
                     b.HasOne("ArtaFin.Domain.Finance.Account", null).WithMany()
                         .HasForeignKey("FinancialBookId", "DisposalGainLossAccountId").HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict);
-                    b.HasOne("ArtaFin.Domain.Finance.JournalEntry", null).WithMany()
-                        .HasForeignKey("FinancialBookId", "CapitalizationJournalEntryId").HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("ArtaFin.Domain.Finance.FixedAssetEvent", b =>
                 {
                     b.HasOne("ArtaFin.Domain.Finance.FixedAsset", null).WithMany()
                         .HasForeignKey("FinancialBookId", "FixedAssetId").HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired();
-                    b.HasOne("ArtaFin.Domain.Finance.JournalEntry", null).WithMany()
-                        .HasForeignKey("FinancialBookId", "JournalEntryId").HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired();
                     b.HasOne("ArtaFin.Domain.Finance.FixedAssetEvent", null).WithMany()
                         .HasForeignKey("CorrectsEventId").OnDelete(DeleteBehavior.Restrict);
                 });
@@ -926,6 +922,20 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_JournalEntries_IdempotencyMetadata_Consistent", "([IdempotencyKey] IS NULL AND [IdempotencyUserId] IS NULL AND [RequestHash] IS NULL) OR ([IdempotencyKey] IS NOT NULL AND [IdempotencyUserId] IS NOT NULL AND [RequestHash] IS NOT NULL)");
                         });
+                });
+
+            modelBuilder.Entity("ArtaFin.Domain.Finance.FixedAsset", b =>
+                {
+                    b.HasOne("ArtaFin.Domain.Finance.JournalEntry", null).WithMany()
+                        .HasForeignKey("FinancialBookId", "CapitalizationJournalEntryId")
+                        .HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("ArtaFin.Domain.Finance.FixedAssetEvent", b =>
+                {
+                    b.HasOne("ArtaFin.Domain.Finance.JournalEntry", null).WithMany()
+                        .HasForeignKey("FinancialBookId", "JournalEntryId")
+                        .HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired();
                 });
 
             modelBuilder.Entity("ArtaFin.Domain.Finance.LeaseContract", b =>
