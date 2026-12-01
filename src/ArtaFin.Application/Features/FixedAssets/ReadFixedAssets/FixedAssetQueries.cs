@@ -34,10 +34,10 @@ public sealed class ListFixedAssetsQueryHandler(
         ArgumentNullException.ThrowIfNull(query);
         if (query.FinancialBookId == Guid.Empty)
             throw new ArgumentException("Financial book id cannot be empty.", nameof(query));
-        if (query.Page < 1 || query.Page > int.MaxValue / query.PageSize)
-            throw new ArgumentOutOfRangeException(nameof(query), "Page must be a valid positive number.");
         if (query.PageSize is < 1 or > 100)
             throw new ArgumentOutOfRangeException(nameof(query), "Page size must be between 1 and 100.");
+        if (query.Page < 1 || query.Page > int.MaxValue / (query.PageSize + 1))
+            throw new ArgumentOutOfRangeException(nameof(query), "Page must be a valid positive number.");
 
         var book = await financialBookRepository.GetByIdAsync(query.FinancialBookId, cancellationToken);
         if (book is null)
