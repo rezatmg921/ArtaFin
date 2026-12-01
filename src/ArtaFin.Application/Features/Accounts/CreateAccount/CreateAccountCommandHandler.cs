@@ -63,7 +63,8 @@ public sealed class CreateAccountCommandHandler(
             command.Type,
             timeProvider.GetUtcNow(),
             command.BalancePolicy,
-            command.BalanceSheetClassification);
+            command.BalanceSheetClassification,
+            command.NormalBalance);
 
         await accountRepository.AddAsync(account, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
