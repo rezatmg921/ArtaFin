@@ -1,0 +1,28 @@
+using ArtaFin.Application.Abstractions.Persistence;
+using ArtaFin.Domain.Finance;
+using Microsoft.EntityFrameworkCore;
+
+namespace ArtaFin.Infrastructure.Persistence.Repositories;
+
+internal sealed class FixedAssetRepository(ArtaFinDbContext dbContext) : IFixedAssetRepository
+{
+    public Task<bool> ExistsByAssetNumberAsync(Guid financialBookId, string assetNumber, CancellationToken cancellationToken) =>
+        dbContext.FixedAssets.AnyAsync(asset =>
+            asset.FinancialBookId == financialBookId && asset.AssetNumber == assetNumber, cancellationToken);
+
+    public async Task AddAsync(FixedAsset asset, CancellationToken cancellationToken) =>
+        await dbContext.FixedAssets.AddAsync(asset, cancellationToken);
+
+    public Task<FixedAsset?> GetByIdAsync(Guid financialBookId, Guid assetId, CancellationToken cancellationToken) =>
+        dbContext.FixedAssets.AsNoTracking().SingleOrDefaultAsync(
+            asset => asset.FinancialBookId == financialBookId && asset.Id == assetId, cancellationToken);
+
+    public async Task<IReadOnlyList<FixedAsset>> ListAsync(
+        Guid financialBookId, FixedAssetStatus? status, int skip, int take, CancellationToken cancellationToken)
+    {
+        var query = dbContext.FixedAssets.AsNoTracking().Where(asset => asset.FinancialBookId == financialBookId);
+        if (status.HasValue) query = query.Where(asset => asset.Status == status.Value);
+        return await query.OrderBy(asset => asset.AssetNumber).ThenBy(asset => asset.Id)
+            .Skip(skip).Take(take).ToListAsync(cancellationToken);
+    }
+}
