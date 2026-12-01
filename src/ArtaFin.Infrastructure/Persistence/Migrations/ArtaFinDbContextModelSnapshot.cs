@@ -186,6 +186,9 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                     b.Property<byte>("NormalBalance")
                         .HasColumnType("tinyint");
 
+                    b.Property<Guid?>("ParentAccountId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -203,6 +206,9 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
 
                     b.HasAlternateKey("FinancialBookId", "Id")
                         .HasName("AK_Accounts_FinancialBookId_Id");
+
+                    b.HasIndex("FinancialBookId", "ParentAccountId")
+                        .HasDatabaseName("IX_Accounts_FinancialBookId_ParentAccountId");
 
                     b.HasIndex("FinancialBookId", "Code")
                         .IsUnique()
@@ -225,6 +231,8 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_Accounts_FinancingLiabilityType_Valid", "[FinancingLiabilityType] IN (0, 1, 2, 3)");
 
                             t.HasCheckConstraint("CK_Accounts_NormalBalance_Valid", "[NormalBalance] IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_Accounts_Parent_NotSelf", "[ParentAccountId] IS NULL OR [ParentAccountId] <> [Id]");
 
                             t.HasCheckConstraint("CK_Accounts_Status_Valid", "[Status] IN (1, 2)");
 
@@ -1424,6 +1432,12 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("ArtaFin.Domain.Finance.Account", b =>
                 {
+                    b.HasOne("ArtaFin.Domain.Finance.Account", null)
+                        .WithMany()
+                        .HasForeignKey("FinancialBookId", "ParentAccountId")
+                        .HasPrincipalKey("FinancialBookId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("ArtaFin.Domain.Finance.FinancialBook", null)
                         .WithMany()
                         .HasForeignKey("FinancialBookId")
