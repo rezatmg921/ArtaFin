@@ -27,6 +27,9 @@ internal static class StandardChartOfAccounts
         new("1502", "وسایل نقلیه", AccountType.Asset),
         new("1503", "ساختمان", AccountType.Asset),
         new("1504", "زمین", AccountType.Asset),
+        new("1510", "استهلاک انباشته دارایی‌های ثابت مشهود", AccountType.Asset,
+            NormalBalance: AccountNormalBalance.Credit,
+            BalanceSheetClassification: BalanceSheetClassification.NonCurrent),
         new("1600", "دارایی حق استفاده", AccountType.Asset),
         new("1601", "حق استفاده از ساختمان", AccountType.Asset),
         new("1602", "حق استفاده از تجهیزات", AccountType.Asset),
@@ -106,7 +109,9 @@ internal static class StandardChartOfAccounts
                 template.Code,
                 template.Name,
                 template.Type,
-                createdAt);
+                createdAt,
+                balanceSheetClassification: template.BalanceSheetClassification,
+                normalBalance: template.NormalBalance);
 
             if (template.CashFlowAccountType != CashFlowAccountType.None)
             {
@@ -130,5 +135,7 @@ internal static class StandardChartOfAccounts
         string Name,
         AccountType Type,
         CashFlowAccountType CashFlowAccountType = CashFlowAccountType.None,
-        FinancingLiabilityType FinancingLiabilityType = FinancingLiabilityType.None);
+        FinancingLiabilityType FinancingLiabilityType = FinancingLiabilityType.None,
+        AccountNormalBalance? NormalBalance = null,
+        BalanceSheetClassification BalanceSheetClassification = BalanceSheetClassification.Unclassified);
 }
