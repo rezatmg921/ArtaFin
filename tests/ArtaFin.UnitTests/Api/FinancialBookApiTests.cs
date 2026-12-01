@@ -152,6 +152,12 @@ public sealed class FinancialBookApiTests
             CancellationToken cancellationToken) =>
             Task.FromResult<AccountReadSnapshot?>(null);
 
+        public Task<IReadOnlyList<Account>> GetForHierarchyAsync(
+            Guid financialBookId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<Account>>(
+                AddedAccounts.Where(account => account.FinancialBookId == financialBookId).ToList());
+
         public Task<bool> ExistsByCodeAsync(
             Guid financialBookId,
             string normalizedCode,
