@@ -102,6 +102,7 @@ internal static class StandardChartOfAccounts
         IAccountRepository accountRepository,
         CancellationToken cancellationToken)
     {
+        EnsureCatalogIsValid();
         var missingAccounts = new List<(string Code, string Name)>();
         var conflicts = new List<StandardAccountConflict>();
 
@@ -154,6 +155,7 @@ internal static class StandardChartOfAccounts
         TimeProvider timeProvider,
         CancellationToken cancellationToken)
     {
+        EnsureCatalogIsValid();
         var createdAt = timeProvider.GetUtcNow();
         var createdCount = 0;
 
@@ -190,6 +192,18 @@ internal static class StandardChartOfAccounts
         }
 
         return createdCount;
+    }
+
+    private static void EnsureCatalogIsValid()
+    {
+        var issues = ValidateCatalog();
+        if (issues.Count == 0)
+            return;
+
+        var details = string.Join("; ", issues.Select(issue =>
+            $"code '{issue.Code}': {issue.Message}"));
+        throw new InvalidOperationException(
+            $"The standard chart catalog '{StandardChartCatalogMetadata.Version}' is invalid. No accounts were processed. Issues: {details}");
     }
 
     private sealed record AccountTemplate(
