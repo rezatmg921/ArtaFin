@@ -33,6 +33,15 @@ dotnet run --project src/ArtaFin.Maintenance -- chart-of-accounts apply --book-i
 The plan command is read-only. The apply command creates missing standard accounts and
 does not update or delete existing accounts.
 
+## Standard chart catalog version
+
+The built-in general-purpose chart catalog exposes an ArtaFin-owned version identifier.
+The `plan` output displays this identifier so an operator can see which catalog definition
+was used for the comparison. Increment `StandardChartCatalogMetadata.Version` whenever
+an account template or its accounting classification changes. This identifier is an
+application catalog version; it does not imply certification against a statutory or
+professional chart of accounts.
+
 ## Console output
 
 The maintenance CLI writes UTF-8 output so Persian account names can be displayed
