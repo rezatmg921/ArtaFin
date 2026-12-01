@@ -59,11 +59,16 @@ When a parent is specified, validation requires that the parent exists uniquely,
 both levels are declared, the parent is above the child, and both accounts have
 the same accounting type. Strictly increasing levels also prevent hierarchy cycles.
 
-This is catalog metadata only in this stage. Existing ledger account entities and
-database rows are not changed. The relationships requiring accounting review remain
-unassigned rather than being guessed. Account-code prefixes alone are not treated as
-proof of an accounting relationship. Persisted parent links and posting restrictions
-remain a separate future design.
+The catalog's explicit `ParentCode` is used when a standard account is newly created:
+if the declared parent is a real account already present in the same financial book,
+the new account receives that persisted parent link. The five virtual group nodes are
+not created as ledger accounts, so accounts whose parent is one of those groups remain
+hierarchy roots in the persisted ledger tree.
+
+Maintenance never rewrites or backfills parent links on existing accounts. Relationships
+that have not been explicitly assigned in the catalog remain unassigned; account-code
+prefixes are never used to infer a parent. The `Level` value remains catalog metadata
+and does not by itself impose posting restrictions.
 
 ## Console output
 

@@ -235,13 +235,19 @@ internal static class StandardChartOfAccounts
         var createdAt = timeProvider.GetUtcNow();
         var createdCount = 0;
 
+        // Load the current book hierarchy once. Existing accounts are never modified by
+        // standard-chart maintenance; the lookup is used only to attach newly created
+        // children to an explicitly declared, persisted parent.
+        var accounts = await accountRepository.GetForHierarchyAsync(
+            financialBookId, cancellationToken);
+        var accountsByCode = accounts.ToDictionary(
+            account => account.Code, StringComparer.OrdinalIgnoreCase);
+        var accountsById = accounts.ToDictionary(account => account.Id);
+
         foreach (var template in Templates)
         {
-            if (await accountRepository.ExistsByCodeAsync(
-                    financialBookId, template.Code, cancellationToken))
-            {
+            if (accountsByCode.ContainsKey(template.Code))
                 continue;
-            }
 
             var account = Account.Create(
                 Guid.NewGuid(),
@@ -254,16 +260,42 @@ internal static class StandardChartOfAccounts
                 normalBalance: template.NormalBalance);
 
             if (template.CashFlowAccountType != CashFlowAccountType.None)
-            {
                 account.ConfigureCashFlowClassification(template.CashFlowAccountType);
-            }
 
             if (template.FinancingLiabilityType != FinancingLiabilityType.None)
-            {
                 account.ConfigureFinancingLiabilityClassification(template.FinancingLiabilityType);
+
+            // Group codes (1..5) are virtual catalog nodes and intentionally have no
+            // persisted Account row. Only link a child when its declared parent exists
+            // as a real account in this financial book.
+            if (template.ParentCode is not null &&
+                accountsByCode.TryGetValue(template.ParentCode, out var parent))
+            {
+                var ancestryIds = new List<Guid>();
+                var visited = new HashSet<Guid>();
+                Account? current = parent;
+
+                while (current is not null)
+                {
+                    if (!visited.Add(current.Id))
+                        throw new InvalidOperationException(
+                            $"The existing account hierarchy contains a cycle while creating account '{template.Code}'.");
+
+                    ancestryIds.Add(current.Id);
+                    if (current.ParentAccountId is not Guid ancestorId)
+                        break;
+
+                    if (!accountsById.TryGetValue(ancestorId, out current))
+                        throw new InvalidOperationException(
+                            $"The existing account hierarchy contains a missing parent '{ancestorId}' while creating account '{template.Code}'.");
+                }
+
+                account.ChangeParent(parent, ancestryIds);
             }
 
             await accountRepository.AddAsync(account, cancellationToken);
+            accountsByCode.Add(account.Code, account);
+            accountsById.Add(account.Id, account);
             createdCount++;
         }
 

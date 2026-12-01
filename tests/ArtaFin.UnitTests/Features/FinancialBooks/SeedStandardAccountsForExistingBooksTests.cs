@@ -46,6 +46,22 @@ public sealed class SeedStandardAccountsForExistingBooksTests
             account => account.FinancialBookId == secondBookId && account.Code == "2000" &&
                        account.Type == AccountType.Liability);
 
+        var receivables = accountRepository.AddedAccounts.Single(
+            account => account.FinancialBookId == firstBookId && account.Code == "1100");
+        var notesReceivable = accountRepository.AddedAccounts.Single(
+            account => account.FinancialBookId == firstBookId && account.Code == "1101");
+        Assert.Equal(receivables.Id, notesReceivable.ParentAccountId);
+
+        var administrativeSuppliesExpense = accountRepository.AddedAccounts.Single(
+            account => account.FinancialBookId == firstBookId && account.Code == "6001");
+        var administrativeExpenses = accountRepository.AddedAccounts.Single(
+            account => account.FinancialBookId == firstBookId && account.Code == "6000");
+        Assert.Equal(administrativeExpenses.Id, administrativeSuppliesExpense.ParentAccountId);
+
+        // Virtual group parents are not persisted as ledger accounts.
+        Assert.Null(accountRepository.AddedAccounts.Single(
+            account => account.FinancialBookId == firstBookId && account.Code == "1000").ParentAccountId);
+
         Assert.DoesNotContain(accountRepository.AddedAccounts,
             account => account.Code is "1" or "2" or "3" or "4" or "5");
     }
@@ -275,6 +291,12 @@ public sealed class SeedStandardAccountsForExistingBooksTests
         public Task<bool> ExistsByCodeAsync(Guid financialBookId, string normalizedCode, CancellationToken cancellationToken)
             => Task.FromResult(AddedAccounts.Any(account =>
                 account.FinancialBookId == financialBookId && account.Code == normalizedCode));
+
+        public Task<IReadOnlyList<Account>> GetForHierarchyAsync(
+            Guid financialBookId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<Account>>(AddedAccounts
+                .Where(account => account.FinancialBookId == financialBookId)
+                .ToArray());
 
         public Task<bool> DeleteIfUnusedAsync(Account account, CancellationToken cancellationToken)
             => Task.FromResult(false);
