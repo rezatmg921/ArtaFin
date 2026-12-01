@@ -72,6 +72,27 @@ public sealed class SeedStandardAccountsForExistingBooksTests
         Assert.Single(repository.AddedAccounts);
     }
 
+
+    [Fact]
+    public async Task SeedAsync_RefusesToApplyWhenStandardAccountConflictExists()
+    {
+        var bookId = Guid.NewGuid();
+        var repository = new FakeAccountRepository();
+        repository.AddedAccounts.Add(Account.Create(
+            Guid.NewGuid(), bookId, "1510", "حساب استهلاک با ماهیت نادرست", AccountType.Asset,
+            DateTimeOffset.UtcNow, balanceSheetClassification: BalanceSheetClassification.NonCurrent));
+
+        var service = new SeedStandardAccountsForExistingBooksService(
+            new FakeFinancialBookIdReadRepository(bookId), repository,
+            new FakeUnitOfWork(), TimeProvider.System);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.SeedAsync(bookId));
+
+        Assert.Contains("1510", exception.Message);
+        Assert.Single(repository.AddedAccounts);
+    }
+
     private sealed class FakeFinancialBookIdReadRepository(params Guid[] ids)
         : IFinancialBookIdReadRepository
     {
