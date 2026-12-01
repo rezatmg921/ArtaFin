@@ -40,21 +40,23 @@ public sealed class SeedStandardAccountsForExistingBooksService(
         Guid? financialBookId = null,
         CancellationToken cancellationToken = default)
     {
+        // Preflight every selected book before making any change. This prevents
+        // --all from partially applying to earlier books when a later book conflicts.
+        var plan = await PlanAsync(financialBookId, cancellationToken);
+        if (plan.Conflicts.Count > 0)
+        {
+            var details = string.Join("; ", plan.Conflicts.Select(conflict =>
+                $"book '{conflict.FinancialBookId}', code '{conflict.Code}'"));
+            throw new InvalidOperationException(
+                $"Standard chart conflicts were found. No accounts were created. Conflicts: {details}.");
+        }
+
         var financialBookIds = await GetTargetFinancialBookIdsAsync(
             financialBookId, cancellationToken);
         var accountsCreated = 0;
 
         foreach (var bookId in financialBookIds)
         {
-            var bookPlan = await StandardChartOfAccounts.GetPlanAsync(
-                bookId, accountRepository, cancellationToken);
-            if (bookPlan.Conflicts.Count > 0)
-            {
-                var codes = string.Join(", ", bookPlan.Conflicts.Select(conflict => conflict.Code));
-                throw new InvalidOperationException(
-                    $"Standard chart conflicts were found in financial book '{bookId}'. No accounts were created for this book. Conflicting codes: {codes}.");
-            }
-
             var createdForBook = 0;
 
             await unitOfWork.ExecuteInTransactionAsync(async token =>
