@@ -95,7 +95,11 @@ public sealed class SeedStandardAccountsForExistingBooksService(
                 new StandardAccountConflictPlan(bookId, conflict.Code, conflict.ExistingName, conflict.Differences)));
         }
 
-        return new SeedStandardAccountsPlan(financialBookIds.Count, accountsToCreate, conflicts);
+        return new SeedStandardAccountsPlan(
+            StandardChartCatalogMetadata.Version,
+            financialBookIds.Count,
+            accountsToCreate,
+            conflicts);
     }
 
     private async Task<IReadOnlyList<Guid>> GetTargetFinancialBookIdsAsync(
@@ -130,6 +134,7 @@ public sealed record StandardAccountConflictPlan(
     IReadOnlyList<string> Differences);
 
 public sealed record SeedStandardAccountsPlan(
+    string CatalogVersion,
     int FinancialBooksProcessed,
     IReadOnlyList<StandardAccountToCreate> AccountsToCreate,
     IReadOnlyList<StandardAccountConflictPlan> Conflicts);
