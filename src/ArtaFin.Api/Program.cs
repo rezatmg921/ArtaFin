@@ -203,6 +203,7 @@ app.MapUserManagementEndpoints();
 app.MapFinancialBookEndpoints();
 app.MapFinancialPeriodEndpoints();
 app.MapAccountEndpoints();
+app.MapAccountHierarchyEndpoints();
 app.MapFixedAssetEndpoints();
 app.MapAccountListEndpoints();
 app.MapAccountLedgerEndpoints();
