@@ -24,7 +24,6 @@ public sealed class GetAccountHierarchyQueryHandlerTests
         grandchild.ChangeParent(child, [child.Id, root.Id]);
 
         var handler = CreateHandler(ownerId, book, [grandchild, unrelatedRoot, child, root]);
-
         var result = await handler.Handle(new GetAccountHierarchyQuery(book.Id), CancellationToken.None);
 
         Assert.Equal(2, result.Count);
@@ -46,7 +45,6 @@ public sealed class GetAccountHierarchyQueryHandlerTests
         var book = CreateBook(ownerId);
         var first = CreateAccount(book.Id, "10");
         var second = CreateAccount(book.Id, "1001");
-
         var handler = CreateHandler(ownerId, book, [first, second]);
 
         var result = await handler.Handle(new GetAccountHierarchyQuery(book.Id), CancellationToken.None);
@@ -56,13 +54,44 @@ public sealed class GetAccountHierarchyQueryHandlerTests
     }
 
     [Fact]
+    public async Task Handle_SortsRootsAndSiblingsByCode()
+    {
+        var ownerId = Guid.NewGuid();
+        var book = CreateBook(ownerId);
+        var root = CreateAccount(book.Id, "1");
+        var rootTen = CreateAccount(book.Id, "10");
+        var rootTwo = CreateAccount(book.Id, "2");
+        var childTen = CreateAccount(book.Id, "1-10");
+        var childTwo = CreateAccount(book.Id, "1-2");
+        childTen.ChangeParent(root, [root.Id]);
+        childTwo.ChangeParent(root, [root.Id]);
+        var handler = CreateHandler(ownerId, book, [rootTwo, childTen, rootTen, childTwo, root]);
+
+        var result = await handler.Handle(new GetAccountHierarchyQuery(book.Id), CancellationToken.None);
+
+        Assert.Equal(new[] { "1", "10", "2" }, result.Select(node => node.Code));
+        Assert.Equal(new[] { "1-10", "1-2" }, result[0].Children.Select(node => node.Code));
+    }
+
+    [Fact]
+    public async Task Handle_ReturnsEmptyRootsWhenBookHasNoAccounts()
+    {
+        var ownerId = Guid.NewGuid();
+        var book = CreateBook(ownerId);
+        var handler = CreateHandler(ownerId, book, []);
+
+        var result = await handler.Handle(new GetAccountHierarchyQuery(book.Id), CancellationToken.None);
+
+        Assert.Empty(result);
+    }
+
+    [Fact]
     public async Task Handle_AllowsActiveFinancialBookMemberToReadHierarchy()
     {
         var ownerId = Guid.NewGuid();
         var memberId = Guid.NewGuid();
         var book = CreateBook(ownerId);
-        var member = FinancialBookMember.Grant(
-            Guid.NewGuid(), book.Id, memberId, FinancialBookRole.Viewer, Now);
+        var member = FinancialBookMember.Grant(Guid.NewGuid(), book.Id, memberId, FinancialBookRole.Viewer, Now);
         var account = CreateAccount(book.Id, "1000");
         var handler = CreateHandler(memberId, book, [account], member);
 
@@ -81,6 +110,20 @@ public sealed class GetAccountHierarchyQueryHandlerTests
         var member = FinancialBookMember.Grant(
             Guid.NewGuid(), book.Id, memberId, FinancialBookRole.Viewer, Now.AddDays(-2));
         member.Revoke(Now.AddDays(-1));
+        var handler = CreateHandler(memberId, book, [], member);
+
+        await Assert.ThrowsAsync<FinancialBookAccessDeniedException>(() =>
+            handler.Handle(new GetAccountHierarchyQuery(book.Id), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Handle_RejectsMembershipThatHasNotStarted()
+    {
+        var ownerId = Guid.NewGuid();
+        var memberId = Guid.NewGuid();
+        var book = CreateBook(ownerId);
+        var member = FinancialBookMember.Grant(
+            Guid.NewGuid(), book.Id, memberId, FinancialBookRole.Viewer, Now.AddDays(1));
         var handler = CreateHandler(memberId, book, [], member);
 
         await Assert.ThrowsAsync<FinancialBookAccessDeniedException>(() =>
