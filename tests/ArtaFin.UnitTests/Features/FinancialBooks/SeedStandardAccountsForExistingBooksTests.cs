@@ -64,6 +64,7 @@ public sealed class SeedStandardAccountsForExistingBooksTests
 
         var plan = await service.PlanAsync(bookId);
 
+        Assert.Equal(StandardChartCatalogMetadata.Version, plan.CatalogVersion);
         var conflict = Assert.Single(plan.Conflicts);
         Assert.Equal("1510", conflict.Code);
         Assert.Contains(conflict.Differences, difference => difference.Contains("NormalBalance"));
