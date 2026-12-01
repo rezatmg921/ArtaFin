@@ -64,7 +64,7 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("ArtaFin.Domain.Finance.FixedAsset", b =>
                 {
-                    b.Property<Guid>("Id").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uniqueidentifier");
                     b.Property<DateOnly>("AcquisitionDate").HasColumnType("date");
                     b.Property<decimal>("AcquisitionCost").HasPrecision(18, 2).HasColumnType("decimal(18,2)");
                     b.Property<string>("AssetClass").IsRequired().HasMaxLength(200).HasColumnType("nvarchar(200)");
@@ -108,7 +108,7 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("ArtaFin.Domain.Finance.FixedAssetEvent", b =>
                 {
-                    b.Property<Guid>("Id").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uniqueidentifier");
                     b.Property<DateOnly>("AccountingDate").HasColumnType("date");
                     b.Property<decimal>("Amount").HasPrecision(18, 2).HasColumnType("decimal(18,2)");
                     b.Property<string>("Currency").IsRequired().IsFixedLength().IsUnicode(false).HasMaxLength(3).HasColumnType("char(3)");
