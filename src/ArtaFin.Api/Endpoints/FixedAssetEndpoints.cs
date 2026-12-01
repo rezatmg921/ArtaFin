@@ -43,6 +43,12 @@ internal static class FixedAssetEndpoints
             errors["usefulLifeMonths"] = ["Useful life must be between 1 and 12000 months."];
         if (string.IsNullOrWhiteSpace(request.Currency))
             errors["currency"] = ["Currency is required."];
+        else
+        {
+            try { _ = Currency.FromCode(request.Currency); }
+            catch (ArgumentException exception) { errors["currency"] = [exception.Message]; }
+            catch (NotSupportedException exception) { errors["currency"] = [exception.Message]; }
+        }
         if (request.CostAccountId == Guid.Empty) errors["costAccountId"] = ["Cost account is required."];
         if (request.AccumulatedDepreciationAccountId == Guid.Empty)
             errors["accumulatedDepreciationAccountId"] = ["Accumulated depreciation account is required."];
