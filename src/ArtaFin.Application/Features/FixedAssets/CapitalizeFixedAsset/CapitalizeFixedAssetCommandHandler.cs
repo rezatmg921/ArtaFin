@@ -2,6 +2,7 @@ using ArtaFin.Application.Abstractions.Persistence;
 using ArtaFin.Application.Abstractions.Security;
 using ArtaFin.Application.Features.FixedAssets.CreateFixedAsset;
 using ArtaFin.Application.Features.JournalEntries.CreateJournalEntry;
+using ArtaFin.Domain.Common;
 using ArtaFin.Domain.Finance;
 using MediatR;
 
@@ -47,7 +48,7 @@ public sealed class CapitalizeFixedAssetCommandHandler(
             return null;
 
         if (asset.Status != FixedAssetStatus.Draft)
-            throw new InvalidOperationException("Only a draft fixed asset can be capitalized.");
+            throw new DomainException("Only a draft fixed asset can be capitalized.");
 
         if (!StringComparer.Ordinal.Equals(asset.Currency, book.BaseCurrency.Code))
             throw new JournalEntryBaseCurrencyMismatchException();
