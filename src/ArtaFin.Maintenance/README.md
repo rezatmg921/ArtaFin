@@ -42,6 +42,25 @@ an account template or its accounting classification changes. This identifier is
 application catalog version; it does not imply certification against a statutory or
 professional chart of accounts.
 
+## Standard chart hierarchy metadata
+
+The application catalog model supports the conventional four levels:
+
+- `Group` (گروه)
+- `Control` (کل)
+- `Subsidiary` (معین)
+- `Detail` (تفصیلی)
+
+Each catalog definition can optionally identify its `ParentCode` and `Level`.
+When a parent is specified, validation requires that the parent exists uniquely,
+both levels are declared, the parent is above the child, and both accounts have
+the same accounting type. Strictly increasing levels also prevent hierarchy cycles.
+
+This is catalog metadata only in this stage. Existing ledger account entities and
+database rows are not changed, and existing templates are not assigned inferred
+parents. Their hierarchy must be curated and reviewed before it is populated;
+account-code prefixes alone are not treated as proof of an accounting relationship.
+
 ## Console output
 
 The maintenance CLI writes UTF-8 output so Persian account names can be displayed
