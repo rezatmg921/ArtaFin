@@ -95,6 +95,30 @@ public sealed class SeedStandardAccountsForExistingBooksTests
 
 
     [Fact]
+    public async Task SeedAsync_RechecksForConflictsInsideApplyTransaction()
+    {
+        var bookId = Guid.NewGuid();
+        var repository = new FakeAccountRepository();
+        var unitOfWork = new FakeUnitOfWork
+        {
+            BeforeTransaction = () => repository.AddedAccounts.Add(Account.Create(
+                Guid.NewGuid(), bookId, "1510", "حساب استهلاک با ماهیت نادرست", AccountType.Asset,
+                DateTimeOffset.UtcNow, balanceSheetClassification: BalanceSheetClassification.NonCurrent))
+        };
+        var service = new SeedStandardAccountsForExistingBooksService(
+            new FakeFinancialBookIdReadRepository(bookId), repository,
+            unitOfWork, TimeProvider.System);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.SeedAsync(bookId));
+
+        Assert.Contains("1510", exception.Message);
+        Assert.Contains("during apply", exception.Message);
+        Assert.Single(repository.AddedAccounts);
+        Assert.Equal(0, unitOfWork.SaveChangesCalls);
+    }
+
+    [Fact]
     public async Task SeedAsync_PreflightsAllBooksAndCreatesNothingWhenAnyBookHasConflict()
     {
         var firstBookId = Guid.NewGuid();
@@ -162,11 +186,20 @@ public sealed class SeedStandardAccountsForExistingBooksTests
     private sealed class FakeUnitOfWork : IUnitOfWork
     {
         public int SaveChangesCalls { get; private set; }
+        public Action? BeforeTransaction { get; init; }
 
         public Task<int> SaveChangesAsync(CancellationToken cancellationToken)
         {
             SaveChangesCalls++;
             return Task.FromResult(1);
+        }
+
+        public async Task ExecuteInTransactionAsync(
+            Func<CancellationToken, Task> operation,
+            CancellationToken cancellationToken)
+        {
+            BeforeTransaction?.Invoke();
+            await operation(cancellationToken);
         }
     }
 }
