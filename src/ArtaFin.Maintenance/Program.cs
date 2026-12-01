@@ -47,6 +47,17 @@ if (bookIdArgument is not null)
     financialBookId = parsedBookId;
 }
 
+var catalogIssues = StandardChartCatalogMetadata.Validate();
+if (catalogIssues.Count > 0)
+{
+    Console.Error.WriteLine($"کاتالوگ حساب‌های استاندارد نسخه {StandardChartCatalogMetadata.Version} معتبر نیست:");
+    foreach (var issue in catalogIssues)
+        Console.Error.WriteLine($"  کد: {issue.Code} | {issue.Message}");
+
+    Console.Error.WriteLine("هیچ عملیاتی انجام نشد.");
+    return 4;
+}
+
 var builder = Host.CreateApplicationBuilder([]);
 builder.Configuration.AddUserSecrets<Program>(optional: true);
 builder.Logging.AddFilter(
