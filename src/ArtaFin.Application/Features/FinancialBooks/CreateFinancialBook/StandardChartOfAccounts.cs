@@ -86,23 +86,55 @@ internal static class StandardChartOfAccounts
         new("6403", "هزینه تبلیغات", AccountType.Expense)
     ];
 
-    public static async Task<IReadOnlyList<(string Code, string Name)>> GetMissingAccountsAsync(
+    public static async Task<StandardChartBookPlan> GetPlanAsync(
         Guid financialBookId,
         IAccountRepository accountRepository,
         CancellationToken cancellationToken)
     {
         var missingAccounts = new List<(string Code, string Name)>();
+        var conflicts = new List<StandardAccountConflict>();
 
         foreach (var template in Templates)
         {
-            if (!await accountRepository.ExistsByCodeAsync(
-                    financialBookId, template.Code, cancellationToken))
+            var existing = await accountRepository.GetByCodeAsync(
+                financialBookId, template.Code, cancellationToken);
+
+            if (existing is null)
             {
                 missingAccounts.Add((template.Code, template.Name));
+                continue;
             }
+
+            var differences = new List<string>();
+            if (existing.Type != template.Type)
+                differences.Add($"Type: expected {template.Type}, found {existing.Type}");
+
+            var expectedNormalBalance = template.NormalBalance ?? template.Type switch
+            {
+                AccountType.Asset or AccountType.Expense => AccountNormalBalance.Debit,
+                AccountType.Liability or AccountType.Equity or AccountType.Income => AccountNormalBalance.Credit,
+                _ => throw new ArgumentOutOfRangeException(nameof(template.Type))
+            };
+            if (existing.NormalBalance != expectedNormalBalance)
+                differences.Add($"NormalBalance: expected {expectedNormalBalance}, found {existing.NormalBalance}");
+
+            if (existing.BalanceSheetClassification != template.BalanceSheetClassification)
+                differences.Add($"BalanceSheetClassification: expected {template.BalanceSheetClassification}, found {existing.BalanceSheetClassification}");
+
+            if (existing.CashFlowAccountType != template.CashFlowAccountType)
+                differences.Add($"CashFlowAccountType: expected {template.CashFlowAccountType}, found {existing.CashFlowAccountType}");
+
+            if (existing.FinancingLiabilityType != template.FinancingLiabilityType)
+                differences.Add($"FinancingLiabilityType: expected {template.FinancingLiabilityType}, found {existing.FinancingLiabilityType}");
+
+            if (existing.Status != AccountStatus.Active)
+                differences.Add($"Status: expected Active, found {existing.Status}");
+
+            if (differences.Count > 0)
+                conflicts.Add(new StandardAccountConflict(template.Code, existing.Name, differences));
         }
 
-        return missingAccounts;
+        return new StandardChartBookPlan(missingAccounts, conflicts);
     }
 
     public static async Task<int> SeedAsync(
@@ -158,3 +190,12 @@ internal static class StandardChartOfAccounts
         AccountNormalBalance? NormalBalance = null,
         BalanceSheetClassification BalanceSheetClassification = BalanceSheetClassification.Unclassified);
 }
+
+public sealed record StandardAccountConflict(
+    string Code,
+    string ExistingName,
+    IReadOnlyList<string> Differences);
+
+public sealed record StandardChartBookPlan(
+    IReadOnlyList<(string Code, string Name)> MissingAccounts,
+    IReadOnlyList<StandardAccountConflict> Conflicts);
