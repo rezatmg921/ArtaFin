@@ -45,6 +45,9 @@ public sealed class SeedStandardAccountsForExistingBooksTests
         Assert.Contains(accountRepository.AddedAccounts,
             account => account.FinancialBookId == secondBookId && account.Code == "2000" &&
                        account.Type == AccountType.Liability);
+
+        Assert.DoesNotContain(accountRepository.AddedAccounts,
+            account => account.Code is "1" or "2" or "3" or "4" or "5");
     }
 
 
