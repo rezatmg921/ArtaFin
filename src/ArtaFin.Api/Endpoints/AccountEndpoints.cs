@@ -643,14 +643,6 @@ internal sealed record UpdateAccountRequest(
 internal sealed record CreateAccountResponse(Guid Id);
 internal sealed record ChangeAccountParentRequest(Guid? ParentAccountId, string? Reason);
 
-internal sealed record AccountHierarchyChangeResponse(
-    Guid Id,
-    Guid AccountId,
-    Guid? PreviousParentAccountId,
-    Guid? NewParentAccountId,
-    Guid PerformedByUserId,
-    DateTimeOffset OccurredAt,
-    string Reason);
 
 internal sealed record AccountResponse(
     Guid Id,
