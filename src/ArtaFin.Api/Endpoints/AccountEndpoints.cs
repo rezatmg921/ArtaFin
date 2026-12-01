@@ -160,6 +160,20 @@ internal static class AccountEndpoints
                 errors["balanceSheetClassification"] = ["Balance sheet classification must be Unclassified, Current, or NonCurrent."];
         }
 
+        AccountNormalBalance? normalBalance = null;
+        if (!string.IsNullOrWhiteSpace(request.NormalBalance))
+        {
+            if (!Enum.TryParse<AccountNormalBalance>(request.NormalBalance, true, out var parsedNormalBalance) ||
+                !Enum.IsDefined(parsedNormalBalance))
+            {
+                errors["normalBalance"] = ["Normal balance must be Debit or Credit."];
+            }
+            else
+            {
+                normalBalance = parsedNormalBalance;
+            }
+        }
+
         if (errors.Count > 0)
             return Results.ValidationProblem(errors);
 
@@ -169,7 +183,8 @@ internal static class AccountEndpoints
             request.Name!,
             accountType,
             balancePolicy,
-            balanceSheetClassification);
+            balanceSheetClassification,
+            normalBalance);
 
         var accountId = await handler.HandleAsync(command, cancellationToken);
         var location = $"/api/financial-books/{financialBookId}/accounts/{accountId}";
@@ -555,7 +570,8 @@ internal sealed record CreateAccountRequest(
     string? Name,
     string? Type,
     string? BalancePolicy = null,
-    string? BalanceSheetClassification = null);
+    string? BalanceSheetClassification = null,
+    string? NormalBalance = null);
 internal sealed record UpdateAccountRequest(
     string Name,
     string? BalancePolicy = null,
