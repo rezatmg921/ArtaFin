@@ -183,6 +183,67 @@ public sealed class SeedStandardAccountsForExistingBooksTests
         Assert.Contains(issues, issue => issue.Code == "7000" && issue.Message.Contains("Unknown normal balance"));
     }
 
+    [Fact]
+    public void StandardChartCatalogValidator_AcceptsAValidFourLevelHierarchy()
+    {
+        var definitions = new[]
+        {
+            new StandardChartAccountDefinition(
+                "1", "دارایی‌ها", AccountType.Asset,
+                Level: StandardChartAccountLevel.Group),
+            new StandardChartAccountDefinition(
+                "10", "دارایی‌های جاری", AccountType.Asset,
+                ParentCode: "1", Level: StandardChartAccountLevel.Control),
+            new StandardChartAccountDefinition(
+                "100", "موجودی نقد", AccountType.Asset,
+                ParentCode: "10", Level: StandardChartAccountLevel.Subsidiary),
+            new StandardChartAccountDefinition(
+                "1001", "بانک", AccountType.Asset,
+                ParentCode: "100", Level: StandardChartAccountLevel.Detail)
+        };
+
+        var issues = StandardChartCatalogValidator.Validate(definitions);
+
+        Assert.Empty(issues);
+    }
+
+    [Fact]
+    public void StandardChartCatalogValidator_ReportsInvalidHierarchyRelationships()
+    {
+        var definitions = new[]
+        {
+            new StandardChartAccountDefinition(
+                "1", "دارایی‌ها", AccountType.Asset,
+                Level: StandardChartAccountLevel.Group),
+            new StandardChartAccountDefinition(
+                "2", "بدهی‌ها", AccountType.Liability,
+                Level: StandardChartAccountLevel.Group),
+            new StandardChartAccountDefinition(
+                "101", "حساب بدون والد", AccountType.Asset,
+                ParentCode: "999", Level: StandardChartAccountLevel.Detail),
+            new StandardChartAccountDefinition(
+                "102", "والد خودش", AccountType.Asset,
+                ParentCode: "102", Level: StandardChartAccountLevel.Detail),
+            new StandardChartAccountDefinition(
+                "103", "سطح نامعتبر نسبت به والد", AccountType.Asset,
+                ParentCode: "1", Level: StandardChartAccountLevel.Group),
+            new StandardChartAccountDefinition(
+                "201", "نوع ناسازگار", AccountType.Asset,
+                ParentCode: "2", Level: StandardChartAccountLevel.Detail),
+            new StandardChartAccountDefinition(
+                "202", "والد خالی", AccountType.Asset,
+                ParentCode: " ", Level: StandardChartAccountLevel.Detail)
+        };
+
+        var issues = StandardChartCatalogValidator.Validate(definitions);
+
+        Assert.Contains(issues, issue => issue.Code == "101" && issue.Message.Contains("does not exist"));
+        Assert.Contains(issues, issue => issue.Code == "102" && issue.Message.Contains("own parent"));
+        Assert.Contains(issues, issue => issue.Code == "103" && issue.Message.Contains("higher hierarchy level"));
+        Assert.Contains(issues, issue => issue.Code == "201" && issue.Message.Contains("same accounting type"));
+        Assert.Contains(issues, issue => issue.Code == "202" && issue.Message.Contains("cannot be empty"));
+    }
+
     private sealed class FakeFinancialBookIdReadRepository(params Guid[] ids)
         : IFinancialBookIdReadRepository
     {
