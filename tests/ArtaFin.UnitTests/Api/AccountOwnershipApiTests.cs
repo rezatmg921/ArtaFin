@@ -295,6 +295,34 @@ public sealed class AccountOwnershipApiTests
     }
 
     [Fact]
+    public async Task CreateAccount_WithCreditNormalBalance_CreatesContraAsset()
+    {
+        var ownerId = Guid.NewGuid();
+        var book = CreateBook(ownerId);
+        using var factory = new OwnershipApiFactory(book);
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", CreateAccessToken(factory, ownerId));
+
+        using var response = await client.PostAsJsonAsync(
+            $"/api/financial-books/{book.Id}/accounts",
+            new
+            {
+                code = "1510",
+                name = "استهلاک انباشته دارایی‌های ثابت مشهود",
+                type = "Asset",
+                normalBalance = "Credit",
+                balanceSheetClassification = "NonCurrent"
+            });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.NotNull(factory.Accounts.AddedAccount);
+        Assert.Equal(AccountType.Asset, factory.Accounts.AddedAccount!.Type);
+        Assert.Equal(AccountNormalBalance.Credit, factory.Accounts.AddedAccount.NormalBalance);
+        Assert.Equal(BalanceSheetClassification.NonCurrent, factory.Accounts.AddedAccount.BalanceSheetClassification);
+    }
+
+    [Fact]
     public async Task CreateAccount_WhenNonOwnerForgesOwnerIdInBody_ReturnsNotFound()
     {
         var ownerId = Guid.NewGuid();
