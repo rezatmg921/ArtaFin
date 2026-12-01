@@ -5,6 +5,7 @@ using ArtaFin.Api.Security;
 using ArtaFin.Application.Features.Accounts.GetAccountHierarchy;
 using MediatR;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -92,12 +93,12 @@ public sealed class AccountHierarchyEndpointTests
             {
                 services.AddAuthentication(options =>
                     {
-                        options.DefaultAuthenticateScheme = TestAuthenticationHandler.Scheme;
-                        options.DefaultChallengeScheme = TestAuthenticationHandler.Scheme;
-                        options.DefaultScheme = TestAuthenticationHandler.Scheme;
+                        options.DefaultAuthenticateScheme = TestAuthenticationHandler.TestScheme;
+                        options.DefaultChallengeScheme = TestAuthenticationHandler.TestScheme;
+                        options.DefaultScheme = TestAuthenticationHandler.TestScheme;
                     })
                     .AddScheme<AuthenticationSchemeOptions, TestAuthenticationHandler>(
-                        TestAuthenticationHandler.Scheme, _ => { });
+                        TestAuthenticationHandler.TestScheme, _ => { });
 
                 services.RemoveAll<IAuthorizationHandler>();
                 services.AddSingleton<IAuthorizationHandler, TestPermissionAuthorizationHandler>();
@@ -118,7 +119,7 @@ public sealed class AccountHierarchyEndpointTests
         UrlEncoder encoder)
         : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
     {
-        public const string Scheme = "ArtaFinTest";
+        public const string TestScheme = "ArtaFinTest";
 
         protected override Task<AuthenticateResult> HandleAuthenticateAsync()
         {
@@ -134,10 +135,10 @@ public sealed class AccountHierarchyEndpointTests
             if (!string.IsNullOrWhiteSpace(permission))
                 claims.Add(new Claim("permission", permission));
 
-            var identity = new ClaimsIdentity(claims, Scheme);
+            var identity = new ClaimsIdentity(claims, TestScheme);
             var principal = new ClaimsPrincipal(identity);
             return Task.FromResult(AuthenticateResult.Success(
-                new AuthenticationTicket(principal, Scheme)));
+                new AuthenticationTicket(principal, TestScheme)));
         }
     }
 
