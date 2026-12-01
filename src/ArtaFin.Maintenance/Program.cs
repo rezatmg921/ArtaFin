@@ -66,6 +66,7 @@ if (operation == "plan")
 
     Console.WriteLine();
     Console.WriteLine("برنامه بررسی سرفصل‌های استاندارد حسابداری");
+    Console.WriteLine($"الگوی حساب‌ها: {StandardChartCatalogMetadata.Name} ({plan.CatalogVersion})");
     Console.WriteLine("========================================");
     Console.WriteLine($"تعداد دفاتر مالی بررسی‌شده: {plan.FinancialBooksProcessed}");
     Console.WriteLine($"تعداد حساب‌های استاندارد مفقود: {plan.AccountsToCreate.Count}");
