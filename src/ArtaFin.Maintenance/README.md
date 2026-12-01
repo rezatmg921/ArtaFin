@@ -51,15 +51,19 @@ The application catalog model supports the conventional four levels:
 - `Subsidiary` (معین)
 - `Detail` (تفصیلی)
 
-Each catalog definition can optionally identify its `ParentCode` and `Level`.
+Each catalog definition can identify its `ParentCode` and `Level`. The five root groups
+(`1` through `5`) are virtual catalog nodes: they participate in hierarchy validation,
+but are deliberately excluded from account seeding and are not created as posting accounts.
+
 When a parent is specified, validation requires that the parent exists uniquely,
 both levels are declared, the parent is above the child, and both accounts have
 the same accounting type. Strictly increasing levels also prevent hierarchy cycles.
 
 This is catalog metadata only in this stage. Existing ledger account entities and
-database rows are not changed, and existing templates are not assigned inferred
-parents. Their hierarchy must be curated and reviewed before it is populated;
-account-code prefixes alone are not treated as proof of an accounting relationship.
+database rows are not changed. The relationships requiring accounting review remain
+unassigned rather than being guessed. Account-code prefixes alone are not treated as
+proof of an accounting relationship. Persisted parent links and posting restrictions
+remain a separate future design.
 
 ## Console output
 
