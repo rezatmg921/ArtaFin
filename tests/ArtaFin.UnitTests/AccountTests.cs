@@ -41,6 +41,29 @@ public sealed class AccountTests
     }
 
     [Fact]
+    public void Create_AllowsCreditNormalAssetContraAccount()
+    {
+        var account = Account.Create(
+            Guid.NewGuid(), BookId, "1510", "Accumulated depreciation",
+            AccountType.Asset, CreatedAt,
+            balanceSheetClassification: BalanceSheetClassification.NonCurrent,
+            normalBalance: AccountNormalBalance.Credit);
+
+        Assert.Equal(AccountType.Asset, account.Type);
+        Assert.Equal(AccountNormalBalance.Credit, account.NormalBalance);
+        Assert.Equal(BalanceSheetClassification.NonCurrent, account.BalanceSheetClassification);
+    }
+
+    [Fact]
+    public void Create_RejectsUnknownNormalBalance()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => Account.Create(
+            Guid.NewGuid(), BookId, "1510", "Invalid",
+            AccountType.Asset, CreatedAt,
+            normalBalance: (AccountNormalBalance)99));
+    }
+
+    [Fact]
     public void Create_RejectsEmptyFinancialBookId()
     {
         Assert.Throws<ArgumentException>(() => Account.Create(
