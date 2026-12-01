@@ -65,6 +65,9 @@ internal sealed class ApiExceptionHandler(
             AccountHasJournalEntriesException =>
                 (StatusCodes.Status409Conflict, "Account has accounting history",
                     "The account is referenced by journal entries. Deactivate it instead of deleting it."),
+            AccountHasChildAccountsException =>
+                (StatusCodes.Status409Conflict, "Account has child accounts",
+                    "Reassign or detach the child accounts before deleting this account."),
             AccountPreconditionFailedException =>
                 (StatusCodes.Status412PreconditionFailed, "Account version mismatch",
                     "The account has changed since it was last retrieved. Fetch the latest version and retry."),

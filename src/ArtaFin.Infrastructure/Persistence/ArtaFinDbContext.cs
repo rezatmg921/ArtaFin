@@ -149,6 +149,10 @@ public sealed class ArtaFinDbContext(
         {
             throw new AccountPreconditionFailedException();
         }
+        catch (DbUpdateException exception) when (IsAccountHierarchyParentForeignKeyViolation(exception))
+        {
+            throw new AccountHasChildAccountsException();
+        }
         catch (DbUpdateException exception) when (IsAccountDeleteForeignKeyViolation(exception))
         {
             throw new AccountHasJournalEntriesException();
@@ -192,6 +196,10 @@ public sealed class ArtaFinDbContext(
         catch (DbUpdateException exception) when (IsJournalEntryReversalUniqueViolation(exception))
         {
             throw new JournalEntryAlreadyReversedException();
+        }
+        catch (DbUpdateException exception) when (IsAccountHierarchyParentForeignKeyViolation(exception))
+        {
+            throw new AccountHasChildAccountsException();
         }
         catch (DbUpdateException exception) when (IsAccountDeleteForeignKeyViolation(exception))
         {
@@ -657,6 +665,32 @@ public sealed class ArtaFinDbContext(
             throw new InvalidOperationException(
                 "Posted journal entries and their lines cannot be modified or deleted.");
         }
+    }
+
+    private static bool IsAccountHierarchyParentForeignKeyViolation(DbUpdateException exception)
+    {
+        var isDeletingAccount = exception.Entries
+            .Any(entry => entry.Entity is Account && entry.State == EntityState.Deleted);
+
+        if (!isDeletingAccount)
+            return false;
+
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is not SqlException sqlException)
+                continue;
+
+            foreach (SqlError error in sqlException.Errors)
+            {
+                if (error.Number == 547 &&
+                    error.Message.Contains(
+                        "FK_Accounts_Accounts_FinancialBookId_ParentAccountId",
+                        StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+        }
+
+        return false;
     }
 
     private bool IsAccountDeleteForeignKeyViolation(DbUpdateException exception)
