@@ -244,8 +244,7 @@ internal static class StandardChartOfAccounts
             }
 
             var account = Account.Create(
-                Guid.NewGuid(, ParentCode: "6400",
-            Level: StandardChartAccountLevel.Subsidiary),
+                Guid.NewGuid(),
                 financialBookId,
                 template.Code,
                 template.Name,
