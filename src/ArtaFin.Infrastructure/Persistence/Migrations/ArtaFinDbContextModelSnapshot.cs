@@ -120,7 +120,7 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("OccurredAt").HasColumnType("datetimeoffset(7)");
                     b.Property<Guid>("PerformedByUserId").HasColumnType("uniqueidentifier");
                     b.HasKey("Id");
-                    b.HasIndex("CorrectsEventId");
+                    b.HasIndex("CorrectsEventId").HasDatabaseName("IX_FixedAssetEvents_CorrectsEventId");
                     b.HasIndex("FinancialBookId", "FixedAssetId");
                     b.HasIndex("FinancialBookId", "JournalEntryId");
                     b.HasIndex("FinancialBookId", "FixedAssetId", "AccountingDate").HasDatabaseName("IX_FixedAssetEvents_Book_Asset_AccountingDate");
