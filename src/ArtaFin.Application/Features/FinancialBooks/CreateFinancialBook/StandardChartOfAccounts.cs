@@ -142,7 +142,8 @@ internal static class StandardChartOfAccounts
             Level: StandardChartAccountLevel.Subsidiary),
         new("6402", "هزینه حمل‌ونقل", AccountType.Expense, ParentCode: "6400",
             Level: StandardChartAccountLevel.Subsidiary),
-        new("6403", "هزینه تبلیغات", AccountType.Expense)
+        new("6403", "هزینه تبلیغات", AccountType.Expense, ParentCode: "6400",
+            Level: StandardChartAccountLevel.Subsidiary)
     ];
 
     // Group nodes organize the catalog but are intentionally not seeded as ledger accounts.
