@@ -72,48 +72,52 @@ public static class StandardChartCatalogValidator
             if (account.Level.HasValue && !Enum.IsDefined(account.Level.Value))
                 issues.Add(new StandardChartCatalogValidationIssue(code, $"Unknown account hierarchy level '{account.Level}'."));
 
-            if (!string.IsNullOrWhiteSpace(account.ParentCode))
+            if (account.ParentCode is not null)
             {
-                var normalizedParentCode = account.ParentCode.Trim();
-
-                if (!string.Equals(account.ParentCode, normalizedParentCode, StringComparison.Ordinal))
+                if (string.IsNullOrWhiteSpace(account.ParentCode))
                 {
                     issues.Add(new StandardChartCatalogValidationIssue(code,
-                        "Parent account code must not contain leading or trailing whitespace."));
-                }
-                else if (string.Equals(code, normalizedParentCode, StringComparison.OrdinalIgnoreCase))
-                {
-                    issues.Add(new StandardChartCatalogValidationIssue(code,
-                        "An account cannot be its own parent."));
-                }
-                else if (!uniqueAccountsByCode.TryGetValue(normalizedParentCode, out var parent))
-                {
-                    issues.Add(new StandardChartCatalogValidationIssue(code,
-                        $"Parent account '{normalizedParentCode}' does not exist uniquely in the catalog."));
+                        "Parent account code cannot be empty or whitespace."));
                 }
                 else
                 {
-                    if (!account.Level.HasValue || !parent.Level.HasValue)
-                    {
-                        issues.Add(new StandardChartCatalogValidationIssue(code,
-                            "Both parent and child accounts must declare hierarchy levels."));
-                    }
-                    else if (parent.Level.Value >= account.Level.Value)
-                    {
-                        issues.Add(new StandardChartCatalogValidationIssue(code,
-                            "Parent account must be at a higher hierarchy level than its child."));
-                    }
+                    var normalizedParentCode = account.ParentCode.Trim();
 
-                    if (parent.Type != account.Type)
+                    if (!string.Equals(account.ParentCode, normalizedParentCode, StringComparison.Ordinal))
                     {
                         issues.Add(new StandardChartCatalogValidationIssue(code,
-                            "Parent and child accounts must have the same accounting type."));
+                            "Parent account code must not contain leading or trailing whitespace."));
+                    }
+                    else if (string.Equals(code, normalizedParentCode, StringComparison.OrdinalIgnoreCase))
+                    {
+                        issues.Add(new StandardChartCatalogValidationIssue(code,
+                            "An account cannot be its own parent."));
+                    }
+                    else if (!uniqueAccountsByCode.TryGetValue(normalizedParentCode, out var parent))
+                    {
+                        issues.Add(new StandardChartCatalogValidationIssue(code,
+                            $"Parent account '{normalizedParentCode}' does not exist uniquely in the catalog."));
+                    }
+                    else
+                    {
+                        if (!account.Level.HasValue || !parent.Level.HasValue)
+                        {
+                            issues.Add(new StandardChartCatalogValidationIssue(code,
+                                "Both parent and child accounts must declare hierarchy levels."));
+                        }
+                        else if (parent.Level.Value >= account.Level.Value)
+                        {
+                            issues.Add(new StandardChartCatalogValidationIssue(code,
+                                "Parent account must be at a higher hierarchy level than its child."));
+                        }
+
+                        if (parent.Type != account.Type)
+                        {
+                            issues.Add(new StandardChartCatalogValidationIssue(code,
+                                "Parent and child accounts must have the same accounting type."));
+                        }
                     }
                 }
-            }
-            else if (account.ParentCode is not null && !string.IsNullOrWhiteSpace(account.ParentCode))
-            {
-                issues.Add(new StandardChartCatalogValidationIssue(code, "Parent account code is invalid."));
             }
 
             if (!Enum.IsDefined(account.Type))
