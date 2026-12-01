@@ -41,6 +41,7 @@ public sealed class ArtaFinDbContext(
     public DbSet<FixedAssetEvent> FixedAssetEvents => Set<FixedAssetEvent>();
     public DbSet<FinancialBookMember> FinancialBookMembers => Set<FinancialBookMember>();
     public DbSet<Account> Accounts => Set<Account>();
+    public DbSet<AccountHierarchyChange> AccountHierarchyChanges => Set<AccountHierarchyChange>();
     public DbSet<AccountCashFlowClassification> AccountCashFlowClassifications => Set<AccountCashFlowClassification>();
     public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
     public DbSet<CashFlowAllocationSet> CashFlowAllocationSets => Set<CashFlowAllocationSet>();
@@ -71,6 +72,7 @@ public sealed class ArtaFinDbContext(
         modelBuilder.Entity<FixedAssetEvent>();
         modelBuilder.Entity<FinancialBookMember>();
         modelBuilder.Entity<Account>();
+        modelBuilder.Entity<AccountHierarchyChange>();
         modelBuilder.Entity<AccountCashFlowClassification>();
         modelBuilder.Entity<JournalEntry>();
         modelBuilder.Entity<CashFlowAllocationSet>();
@@ -100,6 +102,7 @@ public sealed class ArtaFinDbContext(
         modelBuilder.ApplyConfiguration(new FixedAssetEventConfiguration());
         modelBuilder.ApplyConfiguration(new FinancialBookMemberConfiguration());
         modelBuilder.ApplyConfiguration(new AccountConfiguration());
+        modelBuilder.ApplyConfiguration(new AccountHierarchyChangeConfiguration());
         modelBuilder.ApplyConfiguration(new AccountCashFlowClassificationConfiguration());
         modelBuilder.ApplyConfiguration(new JournalEntryConfiguration());
         modelBuilder.ApplyConfiguration(new CashFlowAllocationSetConfiguration());
