@@ -3,7 +3,7 @@ using ArtaFin.Application.Abstractions.Persistence;
 namespace ArtaFin.Application.Features.FinancialBooks.CreateFinancialBook;
 
 /// <summary>
-/// Backfills standard posting accounts into existing financial books.
+/// Plans and applies missing standard posting accounts to existing financial books.
 /// Each book is processed in its own transaction so the operation can be safely retried.
 /// </summary>
 public sealed class SeedStandardAccountsForExistingBooksService(
@@ -12,20 +12,42 @@ public sealed class SeedStandardAccountsForExistingBooksService(
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
 {
-    public async Task<SeedStandardAccountsResult> SeedAsync(
+    public async Task<SeedStandardAccountsPlan> PlanAsync(
+        Guid? financialBookId = null,
         CancellationToken cancellationToken = default)
     {
-        var financialBookIds = await financialBookRepository.GetAllIdsAsync(cancellationToken);
+        var financialBookIds = await GetTargetFinancialBookIdsAsync(
+            financialBookId, cancellationToken);
+        var accountsToCreate = new List<StandardAccountToCreate>();
+
+        foreach (var bookId in financialBookIds)
+        {
+            var missingAccounts = await StandardChartOfAccounts.GetMissingAccountsAsync(
+                bookId, accountRepository, cancellationToken);
+
+            accountsToCreate.AddRange(missingAccounts.Select(account =>
+                new StandardAccountToCreate(bookId, account.Code, account.Name)));
+        }
+
+        return new SeedStandardAccountsPlan(financialBookIds.Count, accountsToCreate);
+    }
+
+    public async Task<SeedStandardAccountsResult> SeedAsync(
+        Guid? financialBookId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var financialBookIds = await GetTargetFinancialBookIdsAsync(
+            financialBookId, cancellationToken);
         var accountsCreated = 0;
 
-        foreach (var financialBookId in financialBookIds)
+        foreach (var bookId in financialBookIds)
         {
             var createdForBook = 0;
 
             await unitOfWork.ExecuteInTransactionAsync(async token =>
             {
                 createdForBook = await StandardChartOfAccounts.SeedAsync(
-                    financialBookId,
+                    bookId,
                     accountRepository,
                     timeProvider,
                     token);
@@ -38,7 +60,35 @@ public sealed class SeedStandardAccountsForExistingBooksService(
 
         return new SeedStandardAccountsResult(financialBookIds.Count, accountsCreated);
     }
+
+    private async Task<IReadOnlyList<Guid>> GetTargetFinancialBookIdsAsync(
+        Guid? requestedFinancialBookId,
+        CancellationToken cancellationToken)
+    {
+        var allIds = await financialBookRepository.GetAllIdsAsync(cancellationToken);
+
+        if (requestedFinancialBookId is null)
+            return allIds;
+
+        if (requestedFinancialBookId == Guid.Empty ||
+            !allIds.Contains(requestedFinancialBookId.Value))
+        {
+            throw new InvalidOperationException(
+                $"Financial book '{requestedFinancialBookId}' was not found.");
+        }
+
+        return [requestedFinancialBookId.Value];
+    }
 }
+
+public sealed record StandardAccountToCreate(
+    Guid FinancialBookId,
+    string Code,
+    string Name);
+
+public sealed record SeedStandardAccountsPlan(
+    int FinancialBooksProcessed,
+    IReadOnlyList<StandardAccountToCreate> AccountsToCreate);
 
 public sealed record SeedStandardAccountsResult(
     int FinancialBooksProcessed,
