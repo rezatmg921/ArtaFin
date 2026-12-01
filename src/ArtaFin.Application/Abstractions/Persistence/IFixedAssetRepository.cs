@@ -1,0 +1,13 @@
+using ArtaFin.Domain.Finance;
+
+namespace ArtaFin.Application.Abstractions.Persistence;
+
+public interface IFixedAssetRepository
+{
+    Task<bool> ExistsByAssetNumberAsync(Guid financialBookId, string assetNumber, CancellationToken cancellationToken);
+    Task AddAsync(FixedAsset asset, CancellationToken cancellationToken);
+    Task AddEventAsync(FixedAssetEvent assetEvent, CancellationToken cancellationToken);
+    Task<FixedAsset?> GetByIdAsync(Guid financialBookId, Guid assetId, CancellationToken cancellationToken);
+    Task<FixedAsset?> GetForUpdateAsync(Guid financialBookId, Guid assetId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<FixedAsset>> ListAsync(Guid financialBookId, FixedAssetStatus? status, int skip, int take, CancellationToken cancellationToken);
+}

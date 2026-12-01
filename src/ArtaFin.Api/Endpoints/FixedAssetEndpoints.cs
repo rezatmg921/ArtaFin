@@ -1,0 +1,269 @@
+using ArtaFin.Application.Features.FixedAssets.CreateFixedAsset;
+using ArtaFin.Application.Features.FixedAssets.CapitalizeFixedAsset;
+using ArtaFin.Application.Features.FixedAssets.ReadFixedAssets;
+using ArtaFin.Application.Features.FixedAssets.UpdateFixedAsset;
+using MediatR;
+using ArtaFin.Domain.Finance;
+
+namespace ArtaFin.Api.Endpoints;
+
+internal static class FixedAssetEndpoints
+{
+    public static IEndpointRouteBuilder MapFixedAssetEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapGet("/api/financial-books/{financialBookId:guid}/fixed-assets", ListAsync)
+            .WithName("ListFixedAssets")
+            .WithTags("Fixed Assets")
+            .RequireAuthorization("Permission:Accounts.Read")
+            .Produces<FixedAssetListResponse>()
+            .ProducesValidationProblem()
+            .Produces(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        endpoints.MapGet("/api/financial-books/{financialBookId:guid}/fixed-assets/{fixedAssetId:guid}", GetByIdAsync)
+            .WithName("GetFixedAsset")
+            .WithTags("Fixed Assets")
+            .RequireAuthorization("Permission:Accounts.Read")
+            .Produces<FixedAssetDetailResponse>()
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status404NotFound);
+
+        endpoints.MapPut("/api/financial-books/{financialBookId:guid}/fixed-assets/{fixedAssetId:guid}", UpdateDraftAsync)
+            .WithName("UpdateFixedAssetDraft")
+            .WithTags("Fixed Assets")
+            .RequireAuthorization("Permission:Accounts.Update")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesValidationProblem()
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status400BadRequest);
+
+        endpoints.MapPost("/api/financial-books/{financialBookId:guid}/fixed-assets/{fixedAssetId:guid}/capitalization", CapitalizeAsync)
+            .WithName("CapitalizeFixedAsset")
+            .WithTags("Fixed Assets")
+            .RequireAuthorization("Permission:Transactions.Create")
+            .Produces<CapitalizeFixedAssetResponse>(StatusCodes.Status201Created)
+            .ProducesValidationProblem()
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        endpoints.MapPost("/api/financial-books/{financialBookId:guid}/fixed-assets", CreateAsync)
+            .WithName("CreateFixedAsset")
+            .WithTags("Fixed Assets")
+            .RequireAuthorization("Permission:Accounts.Create")
+            .Produces<CreateFixedAssetResponse>(StatusCodes.Status201Created)
+            .ProducesValidationProblem()
+            .Produces(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        return endpoints;
+    }
+
+    private static async Task<IResult> UpdateDraftAsync(
+        Guid financialBookId,
+        Guid fixedAssetId,
+        UpdateFixedAssetDraftRequest request,
+        ISender sender,
+        CancellationToken cancellationToken)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Trim().Length > FixedAsset.MaxNameLength)
+            errors["name"] = [$"Name is required and cannot exceed {FixedAsset.MaxNameLength} characters."];
+        if (string.IsNullOrWhiteSpace(request.AssetClass) || request.AssetClass.Trim().Length > FixedAsset.MaxNameLength)
+            errors["assetClass"] = [$"Asset class is required and cannot exceed {FixedAsset.MaxNameLength} characters."];
+        if (request.Description?.Length > FixedAsset.MaxDescriptionLength)
+            errors["description"] = [$"Description cannot exceed {FixedAsset.MaxDescriptionLength} characters."];
+        if (request.Location?.Length > FixedAsset.MaxMetadataLength)
+            errors["location"] = [$"Location cannot exceed {FixedAsset.MaxMetadataLength} characters."];
+        if (request.Custodian?.Length > FixedAsset.MaxMetadataLength)
+            errors["custodian"] = [$"Custodian cannot exceed {FixedAsset.MaxMetadataLength} characters."];
+        if (errors.Count > 0)
+            return Results.ValidationProblem(errors);
+
+        var updated = await sender.Send(new UpdateFixedAssetDraftCommand(
+            financialBookId, fixedAssetId, request.Name!, request.AssetClass!,
+            request.Description, request.Location, request.Custodian), cancellationToken);
+
+        return updated ? Results.NoContent() : Results.NotFound();
+    }
+
+    private static async Task<IResult> ListAsync(
+        Guid financialBookId,
+        ISender sender,
+        CancellationToken cancellationToken,
+        int page = 1,
+        int pageSize = 50,
+        string? status = null)
+    {
+        if (page < 1)
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["page"] = ["Page must be greater than zero."] });
+        if (pageSize is < 1 or > 100)
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["pageSize"] = ["Page size must be between 1 and 100."] });
+
+        FixedAssetStatus? parsedStatus = null;
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            if (!Enum.TryParse<FixedAssetStatus>(status, true, out var value) || !Enum.IsDefined(value))
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["status"] = ["Status must be Draft, Active, FullyDepreciated, or Disposed."] });
+            parsedStatus = value;
+        }
+
+        var result = await sender.Send(new ListFixedAssetsQuery(financialBookId, parsedStatus, page, pageSize), cancellationToken);
+        return Results.Ok(new FixedAssetListResponse(page, pageSize, result.HasMore,
+            result.Items.Select(ToListItem).ToArray()));
+    }
+
+    private static async Task<IResult> GetByIdAsync(
+        Guid financialBookId,
+        Guid fixedAssetId,
+        ISender sender,
+        CancellationToken cancellationToken)
+    {
+        var asset = await sender.Send(new GetFixedAssetQuery(financialBookId, fixedAssetId), cancellationToken);
+        return asset is null ? Results.NotFound() : Results.Ok(ToDetail(asset));
+    }
+
+    private static FixedAssetListItemResponse ToListItem(FixedAsset asset) => new(
+        asset.Id, asset.AssetNumber, asset.Name, asset.AssetClass, asset.AcquisitionDate,
+        asset.InServiceDate, asset.AcquisitionCost, asset.ResidualValue, asset.Currency,
+        asset.Status.ToString());
+
+    private static FixedAssetDetailResponse ToDetail(FixedAsset asset) => new(
+        asset.Id, asset.FinancialBookId, asset.AssetNumber, asset.Name, asset.Description,
+        asset.Location, asset.Custodian, asset.AssetClass, asset.AcquisitionDate,
+        asset.InServiceDate, asset.AcquisitionCost, asset.ResidualValue, asset.UsefulLifeMonths,
+        asset.Currency, asset.CostAccountId, asset.AccumulatedDepreciationAccountId,
+        asset.DepreciationExpenseAccountId, asset.DisposalGainLossAccountId, asset.Status.ToString(),
+        asset.CapitalizationJournalEntryId, asset.CreatedAt, asset.CapitalizedAt);
+
+    private static async Task<IResult> CapitalizeAsync(
+        Guid financialBookId,
+        Guid fixedAssetId,
+        CapitalizeFixedAssetRequest request,
+        ISender sender,
+        CancellationToken cancellationToken)
+    {
+        if (request.CreditAccountId == Guid.Empty)
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["creditAccountId"] = ["A credit account is required."]
+            });
+        }
+
+        var journalEntryId = await sender.Send(
+            new CapitalizeFixedAssetCommand(
+                financialBookId, fixedAssetId, request.CreditAccountId, request.AccountingDate),
+            cancellationToken);
+
+        if (!journalEntryId.HasValue)
+            return Results.NotFound();
+
+        var location = $"/api/financial-books/{financialBookId}/journal-entries/{journalEntryId.Value}";
+        return Results.Created(location,
+            new CapitalizeFixedAssetResponse(fixedAssetId, journalEntryId.Value));
+    }
+
+    private static async Task<IResult> CreateAsync(
+        Guid financialBookId,
+        CreateFixedAssetRequest request,
+        CreateFixedAssetCommandHandler handler,
+        CancellationToken cancellationToken)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (string.IsNullOrWhiteSpace(request.AssetNumber) ||
+            request.AssetNumber.Trim().Length > FixedAsset.MaxAssetNumberLength)
+            errors["assetNumber"] = [$"Asset number is required and cannot exceed {FixedAsset.MaxAssetNumberLength} characters."];
+        if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Trim().Length > FixedAsset.MaxNameLength)
+            errors["name"] = [$"Name is required and cannot exceed {FixedAsset.MaxNameLength} characters."];
+        if (string.IsNullOrWhiteSpace(request.AssetClass) || request.AssetClass.Trim().Length > FixedAsset.MaxNameLength)
+            errors["assetClass"] = [$"Asset class is required and cannot exceed {FixedAsset.MaxNameLength} characters."];
+        if (request.AcquisitionDate == default) errors["acquisitionDate"] = ["Acquisition date is required."];
+        if (request.InServiceDate == default) errors["inServiceDate"] = ["In-service date is required."];
+        if (request.AcquisitionCost <= 0) errors["acquisitionCost"] = ["Acquisition cost must be greater than zero."];
+        if (request.ResidualValue < 0 || request.ResidualValue > request.AcquisitionCost)
+            errors["residualValue"] = ["Residual value must be between zero and acquisition cost."];
+        if (request.UsefulLifeMonths is < 1 or > 12000)
+            errors["usefulLifeMonths"] = ["Useful life must be between 1 and 12000 months."];
+        if (string.IsNullOrWhiteSpace(request.Currency))
+            errors["currency"] = ["Currency is required."];
+        else
+        {
+            try { _ = Currency.FromCode(request.Currency); }
+            catch (ArgumentException exception) { errors["currency"] = [exception.Message]; }
+            catch (NotSupportedException exception) { errors["currency"] = [exception.Message]; }
+        }
+        if (request.CostAccountId == Guid.Empty) errors["costAccountId"] = ["Cost account is required."];
+        if (request.AccumulatedDepreciationAccountId == Guid.Empty)
+            errors["accumulatedDepreciationAccountId"] = ["Accumulated depreciation account is required."];
+        if (request.DepreciationExpenseAccountId == Guid.Empty)
+            errors["depreciationExpenseAccountId"] = ["Depreciation expense account is required."];
+        if (request.Description?.Length > FixedAsset.MaxDescriptionLength)
+            errors["description"] = [$"Description cannot exceed {FixedAsset.MaxDescriptionLength} characters."];
+        if (request.Location?.Length > FixedAsset.MaxMetadataLength)
+            errors["location"] = [$"Location cannot exceed {FixedAsset.MaxMetadataLength} characters."];
+        if (request.Custodian?.Length > FixedAsset.MaxMetadataLength)
+            errors["custodian"] = [$"Custodian cannot exceed {FixedAsset.MaxMetadataLength} characters."];
+
+        if (errors.Count > 0) return Results.ValidationProblem(errors);
+
+        var id = await handler.HandleAsync(new CreateFixedAssetCommand(
+            financialBookId, request.AssetNumber!, request.Name!, request.AssetClass!,
+            request.AcquisitionDate, request.InServiceDate, request.AcquisitionCost,
+            request.ResidualValue, request.UsefulLifeMonths, request.Currency!,
+            request.CostAccountId, request.AccumulatedDepreciationAccountId,
+            request.DepreciationExpenseAccountId, request.Description, request.Location,
+            request.Custodian, request.DisposalGainLossAccountId), cancellationToken);
+
+        return Results.Created($"/api/financial-books/{financialBookId}/fixed-assets/{id}",
+            new CreateFixedAssetResponse(id));
+    }
+}
+
+internal sealed record CreateFixedAssetRequest(
+    string? AssetNumber,
+    string? Name,
+    string? AssetClass,
+    DateOnly AcquisitionDate,
+    DateOnly InServiceDate,
+    decimal AcquisitionCost,
+    decimal ResidualValue,
+    int UsefulLifeMonths,
+    string? Currency,
+    Guid CostAccountId,
+    Guid AccumulatedDepreciationAccountId,
+    Guid DepreciationExpenseAccountId,
+    string? Description = null,
+    string? Location = null,
+    string? Custodian = null,
+    Guid? DisposalGainLossAccountId = null);
+
+internal sealed record CreateFixedAssetResponse(Guid FixedAssetId);
+
+
+internal sealed record FixedAssetListResponse(
+    int Page, int PageSize, bool HasMore, IReadOnlyList<FixedAssetListItemResponse> Items);
+internal sealed record FixedAssetListItemResponse(
+    Guid Id, string AssetNumber, string Name, string AssetClass, DateOnly AcquisitionDate,
+    DateOnly InServiceDate, decimal AcquisitionCost, decimal ResidualValue, string Currency, string Status);
+internal sealed record FixedAssetDetailResponse(
+    Guid Id, Guid FinancialBookId, string AssetNumber, string Name, string? Description,
+    string? Location, string? Custodian, string AssetClass, DateOnly AcquisitionDate,
+    DateOnly InServiceDate, decimal AcquisitionCost, decimal ResidualValue, int UsefulLifeMonths,
+    string Currency, Guid CostAccountId, Guid AccumulatedDepreciationAccountId,
+    Guid DepreciationExpenseAccountId, Guid? DisposalGainLossAccountId, string Status,
+    Guid? CapitalizationJournalEntryId, DateTimeOffset CreatedAt, DateTimeOffset? CapitalizedAt);
+
+
+internal sealed record UpdateFixedAssetDraftRequest(
+    string? Name,
+    string? AssetClass,
+    string? Description = null,
+    string? Location = null,
+    string? Custodian = null);
+
+internal sealed record CapitalizeFixedAssetRequest(Guid CreditAccountId, DateOnly? AccountingDate = null);
+internal sealed record CapitalizeFixedAssetResponse(Guid FixedAssetId, Guid JournalEntryId);
