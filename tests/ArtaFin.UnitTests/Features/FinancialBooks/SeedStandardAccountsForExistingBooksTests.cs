@@ -20,6 +20,7 @@ public sealed class SeedStandardAccountsForExistingBooksTests
             "صندوق سفارشی",
             AccountType.Asset,
             DateTimeOffset.UtcNow);
+        existingAccount.ConfigureCashFlowClassification(CashFlowAccountType.Cash);
         accountRepository.AddedAccounts.Add(existingAccount);
 
         var service = new SeedStandardAccountsForExistingBooksService(
@@ -46,6 +47,31 @@ public sealed class SeedStandardAccountsForExistingBooksTests
                        account.Type == AccountType.Liability);
     }
 
+
+    [Fact]
+    public async Task PlanAsync_ReportsConflictingStandardAccountWithoutChangingIt()
+    {
+        var bookId = Guid.NewGuid();
+        var repository = new FakeAccountRepository();
+        var conflictingAccount = Account.Create(
+            Guid.NewGuid(), bookId, "1510", "استهلاک انباشته سفارشی", AccountType.Asset,
+            DateTimeOffset.UtcNow, balanceSheetClassification: BalanceSheetClassification.NonCurrent);
+        repository.AddedAccounts.Add(conflictingAccount);
+
+        var service = new SeedStandardAccountsForExistingBooksService(
+            new FakeFinancialBookIdReadRepository(bookId), repository,
+            new FakeUnitOfWork(), TimeProvider.System);
+
+        var plan = await service.PlanAsync(bookId);
+
+        var conflict = Assert.Single(plan.Conflicts);
+        Assert.Equal("1510", conflict.Code);
+        Assert.Contains(conflict.Differences, difference => difference.Contains("NormalBalance"));
+        Assert.Equal("استهلاک انباشته سفارشی", conflictingAccount.Name);
+        Assert.Equal(AccountNormalBalance.Debit, conflictingAccount.NormalBalance);
+        Assert.Single(repository.AddedAccounts);
+    }
+
     private sealed class FakeFinancialBookIdReadRepository(params Guid[] ids)
         : IFinancialBookIdReadRepository
     {
@@ -66,6 +92,10 @@ public sealed class SeedStandardAccountsForExistingBooksTests
         public Task<AccountReadSnapshot?> GetForUpdateAsync(
             Guid financialBookId, Guid accountId, byte[]? expectedRowVersion, CancellationToken cancellationToken)
             => Task.FromResult<AccountReadSnapshot?>(null);
+
+        public Task<Account?> GetByCodeAsync(Guid financialBookId, string normalizedCode, CancellationToken cancellationToken)
+            => Task.FromResult(AddedAccounts.SingleOrDefault(account =>
+                account.FinancialBookId == financialBookId && account.Code == normalizedCode));
 
         public Task<bool> ExistsByCodeAsync(Guid financialBookId, string normalizedCode, CancellationToken cancellationToken)
             => Task.FromResult(AddedAccounts.Any(account =>
