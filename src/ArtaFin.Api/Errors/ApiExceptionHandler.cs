@@ -1,5 +1,6 @@
 using ArtaFin.Application.Abstractions.Persistence;
 using ArtaFin.Application.Features.Accounts.CreateAccount;
+using ArtaFin.Application.Features.FixedAssets.CreateFixedAsset;
 using ArtaFin.Application.Features.CashFlowAllocations;
 using ArtaFin.Application.Features.CashFlowNonCashDisclosures;
 using ArtaFin.Application.Features.LeaseAccounting;
@@ -67,6 +68,11 @@ internal sealed class ApiExceptionHandler(
             AccountPreconditionFailedException =>
                 (StatusCodes.Status412PreconditionFailed, "Account version mismatch",
                     "The account has changed since it was last retrieved. Fetch the latest version and retry."),
+            FixedAssetNumberAlreadyExistsException =>
+                (StatusCodes.Status409Conflict, "Fixed asset number already exists",
+                    "A fixed asset with this number already exists in the financial book."),
+            FixedAssetAccountInvalidException =>
+                (StatusCodes.Status400BadRequest, "Invalid fixed asset accounts", exception.Message),
             AccountCodeAlreadyExistsException =>
                 (StatusCodes.Status409Conflict, "Account code already exists",
                     "An account with this code already exists in the financial book."),
