@@ -1,5 +1,6 @@
 using ArtaFin.Application.Features.Accounts.CreateAccount;
 using ArtaFin.Application.Features.Accounts.ChangeAccountStatus;
+using ArtaFin.Application.Features.Accounts.ChangeAccountParent;
 using ArtaFin.Application.Features.Accounts.DeleteAccount;
 using ArtaFin.Application.Features.Accounts.GetAccount;
 using ArtaFin.Application.Features.Accounts.UpdateAccount;
@@ -50,6 +51,17 @@ internal static class AccountEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status412PreconditionFailed)
             .ProducesProblem(StatusCodes.Status428PreconditionRequired);
+
+        endpoints.MapPut(
+                "/api/financial-books/{financialBookId:guid}/accounts/{accountId:guid}/parent",
+                ChangeParentAsync)
+            .WithName("ChangeAccountParent")
+            .WithTags("Accounts")
+            .RequireAuthorization("Permission:Accounts.Update")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status404NotFound)
+            .ProducesValidationProblem();
 
         endpoints.MapPost(
                 "/api/financial-books/{financialBookId:guid}/accounts/{accountId:guid}/deactivate",
@@ -538,6 +550,28 @@ internal static class AccountEndpoints
         return Results.NoContent();
     }
 
+    private static async Task<IResult> ChangeParentAsync(
+        Guid financialBookId,
+        Guid accountId,
+        ChangeAccountParentRequest request,
+        ISender sender,
+        CancellationToken cancellationToken)
+    {
+        if (request.ParentAccountId == Guid.Empty)
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["parentAccountId"] = ["Parent account id cannot be empty."]
+            });
+        }
+
+        var updated = await sender.Send(
+            new ChangeAccountParentCommand(financialBookId, accountId, request.ParentAccountId),
+            cancellationToken);
+
+        return updated ? Results.NoContent() : Results.NotFound();
+    }
+
     private static void SetEtag(HttpContext httpContext, byte[] rowVersion)
     {
         httpContext.Response.Headers["ETag"] = string.Concat(
@@ -550,6 +584,7 @@ internal static class AccountEndpoints
         new(
             account.Id,
             account.FinancialBookId,
+            account.ParentAccountId,
             account.Code,
             account.Name,
             account.Type.ToString(),
@@ -582,10 +617,12 @@ internal sealed record UpdateAccountRequest(
     string? FinancingLiabilityType = null,
     string? BalanceSheetClassification = null);
 internal sealed record CreateAccountResponse(Guid Id);
+internal sealed record ChangeAccountParentRequest(Guid? ParentAccountId);
 
 internal sealed record AccountResponse(
     Guid Id,
     Guid FinancialBookId,
+    Guid? ParentAccountId,
     string Code,
     string Name,
     string Type,
