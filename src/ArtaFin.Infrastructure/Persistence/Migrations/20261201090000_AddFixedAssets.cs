@@ -114,8 +114,6 @@ public sealed class AddFixedAssets : Migration
             new[] { "FinancialBookId", "DisposalGainLossAccountId" });
         migrationBuilder.CreateIndex("IX_FixedAssets_FinancialBookId_CapitalizationJournalEntryId", "FixedAssets",
             new[] { "FinancialBookId", "CapitalizationJournalEntryId" });
-        migrationBuilder.CreateIndex("IX_FixedAssetEvents_FinancialBookId_FixedAssetId", "FixedAssetEvents",
-            new[] { "FinancialBookId", "FixedAssetId" });
         migrationBuilder.CreateIndex("IX_FixedAssetEvents_FinancialBookId_JournalEntryId", "FixedAssetEvents",
             new[] { "FinancialBookId", "JournalEntryId" });
         migrationBuilder.CreateIndex("IX_FixedAssetEvents_CorrectsEventId", "FixedAssetEvents", "CorrectsEventId");
