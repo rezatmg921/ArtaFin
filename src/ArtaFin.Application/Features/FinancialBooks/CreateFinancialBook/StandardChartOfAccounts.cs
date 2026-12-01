@@ -95,7 +95,9 @@ internal static class StandardChartOfAccounts
                 template.CashFlowAccountType,
                 template.FinancingLiabilityType,
                 template.NormalBalance,
-                template.BalanceSheetClassification)));
+                template.BalanceSheetClassification,
+                template.ParentCode,
+                template.Level)));
 
     public static async Task<StandardChartBookPlan> GetPlanAsync(
         Guid financialBookId,
@@ -213,7 +215,9 @@ internal static class StandardChartOfAccounts
         CashFlowAccountType CashFlowAccountType = CashFlowAccountType.None,
         FinancingLiabilityType FinancingLiabilityType = FinancingLiabilityType.None,
         AccountNormalBalance? NormalBalance = null,
-        BalanceSheetClassification BalanceSheetClassification = BalanceSheetClassification.Unclassified);
+        BalanceSheetClassification BalanceSheetClassification = BalanceSheetClassification.Unclassified,
+        string? ParentCode = null,
+        StandardChartAccountLevel? Level = null);
 }
 
 public sealed record StandardAccountConflict(
