@@ -18,22 +18,8 @@ public sealed class SeedStandardAccountsForExistingBooksService(
     {
         var financialBookIds = await GetTargetFinancialBookIdsAsync(
             financialBookId, cancellationToken);
-        var accountsToCreate = new List<StandardAccountToCreate>();
-        var conflicts = new List<StandardAccountConflictPlan>();
 
-        foreach (var bookId in financialBookIds)
-        {
-            var bookPlan = await StandardChartOfAccounts.GetPlanAsync(
-                bookId, accountRepository, cancellationToken);
-
-            accountsToCreate.AddRange(bookPlan.MissingAccounts.Select(account =>
-                new StandardAccountToCreate(bookId, account.Code, account.Name)));
-
-            conflicts.AddRange(bookPlan.Conflicts.Select(conflict =>
-                new StandardAccountConflictPlan(bookId, conflict.Code, conflict.ExistingName, conflict.Differences)));
-        }
-
-        return new SeedStandardAccountsPlan(financialBookIds.Count, accountsToCreate, conflicts);
+        return await CreatePlanAsync(financialBookIds, cancellationToken);
     }
 
     public async Task<SeedStandardAccountsResult> SeedAsync(
@@ -42,7 +28,9 @@ public sealed class SeedStandardAccountsForExistingBooksService(
     {
         // Preflight every selected book before making any change. This prevents
         // --all from partially applying to earlier books when a later book conflicts.
-        var plan = await PlanAsync(financialBookId, cancellationToken);
+        var financialBookIds = await GetTargetFinancialBookIdsAsync(
+            financialBookId, cancellationToken);
+        var plan = await CreatePlanAsync(financialBookIds, cancellationToken);
         if (plan.Conflicts.Count > 0)
         {
             var details = string.Join("; ", plan.Conflicts.Select(conflict =>
@@ -51,8 +39,6 @@ public sealed class SeedStandardAccountsForExistingBooksService(
                 $"Standard chart conflicts were found. No accounts were created. Conflicts: {details}.");
         }
 
-        var financialBookIds = await GetTargetFinancialBookIdsAsync(
-            financialBookId, cancellationToken);
         var accountsCreated = 0;
 
         foreach (var bookId in financialBookIds)
@@ -74,6 +60,28 @@ public sealed class SeedStandardAccountsForExistingBooksService(
         }
 
         return new SeedStandardAccountsResult(financialBookIds.Count, accountsCreated);
+    }
+
+    private async Task<SeedStandardAccountsPlan> CreatePlanAsync(
+        IReadOnlyList<Guid> financialBookIds,
+        CancellationToken cancellationToken)
+    {
+        var accountsToCreate = new List<StandardAccountToCreate>();
+        var conflicts = new List<StandardAccountConflictPlan>();
+
+        foreach (var bookId in financialBookIds)
+        {
+            var bookPlan = await StandardChartOfAccounts.GetPlanAsync(
+                bookId, accountRepository, cancellationToken);
+
+            accountsToCreate.AddRange(bookPlan.MissingAccounts.Select(account =>
+                new StandardAccountToCreate(bookId, account.Code, account.Name)));
+
+            conflicts.AddRange(bookPlan.Conflicts.Select(conflict =>
+                new StandardAccountConflictPlan(bookId, conflict.Code, conflict.ExistingName, conflict.Differences)));
+        }
+
+        return new SeedStandardAccountsPlan(financialBookIds.Count, accountsToCreate, conflicts);
     }
 
     private async Task<IReadOnlyList<Guid>> GetTargetFinancialBookIdsAsync(
