@@ -55,6 +55,19 @@ internal sealed class AccountRepository(ArtaFinDbContext dbContext)
         return snapshot;
     }
 
+    public Task<Account?> GetByCodeAsync(
+        Guid financialBookId,
+        string normalizedCode,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(normalizedCode);
+
+        return dbContext.Accounts.AsNoTracking().SingleOrDefaultAsync(
+            account => account.FinancialBookId == financialBookId &&
+                       account.Code == normalizedCode,
+            cancellationToken);
+    }
+
     public Task<bool> ExistsByCodeAsync(
         Guid financialBookId,
         string normalizedCode,
