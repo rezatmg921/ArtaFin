@@ -86,6 +86,17 @@ internal static class StandardChartOfAccounts
         new("6403", "هزینه تبلیغات", AccountType.Expense)
     ];
 
+    public static IReadOnlyList<StandardChartCatalogValidationIssue> ValidateCatalog() =>
+        StandardChartCatalogValidator.Validate(Templates.Select(template =>
+            new StandardChartAccountDefinition(
+                template.Code,
+                template.Name,
+                template.Type,
+                template.CashFlowAccountType,
+                template.FinancingLiabilityType,
+                template.NormalBalance,
+                template.BalanceSheetClassification)));
+
     public static async Task<StandardChartBookPlan> GetPlanAsync(
         Guid financialBookId,
         IAccountRepository accountRepository,
