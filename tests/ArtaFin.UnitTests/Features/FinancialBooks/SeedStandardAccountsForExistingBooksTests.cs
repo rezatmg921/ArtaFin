@@ -93,6 +93,33 @@ public sealed class SeedStandardAccountsForExistingBooksTests
         Assert.Single(repository.AddedAccounts);
     }
 
+
+    [Fact]
+    public async Task SeedAsync_PreflightsAllBooksAndCreatesNothingWhenAnyBookHasConflict()
+    {
+        var firstBookId = Guid.NewGuid();
+        var secondBookId = Guid.NewGuid();
+        var repository = new FakeAccountRepository();
+        var conflictingAccount = Account.Create(
+            Guid.NewGuid(), secondBookId, "1510", "حساب استهلاک با ماهیت نادرست", AccountType.Asset,
+            DateTimeOffset.UtcNow, balanceSheetClassification: BalanceSheetClassification.NonCurrent);
+        repository.AddedAccounts.Add(conflictingAccount);
+
+        var unitOfWork = new FakeUnitOfWork();
+        var service = new SeedStandardAccountsForExistingBooksService(
+            new FakeFinancialBookIdReadRepository(firstBookId, secondBookId),
+            repository, unitOfWork, TimeProvider.System);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.SeedAsync());
+
+        Assert.Contains(secondBookId.ToString(), exception.Message);
+        Assert.Contains("1510", exception.Message);
+        Assert.Single(repository.AddedAccounts);
+        Assert.Same(conflictingAccount, repository.AddedAccounts[0]);
+        Assert.Equal(0, unitOfWork.SaveChangesCalls);
+    }
+
     private sealed class FakeFinancialBookIdReadRepository(params Guid[] ids)
         : IFinancialBookIdReadRepository
     {
@@ -134,7 +161,12 @@ public sealed class SeedStandardAccountsForExistingBooksTests
 
     private sealed class FakeUnitOfWork : IUnitOfWork
     {
-        public Task<int> SaveChangesAsync(CancellationToken cancellationToken) =>
-            Task.FromResult(1);
+        public int SaveChangesCalls { get; private set; }
+
+        public Task<int> SaveChangesAsync(CancellationToken cancellationToken)
+        {
+            SaveChangesCalls++;
+            return Task.FromResult(1);
+        }
     }
 }
