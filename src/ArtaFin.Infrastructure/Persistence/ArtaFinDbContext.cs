@@ -135,6 +135,7 @@ public sealed class ArtaFinDbContext(
         EnsureFinancialObligationPaymentsAreImmutable();
         EnsureFinancialPeriodEventsAreImmutable();
         EnsureFixedAssetEventsAreImmutable();
+        EnsureAccountHierarchyChangesAreImmutable();
 
         try
         {
@@ -445,6 +446,17 @@ public sealed class ArtaFinDbContext(
             exception,
             "EF Core optimistic concurrency conflict. Affected entries: {ConcurrencyEntries}",
             diagnostics);
+    }
+
+    private void EnsureAccountHierarchyChangesAreImmutable()
+    {
+        ChangeTracker.DetectChanges();
+        if (ChangeTracker.Entries<AccountHierarchyChange>()
+            .Any(entry => entry.State is EntityState.Modified or EntityState.Deleted))
+        {
+            throw new InvalidOperationException(
+                "Account hierarchy audit records are append-only and cannot be modified or deleted.");
+        }
     }
 
     private void EnsureFixedAssetEventsAreImmutable()

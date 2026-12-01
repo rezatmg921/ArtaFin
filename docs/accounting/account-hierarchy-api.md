@@ -70,3 +70,32 @@ Errors handled by the API use the standard Problem Details response shape and in
 
 - Change an account's parent: `PUT /api/financial-books/{financialBookId}/accounts/{accountId}/parent`
 - Send `parentAccountId: null` to remove an account's parent.
+
+
+## Change an account's parent
+
+- **Method:** `PUT`
+- **Route:** `/api/financial-books/{financialBookId}/accounts/{accountId}/parent`
+- **Permission:** `Accounts.Update`
+
+Request body:
+
+```json
+{
+  "parentAccountId": null,
+  "reason": "Approved correction of the account classification"
+}
+```
+
+The `reason` is required and limited to 500 characters. Set `parentAccountId` to a parent account ID to assign a parent, or `null` to detach the account.
+
+A change is rejected with `409 Conflict` if the account has any posted journal line, even when its current balance is zero. A successful change and its immutable audit record are committed in the same transaction. Repeating the current parent value is a no-op and does not create an audit record.
+
+## Read hierarchy change history
+
+- **Method:** `GET`
+- **Route:** `/api/financial-books/{financialBookId}/accounts/{accountId}/hierarchy-history`
+- **Permission:** `Accounts.Read`
+
+Returns the account's hierarchy changes, newest first. Each record includes the previous and new parent IDs, the user who performed the change, timestamp, and mandatory reason. Audit records are append-only.
+

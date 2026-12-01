@@ -52,6 +52,16 @@ internal static class AccountEndpoints
             .ProducesProblem(StatusCodes.Status412PreconditionFailed)
             .ProducesProblem(StatusCodes.Status428PreconditionRequired);
 
+        endpoints.MapGet(
+                "/api/financial-books/{financialBookId:guid}/accounts/{accountId:guid}/hierarchy-history",
+                GetHierarchyHistoryAsync)
+            .WithName("GetAccountHierarchyHistory")
+            .WithTags("Accounts")
+            .RequireAuthorization("Permission:Accounts.Read")
+            .Produces<IReadOnlyList<AccountHierarchyChangeResponse>>()
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status404NotFound);
+
         endpoints.MapPut(
                 "/api/financial-books/{financialBookId:guid}/accounts/{accountId:guid}/parent",
                 ChangeParentAsync)
@@ -551,6 +561,18 @@ internal static class AccountEndpoints
         return Results.NoContent();
     }
 
+    private static async Task<IResult> GetHierarchyHistoryAsync(
+        Guid financialBookId,
+        Guid accountId,
+        ISender sender,
+        CancellationToken cancellationToken)
+    {
+        var history = await sender.Send(
+            new GetAccountHierarchyChangesQuery(financialBookId, accountId),
+            cancellationToken);
+        return history is null ? Results.NotFound() : Results.Ok(history);
+    }
+
     private static async Task<IResult> ChangeParentAsync(
         Guid financialBookId,
         Guid accountId,
@@ -620,6 +642,15 @@ internal sealed record UpdateAccountRequest(
     string? BalanceSheetClassification = null);
 internal sealed record CreateAccountResponse(Guid Id);
 internal sealed record ChangeAccountParentRequest(Guid? ParentAccountId, string? Reason);
+
+internal sealed record AccountHierarchyChangeResponse(
+    Guid Id,
+    Guid AccountId,
+    Guid? PreviousParentAccountId,
+    Guid? NewParentAccountId,
+    Guid PerformedByUserId,
+    DateTimeOffset OccurredAt,
+    string Reason);
 
 internal sealed record AccountResponse(
     Guid Id,

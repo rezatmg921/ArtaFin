@@ -107,6 +107,17 @@ internal sealed class AccountRepository(ArtaFinDbContext dbContext)
         await dbContext.AccountHierarchyChanges.AddAsync(change, cancellationToken);
     }
 
+    public async Task<IReadOnlyList<AccountHierarchyChange>> GetHierarchyChangesAsync(
+        Guid financialBookId,
+        Guid accountId,
+        CancellationToken cancellationToken) =>
+        await dbContext.AccountHierarchyChanges
+            .AsNoTracking()
+            .Where(change => change.FinancialBookId == financialBookId && change.AccountId == accountId)
+            .OrderByDescending(change => change.OccurredAt)
+            .ThenByDescending(change => change.Id)
+            .ToListAsync(cancellationToken);
+
     public async Task<bool> DeleteIfUnusedAsync(
         Account account,
         CancellationToken cancellationToken)

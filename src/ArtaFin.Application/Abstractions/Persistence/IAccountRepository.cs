@@ -44,6 +44,10 @@ public interface IAccountRepository
         AccountHierarchyChange change, CancellationToken cancellationToken) =>
         throw new NotSupportedException("This repository does not support account hierarchy audit records.");
 
+    Task<IReadOnlyList<AccountHierarchyChange>> GetHierarchyChangesAsync(
+        Guid financialBookId, Guid accountId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("This repository does not support account hierarchy audit queries.");
+
     Task<AccountCashFlowClassification?> GetLatestCashFlowClassificationAsync(
         Guid financialBookId, Guid accountId, CancellationToken cancellationToken) =>
         Task.FromResult<AccountCashFlowClassification?>(null);
