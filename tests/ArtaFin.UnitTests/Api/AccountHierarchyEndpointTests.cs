@@ -1,0 +1,178 @@
+using System.Net;
+using System.Security.Claims;
+using System.Text.Json;
+using ArtaFin.Api.Security;
+using ArtaFin.Application.Features.Accounts.GetAccountHierarchy;
+using MediatR;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using System.Text.Encodings.Web;
+using Xunit;
+
+namespace ArtaFin.UnitTests.Api;
+
+public sealed class AccountHierarchyEndpointTests
+{
+    private static readonly Guid BookId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+    private static readonly Guid RootId = Guid.Parse("22222222-2222-2222-2222-222222222222");
+    private static readonly Guid ChildId = Guid.Parse("33333333-3333-3333-3333-333333333333");
+
+    [Fact]
+    public async Task GetTree_WithoutAuthentication_ReturnsUnauthorized()
+    {
+        await using var factory = new AccountHierarchyApiFactory();
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync($"/api/financial-books/{BookId}/accounts/tree");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetTree_WithoutReadPermission_ReturnsForbidden()
+    {
+        await using var factory = new AccountHierarchyApiFactory();
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("Authorization", "Test");
+
+        var response = await client.GetAsync($"/api/financial-books/{BookId}/accounts/tree");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetTree_WithReadPermission_ReturnsNestedHierarchy()
+    {
+        await using var factory = new AccountHierarchyApiFactory();
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("Authorization", "Test");
+        client.DefaultRequestHeaders.Add("X-Test-Permission", "Accounts.Read");
+
+        var response = await client.GetAsync($"/api/financial-books/{BookId}/accounts/tree");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var root = document.RootElement;
+
+        Assert.Equal(BookId, root.GetProperty("financialBookId").GetGuid());
+        var rootNode = Assert.Single(root.GetProperty("roots").EnumerateArray());
+        Assert.Equal(RootId, rootNode.GetProperty("id").GetGuid());
+        Assert.Equal(0, rootNode.GetProperty("level").GetInt32());
+
+        var childNode = Assert.Single(rootNode.GetProperty("children").EnumerateArray());
+        Assert.Equal(ChildId, childNode.GetProperty("id").GetGuid());
+        Assert.Equal(RootId, childNode.GetProperty("parentAccountId").GetGuid());
+        Assert.Equal(1, childNode.GetProperty("level").GetInt32());
+        Assert.Empty(childNode.GetProperty("children").EnumerateArray());
+    }
+
+    private sealed class AccountHierarchyApiFactory : WebApplicationFactory<Program>
+    {
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.ConfigureAppConfiguration((_, configuration) =>
+            {
+                configuration.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["Authentication:Jwt:Issuer"] = "ArtaFin.Tests",
+                    ["Authentication:Jwt:Audience"] = "ArtaFin.Tests",
+                    ["Authentication:Jwt:SigningKey"] = "test-signing-key-with-at-least-32-bytes",
+                    ["Authentication:Jwt:AccessTokenMinutes"] = "15"
+                });
+            });
+
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddAuthentication(options =>
+                    {
+                        options.DefaultAuthenticateScheme = TestAuthenticationHandler.Scheme;
+                        options.DefaultChallengeScheme = TestAuthenticationHandler.Scheme;
+                        options.DefaultScheme = TestAuthenticationHandler.Scheme;
+                    })
+                    .AddScheme<AuthenticationSchemeOptions, TestAuthenticationHandler>(
+                        TestAuthenticationHandler.Scheme, _ => { });
+
+                services.AddSingleton<IAuthorizationHandler, TestPermissionAuthorizationHandler>();
+
+                services.RemoveAll<IRequestHandler<
+                    GetAccountHierarchyQuery,
+                    IReadOnlyList<AccountHierarchyNode>>>();
+                services.AddTransient<IRequestHandler<
+                    GetAccountHierarchyQuery,
+                    IReadOnlyList<AccountHierarchyNode>>, StubGetAccountHierarchyHandler>();
+            });
+        }
+    }
+
+    private sealed class TestAuthenticationHandler(
+        IOptionsMonitor<AuthenticationSchemeOptions> options,
+        ILoggerFactory logger,
+        UrlEncoder encoder)
+        : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+    {
+        public const string Scheme = "ArtaFinTest";
+
+        protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+        {
+            if (!string.Equals(Request.Headers.Authorization, "Test", StringComparison.Ordinal))
+                return Task.FromResult(AuthenticateResult.NoResult());
+
+            var claims = new List<Claim>
+            {
+                new("sub", "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+            };
+
+            var permission = Request.Headers["X-Test-Permission"].ToString();
+            if (!string.IsNullOrWhiteSpace(permission))
+                claims.Add(new Claim("permission", permission));
+
+            var identity = new ClaimsIdentity(claims, Scheme);
+            var principal = new ClaimsPrincipal(identity);
+            return Task.FromResult(AuthenticateResult.Success(
+                new AuthenticationTicket(principal, Scheme)));
+        }
+    }
+
+    private sealed class TestPermissionAuthorizationHandler : IAuthorizationHandler
+    {
+        public Task HandleAsync(AuthorizationHandlerContext context)
+        {
+            foreach (var requirement in context.PendingRequirements
+                         .OfType<PermissionRequirement>())
+            {
+                if (context.User.HasClaim("permission", requirement.PermissionCode))
+                    context.Succeed(requirement);
+            }
+
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class StubGetAccountHierarchyHandler
+        : IRequestHandler<GetAccountHierarchyQuery, IReadOnlyList<AccountHierarchyNode>>
+    {
+        public Task<IReadOnlyList<AccountHierarchyNode>> Handle(
+            GetAccountHierarchyQuery request,
+            CancellationToken cancellationToken)
+        {
+            IReadOnlyList<AccountHierarchyNode> result =
+            [
+                new AccountHierarchyNode(
+                    RootId, null, "1000", "Cash", "Asset", "Active", 0,
+                    [
+                        new AccountHierarchyNode(
+                            ChildId, RootId, "1001", "Bank", "Asset", "Active", 1, [])
+                    ])
+            ];
+
+            return Task.FromResult(result);
+        }
+    }
+}
