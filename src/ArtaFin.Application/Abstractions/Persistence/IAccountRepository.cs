@@ -20,6 +20,10 @@ public interface IAccountRepository
 
     Task<bool> ExistsByCodeAsync(Guid financialBookId, string normalizedCode, CancellationToken cancellationToken);
 
+    /// <summary>Loads the accounts in one book for explicit parent-chain validation.</summary>
+    Task<IReadOnlyList<Account>> GetForHierarchyAsync(Guid financialBookId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("This repository does not support account hierarchy loading.");
+
     /// <summary>Returns an account by its normalized code for read-only chart validation.</summary>
     Task<Account?> GetByCodeAsync(Guid financialBookId, string normalizedCode, CancellationToken cancellationToken) =>
         throw new NotSupportedException("This repository does not support account lookup by code.");

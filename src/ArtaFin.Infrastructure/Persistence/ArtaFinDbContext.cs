@@ -208,6 +208,19 @@ public sealed class ArtaFinDbContext(
         }
     }
 
+    public async Task AcquireAccountHierarchyLockAsync(Guid financialBookId, CancellationToken cancellationToken)
+    {
+        if (financialBookId == Guid.Empty)
+            throw new ArgumentException("Financial book id cannot be empty.", nameof(financialBookId));
+        if (Database.CurrentTransaction is null)
+            throw new InvalidOperationException("An account-hierarchy lock requires an active transaction.");
+
+        var resource = $"ArtaFin:AccountHierarchy:{financialBookId:N}";
+        await Database.ExecuteSqlInterpolatedAsync(
+            $"DECLARE @result int; EXEC @result = sys.sp_getapplock @Resource = {resource}, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000; IF @result < 0 THROW 51002, 'Unable to acquire account-hierarchy lock.', 1;",
+            cancellationToken);
+    }
+
     public async Task AcquireFinancialBookPeriodLockAsync(Guid financialBookId, CancellationToken cancellationToken)
     {
         if (financialBookId == Guid.Empty)

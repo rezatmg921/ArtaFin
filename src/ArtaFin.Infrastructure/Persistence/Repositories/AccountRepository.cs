@@ -68,6 +68,15 @@ internal sealed class AccountRepository(ArtaFinDbContext dbContext)
             cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Account>> GetForHierarchyAsync(
+        Guid financialBookId,
+        CancellationToken cancellationToken) =>
+        await dbContext.Accounts
+            .AsNoTracking()
+            .Where(account => account.FinancialBookId == financialBookId)
+            .OrderBy(account => account.Id)
+            .ToListAsync(cancellationToken);
+
     public Task<bool> ExistsByCodeAsync(
         Guid financialBookId,
         string normalizedCode,
