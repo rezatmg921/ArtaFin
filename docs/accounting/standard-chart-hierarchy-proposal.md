@@ -131,3 +131,38 @@ The relationships for 1201, 2101, 2102, 5002, and 1510 remain intentionally unas
 5. Provide a read-only migration/maintenance plan before any existing ledger account is changed.
 
 **No database migration, seed, or apply operation is part of this proposal.**
+
+## 8. Persistence and posting-path review
+
+The current implementation was reviewed before designing a persisted hierarchy. This section records the observed architecture, not a schema change.
+
+### Existing account and journal safeguards
+
+- `Account` is an aggregate root. It stores `FinancialBookId`, code, type, normal balance, balance policy, status, and reporting classifications. It currently has no persisted parent ID, hierarchy level, or posting-eligibility flag.
+- `AccountConfiguration` already defines the alternate key `(FinancialBookId, Id)`. This is important because it allows child records to reference an account while proving that both belong to the same financial book.
+- `JournalEntryConfiguration` maps journal lines with a composite foreign key `(FinancialBookId, AccountId)` to that account alternate key. The database therefore already prevents a journal line in one book from referencing an account in another book.
+- `CreateJournalEntryCommandHandler` loads every requested account by both financial-book ID and account ID, rejects missing or inactive accounts, and then revalidates posting inside a transaction.
+- `ArtaFinDbContext.EnsureCanPostAsync` locks account rows in deterministic order, rechecks account status and balance policy, and prevents a posting from worsening a prohibited negative normal-balance amount.
+- `ReverseJournalEntryCommandHandler` also goes through the transactional posting checks. Reversal is not a bypass around account posting validation.
+- Posted journal entries and their lines are immutable through the DbContext save pipeline.
+
+### Consequences for a future persisted hierarchy
+
+1. A nullable `ParentAccountId` is the preferred first persistence field. Its foreign key should be composite: `(FinancialBookId, ParentAccountId)` references `Accounts(FinancialBookId, Id)`. This reuses the existing alternate key and enforces same-book parentage at the database level.
+2. A database check constraint should reject `ParentAccountId = Id`. Longer cycles (A → B → C → A) cannot be prevented by a simple row check; parent changes must use a transactional application operation with cycle detection and suitable serialization.
+3. Parent and child must belong to the same financial book and have compatible account types. The composite foreign key enforces the first condition; the application/domain operation must enforce the second.
+4. Parent changes must not rewrite account codes, normal balances, or reporting classifications. Those remain explicit properties.
+5. A foreign key with restrictive delete behavior should prevent deleting a parent while children exist. Existing journal-line references must remain protected as they are today.
+6. Hierarchy level and posting eligibility must remain separate concepts. Do not infer that a Group or Control account is non-postable merely from its level. If posting eligibility is introduced, its default and legacy backfill behavior need explicit review.
+7. Existing account rows must not be assigned parents by code-prefix heuristics. Only reviewed catalog mappings may be proposed for backfill; unresolved accounts remain without a parent until an accounting decision is made.
+8. Parent assignment, parent changes, and any future posting-eligibility change must be designed so they cannot race with journal posting. The existing posting transaction locks the account rows being posted; hierarchy mutation needs a compatible concurrency/locking policy.
+
+### Safe implementation boundary
+
+The next implementation should be split into separate, reviewable steps:
+
+1. Agree on the exact persisted model and parent-change invariants.
+2. Add domain behavior and application use cases with unit tests, without changing existing account rows.
+3. Add EF mapping and a nullable-column migration with the composite self-reference. Do not backfill uncertain relationships in that migration.
+4. Add a read-only maintenance report that identifies candidate parent mappings, missing parents, type mismatches, and cycles.
+5. Only after reviewing that report, prepare a separate explicit backfill plan. No production `apply` operation is implied by this design.
