@@ -79,3 +79,24 @@ the terminal itself to use UTF-8.
 Routine EF Core SQL command logs are suppressed by this executable; warnings and
 errors remain available. This logging filter is scoped to the Maintenance host and
 does not change API logging.
+
+## Account hierarchy audit
+
+Run a read-only integrity audit across all financial books:
+
+```bash
+dotnet run --project src/ArtaFin.Maintenance -- account-hierarchy audit --all
+```
+
+Or audit one financial book:
+
+```bash
+dotnet run --project src/ArtaFin.Maintenance -- account-hierarchy audit --book-id <GUID>
+```
+
+The audit reports missing parent references, self-parent references, parent/child
+account-type mismatches, and cycles. A parent reference that points outside the
+selected financial book is reported as a missing parent in that book. The command
+never inserts, updates, or deletes accounts. Exit code `0` means no issues were
+found, `3` means integrity issues were reported, and `2` means invalid command
+arguments or target selection.

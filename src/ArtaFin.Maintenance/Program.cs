@@ -1,6 +1,7 @@
 using System.Text;
 using ArtaFin.Application;
 using ArtaFin.Application.Features.FinancialBooks.CreateFinancialBook;
+using ArtaFin.Application.Features.Accounts.AuditAccountHierarchy;
 using ArtaFin.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,8 +23,12 @@ if (command is "help" or "--help" or "-h")
     return 0;
 }
 
-if (!string.Equals(command, "chart-of-accounts", StringComparison.OrdinalIgnoreCase) ||
-    operation is not ("plan" or "apply"))
+var isChartCommand = string.Equals(command, "chart-of-accounts", StringComparison.OrdinalIgnoreCase) &&
+    (operation is "plan" or "apply");
+var isHierarchyAuditCommand = string.Equals(command, "account-hierarchy", StringComparison.OrdinalIgnoreCase) &&
+    operation == "audit";
+
+if (!isChartCommand && !isHierarchyAuditCommand)
 {
     PrintUsage();
     return 2;
@@ -48,7 +53,7 @@ if (bookIdArgument is not null)
 }
 
 var catalogIssues = StandardChartCatalogMetadata.Validate();
-if (catalogIssues.Count > 0)
+if (!isHierarchyAuditCommand && catalogIssues.Count > 0)
 {
     Console.Error.WriteLine($"کاتالوگ حساب‌های استاندارد نسخه {StandardChartCatalogMetadata.Version} معتبر نیست:");
     foreach (var issue in catalogIssues)
@@ -68,6 +73,33 @@ builder.Services.AddInfrastructure(builder.Configuration);
 
 using var host = builder.Build();
 await using var scope = host.Services.CreateAsyncScope();
+if (isHierarchyAuditCommand)
+{
+    var auditor = scope.ServiceProvider.GetRequiredService<AccountHierarchyAuditService>();
+    var report = await auditor.AuditAsync(financialBookId);
+
+    Console.WriteLine();
+    Console.WriteLine("گزارش ممیزی سلسله‌مراتب سرفصل‌های حسابداری");
+    Console.WriteLine("========================================");
+    Console.WriteLine($"دفاتر مالی بررسی‌شده: {report.FinancialBooksAudited}");
+    Console.WriteLine($"حساب‌های بررسی‌شده: {report.AccountsAudited}");
+    Console.WriteLine($"تعداد مغایرت‌ها: {report.Issues.Count}");
+
+    foreach (var issue in report.Issues)
+    {
+        Console.WriteLine(
+            $"  [{issue.Kind}] دفتر: {issue.FinancialBookId} | حساب: {issue.AccountCode} ({issue.AccountId}) | والد: {issue.ParentAccountId}");
+        Console.WriteLine($"    {issue.Description}");
+    }
+
+    Console.WriteLine();
+    Console.WriteLine(report.IsClean
+        ? "نتیجه: هیچ مغایرتی در روابط والد-فرزند پیدا نشد. هیچ داده‌ای تغییر نکرد."
+        : "نتیجه: مغایرت پیدا شد. این فرمان فقط گزارش می‌دهد و هیچ داده‌ای را اصلاح نمی‌کند.");
+
+    return report.IsClean ? 0 : 3;
+}
+
 var seeder = scope.ServiceProvider
     .GetRequiredService<SeedStandardAccountsForExistingBooksService>();
 
@@ -147,4 +179,6 @@ static void PrintUsage()
     Console.WriteLine("  chart-of-accounts plan --book-id <GUID>");
     Console.WriteLine("  chart-of-accounts apply --all");
     Console.WriteLine("  chart-of-accounts apply --book-id <GUID>");
+    Console.WriteLine("  account-hierarchy audit --all");
+    Console.WriteLine("  account-hierarchy audit --book-id <GUID>");
 }
