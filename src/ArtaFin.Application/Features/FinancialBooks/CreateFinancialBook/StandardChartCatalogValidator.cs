@@ -12,7 +12,9 @@ public sealed record StandardChartAccountDefinition(
     CashFlowAccountType CashFlowAccountType = CashFlowAccountType.None,
     FinancingLiabilityType FinancingLiabilityType = FinancingLiabilityType.None,
     AccountNormalBalance? NormalBalance = null,
-    BalanceSheetClassification BalanceSheetClassification = BalanceSheetClassification.Unclassified);
+    BalanceSheetClassification BalanceSheetClassification = BalanceSheetClassification.Unclassified,
+    string? ParentCode = null,
+    StandardChartAccountLevel? Level = null);
 
 public sealed record StandardChartCatalogValidationIssue(
     string Code,
@@ -42,6 +44,12 @@ public static class StandardChartCatalogValidator
                 "Account code is duplicated in the catalog."));
         }
 
+        var uniqueAccountsByCode = definitions
+            .Where(account => !string.IsNullOrWhiteSpace(account.Code))
+            .GroupBy(account => account.Code.Trim(), StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Count() == 1)
+            .ToDictionary(group => group.Key, group => group.Single(), StringComparer.OrdinalIgnoreCase);
+
         foreach (var account in definitions)
         {
             var code = account.Code ?? string.Empty;
@@ -60,6 +68,53 @@ public static class StandardChartCatalogValidator
                 issues.Add(new StandardChartCatalogValidationIssue(code, "Account name must not contain leading or trailing whitespace."));
             else if (name.Length > Account.MaxNameLength)
                 issues.Add(new StandardChartCatalogValidationIssue(code, $"Account name cannot exceed {Account.MaxNameLength} characters."));
+
+            if (account.Level.HasValue && !Enum.IsDefined(account.Level.Value))
+                issues.Add(new StandardChartCatalogValidationIssue(code, $"Unknown account hierarchy level '{account.Level}'."));
+
+            if (!string.IsNullOrWhiteSpace(account.ParentCode))
+            {
+                var normalizedParentCode = account.ParentCode.Trim();
+
+                if (!string.Equals(account.ParentCode, normalizedParentCode, StringComparison.Ordinal))
+                {
+                    issues.Add(new StandardChartCatalogValidationIssue(code,
+                        "Parent account code must not contain leading or trailing whitespace."));
+                }
+                else if (string.Equals(code, normalizedParentCode, StringComparison.OrdinalIgnoreCase))
+                {
+                    issues.Add(new StandardChartCatalogValidationIssue(code,
+                        "An account cannot be its own parent."));
+                }
+                else if (!uniqueAccountsByCode.TryGetValue(normalizedParentCode, out var parent))
+                {
+                    issues.Add(new StandardChartCatalogValidationIssue(code,
+                        $"Parent account '{normalizedParentCode}' does not exist uniquely in the catalog."));
+                }
+                else
+                {
+                    if (!account.Level.HasValue || !parent.Level.HasValue)
+                    {
+                        issues.Add(new StandardChartCatalogValidationIssue(code,
+                            "Both parent and child accounts must declare hierarchy levels."));
+                    }
+                    else if (parent.Level.Value >= account.Level.Value)
+                    {
+                        issues.Add(new StandardChartCatalogValidationIssue(code,
+                            "Parent account must be at a higher hierarchy level than its child."));
+                    }
+
+                    if (parent.Type != account.Type)
+                    {
+                        issues.Add(new StandardChartCatalogValidationIssue(code,
+                            "Parent and child accounts must have the same accounting type."));
+                    }
+                }
+            }
+            else if (account.ParentCode is not null && !string.IsNullOrWhiteSpace(account.ParentCode))
+            {
+                issues.Add(new StandardChartCatalogValidationIssue(code, "Parent account code is invalid."));
+            }
 
             if (!Enum.IsDefined(account.Type))
                 issues.Add(new StandardChartCatalogValidationIssue(code, $"Unknown account type '{account.Type}'."));
