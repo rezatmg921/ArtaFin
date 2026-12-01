@@ -1,5 +1,6 @@
 using ArtaFin.Application.Features.FixedAssets.CreateFixedAsset;
 using ArtaFin.Application.Features.FixedAssets.ReadFixedAssets;
+using ArtaFin.Application.Features.FixedAssets.UpdateFixedAsset;
 using MediatR;
 using ArtaFin.Domain.Finance;
 
@@ -26,6 +27,16 @@ internal static class FixedAssetEndpoints
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status404NotFound);
 
+        endpoints.MapPut("/api/financial-books/{financialBookId:guid}/fixed-assets/{fixedAssetId:guid}", UpdateDraftAsync)
+            .WithName("UpdateFixedAssetDraft")
+            .WithTags("Fixed Assets")
+            .RequireAuthorization("Permission:Accounts.Update")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesValidationProblem()
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status400BadRequest);
+
         endpoints.MapPost("/api/financial-books/{financialBookId:guid}/fixed-assets", CreateAsync)
             .WithName("CreateFixedAsset")
             .WithTags("Fixed Assets")
@@ -37,6 +48,34 @@ internal static class FixedAssetEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict);
 
         return endpoints;
+    }
+
+    private static async Task<IResult> UpdateDraftAsync(
+        Guid financialBookId,
+        Guid fixedAssetId,
+        UpdateFixedAssetDraftRequest request,
+        ISender sender,
+        CancellationToken cancellationToken)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Trim().Length > FixedAsset.MaxNameLength)
+            errors["name"] = [$"Name is required and cannot exceed {FixedAsset.MaxNameLength} characters."];
+        if (string.IsNullOrWhiteSpace(request.AssetClass) || request.AssetClass.Trim().Length > FixedAsset.MaxNameLength)
+            errors["assetClass"] = [$"Asset class is required and cannot exceed {FixedAsset.MaxNameLength} characters."];
+        if (request.Description?.Length > FixedAsset.MaxDescriptionLength)
+            errors["description"] = [$"Description cannot exceed {FixedAsset.MaxDescriptionLength} characters."];
+        if (request.Location?.Length > FixedAsset.MaxMetadataLength)
+            errors["location"] = [$"Location cannot exceed {FixedAsset.MaxMetadataLength} characters."];
+        if (request.Custodian?.Length > FixedAsset.MaxMetadataLength)
+            errors["custodian"] = [$"Custodian cannot exceed {FixedAsset.MaxMetadataLength} characters."];
+        if (errors.Count > 0)
+            return Results.ValidationProblem(errors);
+
+        var updated = await sender.Send(new UpdateFixedAssetDraftCommand(
+            financialBookId, fixedAssetId, request.Name!, request.AssetClass!,
+            request.Description, request.Location, request.Custodian), cancellationToken);
+
+        return updated ? Results.NoContent() : Results.NotFound();
     }
 
     private static async Task<IResult> ListAsync(
@@ -177,3 +216,11 @@ internal sealed record FixedAssetDetailResponse(
     string Currency, Guid CostAccountId, Guid AccumulatedDepreciationAccountId,
     Guid DepreciationExpenseAccountId, Guid? DisposalGainLossAccountId, string Status,
     Guid? CapitalizationJournalEntryId, DateTimeOffset CreatedAt, DateTimeOffset? CapitalizedAt);
+
+
+internal sealed record UpdateFixedAssetDraftRequest(
+    string? Name,
+    string? AssetClass,
+    string? Description = null,
+    string? Location = null,
+    string? Custodian = null);
