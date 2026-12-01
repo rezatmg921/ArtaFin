@@ -8,4 +8,5 @@ public sealed record CreateAccountCommand(
     string Name,
     AccountType Type,
     AccountBalancePolicy? BalancePolicy = null,
-    BalanceSheetClassification BalanceSheetClassification = BalanceSheetClassification.Unclassified);
+    BalanceSheetClassification BalanceSheetClassification = BalanceSheetClassification.Unclassified,
+    AccountNormalBalance? NormalBalance = null);
