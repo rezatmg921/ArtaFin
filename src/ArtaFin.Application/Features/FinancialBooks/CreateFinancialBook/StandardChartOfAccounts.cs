@@ -86,6 +86,25 @@ internal static class StandardChartOfAccounts
         new("6403", "هزینه تبلیغات", AccountType.Expense)
     ];
 
+    public static async Task<IReadOnlyList<(string Code, string Name)>> GetMissingAccountsAsync(
+        Guid financialBookId,
+        IAccountRepository accountRepository,
+        CancellationToken cancellationToken)
+    {
+        var missingAccounts = new List<(string Code, string Name)>();
+
+        foreach (var template in Templates)
+        {
+            if (!await accountRepository.ExistsByCodeAsync(
+                    financialBookId, template.Code, cancellationToken))
+            {
+                missingAccounts.Add((template.Code, template.Name));
+            }
+        }
+
+        return missingAccounts;
+    }
+
     public static async Task<int> SeedAsync(
         Guid financialBookId,
         IAccountRepository accountRepository,
