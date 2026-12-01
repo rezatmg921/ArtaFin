@@ -74,7 +74,7 @@ Reconcile opening and closing balances for each equity component, separately ide
 7. Add indirect-method operating cash flows only after working-capital and non-cash adjustment data are sufficient.
 8. [Implemented foundation] Add the statement of changes in equity with opening/closing balances and explicit owner contribution/distribution, equity transfer, other, and unclassified movement categories. OCI and comparative financial statements remain future extensions. See [changes in equity operations](../operations/changes-in-equity.md).
 9. Add accounting-period close, locked periods, controlled reopening, and audit evidence.
-10. Expand into tax, inventory, fixed assets, leases, foreign currency, and other standards according to product scope.
+10. Expand into tax, inventory, fixed assets, leases, foreign currency, and other standards according to product scope. Fixed assets are the next planned module; see [ADR-0010: Fixed-Asset Register and Depreciation](ADR-0010-fixed-assets.md).
 
 ## Standards and applicability
 
