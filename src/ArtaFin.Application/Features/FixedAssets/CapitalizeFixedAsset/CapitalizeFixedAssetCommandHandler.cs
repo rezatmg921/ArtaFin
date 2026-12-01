@@ -54,13 +54,10 @@ public sealed class CapitalizeFixedAssetCommandHandler(
             throw new JournalEntryBaseCurrencyMismatchException();
 
         var currentAccountingDate = book.GetAccountingDate(now);
-        if (asset.InServiceDate > currentAccountingDate)
-            throw new DomainException("A fixed asset cannot be capitalized before it is ready for use.");
-
         var accountingDate = command.AccountingDate ?? currentAccountingDate;
-        if (accountingDate < asset.InServiceDate || accountingDate > currentAccountingDate)
+        if (accountingDate < asset.AcquisitionDate || accountingDate > currentAccountingDate)
             throw new ArgumentException(
-                "Capitalization accounting date must be on or after the in-service date and cannot be in the future.",
+                "Capitalization accounting date must be on or after the acquisition date and cannot be in the future.",
                 nameof(command.AccountingDate));
 
         var costAccount = await accountRepository.GetByIdAsync(
