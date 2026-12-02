@@ -124,6 +124,13 @@ if (isParentCorrectionPlanCommand)
     Console.WriteLine($"دفاتر مالی بررسی‌شده: {plan.FinancialBooksProcessed}");
     Console.WriteLine($"حساب‌های بررسی‌شده: {plan.AccountsAudited}");
     Console.WriteLine($"تعداد پیشنهادها: {plan.Suggestions.Count}");
+    Console.WriteLine($"تعداد ایرادهای اعتبارسنجی: {plan.ValidationIssues.Count}");
+
+    foreach (var issue in plan.ValidationIssues)
+    {
+        Console.WriteLine($"  [خطا: {issue.Code}] دفتر: {issue.FinancialBookId} | حساب: {issue.AccountCode}");
+        Console.WriteLine($"    {issue.Description}");
+    }
 
     foreach (var item in plan.Suggestions)
     {
@@ -136,11 +143,15 @@ if (isParentCorrectionPlanCommand)
     }
 
     Console.WriteLine();
+    Console.WriteLine();
+    Console.WriteLine(plan.ValidationIssues.Count == 0
+        ? "اعتبارسنجی: هیچ ایراد ساختاری یا چرخه‌ای در روابط فعلی و والدهای پیشنهادی پیدا نشد."
+        : "اعتبارسنجی: ایرادهایی پیدا شد؛ پیشنهادها تا رفع آن‌ها نباید اعمال شوند.");
     Console.WriteLine(plan.IsClean
         ? "نتیجه: اختلافی با والدهای صریح کاتالوگ پیدا نشد. هیچ داده‌ای تغییر نکرد."
         : "نتیجه: پیشنهادها صرفاً جهت بررسی هستند؛ هیچ حساب یا سابقه‌ای تغییر نکرده است.");
 
-    return plan.IsClean ? 0 : 3;
+    return plan.IsValid ? (plan.IsClean ? 0 : 3) : 4;
 }
 
 var seeder = scope.ServiceProvider
