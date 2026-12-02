@@ -7,6 +7,10 @@ public interface IFixedAssetRepository
     Task<bool> ExistsByAssetNumberAsync(Guid financialBookId, string assetNumber, CancellationToken cancellationToken);
     Task AddAsync(FixedAsset asset, CancellationToken cancellationToken);
     Task AddEventAsync(FixedAssetEvent assetEvent, CancellationToken cancellationToken);
+    Task<FixedAssetEvent?> GetEventByTypeAsync(
+        Guid financialBookId, Guid fixedAssetId, FixedAssetEventType eventType,
+        CancellationToken cancellationToken) =>
+        Task.FromResult<FixedAssetEvent?>(null);
     Task<FixedAsset?> GetByIdAsync(Guid financialBookId, Guid assetId, CancellationToken cancellationToken);
     Task<FixedAsset?> GetForUpdateAsync(Guid financialBookId, Guid assetId, CancellationToken cancellationToken);
     Task<IReadOnlyList<FixedAsset>> ListAsync(Guid financialBookId, FixedAssetStatus? status, int skip, int take, CancellationToken cancellationToken);
