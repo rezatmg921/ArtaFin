@@ -63,9 +63,10 @@ internal sealed class FixedAssetReconciliationReadRepository(ArtaFinDbContext db
                 item.Asset.Status, item.Capitalized.AccountingDate, disposalDate,
                 item.Asset.AcquisitionCost, item.Asset.ResidualValue, item.Asset.CostAccountId,
                 item.Asset.AccumulatedDepreciationAccountId,
-                runs.Sum(run => run.Amount) + impairmentEvents
-                    .Where(e => e.FixedAssetId == item.Asset.Id).Sum(e => e.Amount),
-                runs.Length == 0 ? null : runs.Max(run => run.AccountingDate));
+                runs.Sum(run => run.Amount),
+                runs.Length == 0 ? null : runs.Max(run => run.AccountingDate),
+                item.Asset.AccumulatedImpairmentAccountId,
+                impairmentEvents.Where(e => e.FixedAssetId == item.Asset.Id).Sum(e => e.Amount));
         }).OrderBy(item => item.AssetNumber).ToArray();
 
         var ledger = await GetLedgerAsync(financialBookId, asOfDate, cancellationToken);
