@@ -4,6 +4,7 @@ using ArtaFin.Application.Features.FixedAssets.ReadFixedAssets;
 using ArtaFin.Application.Features.FixedAssets.UpdateFixedAsset;
 using ArtaFin.Application.Features.FixedAssets.CreateDepreciationPolicy;
 using ArtaFin.Application.Features.FixedAssets.PostDepreciation;
+using ArtaFin.Application.Features.FixedAssets.DisposeFixedAsset;
 using MediatR;
 using ArtaFin.Domain.Finance;
 
@@ -66,6 +67,17 @@ internal static class FixedAssetEndpoints
             .WithTags("Fixed Assets")
             .RequireAuthorization("Permission:Transactions.Create")
             .Produces<FixedAssetDepreciationPostedResponse>()
+            .ProducesValidationProblem()
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        endpoints.MapPost("/api/financial-books/{financialBookId:guid}/fixed-assets/{fixedAssetId:guid}/disposal", DisposeAsync)
+            .WithName("DisposeFixedAsset")
+            .WithTags("Fixed Assets")
+            .RequireAuthorization("Permission:Transactions.Create")
+            .Produces<FixedAssetDisposedResponse>()
             .ProducesValidationProblem()
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status404NotFound)
@@ -135,6 +147,31 @@ internal static class FixedAssetEndpoints
 
         return Results.Ok(new FixedAssetDepreciationPostedResponse(
             fixedAssetId, request.PeriodStart, journalEntryId.Value));
+    }
+
+    private static async Task<IResult> DisposeAsync(
+        Guid financialBookId,
+        Guid fixedAssetId,
+        DisposeFixedAssetRequest request,
+        ISender sender,
+        CancellationToken cancellationToken)
+    {
+        if (request.ProceedsAmount < 0m)
+            return Results.ValidationProblem(new Dictionary<string, string[]> {
+                ["proceedsAmount"] = ["Proceeds amount cannot be negative."]
+            });
+        if (request.ProceedsAmount > 0m && request.ProceedsAccountId is null or { } id && id == Guid.Empty)
+            return Results.ValidationProblem(new Dictionary<string, string[]> {
+                ["proceedsAccountId"] = ["A proceeds account is required when proceeds are greater than zero."]
+            });
+
+        var journalEntryId = await sender.Send(new DisposeFixedAssetCommand(
+            financialBookId, fixedAssetId, request.ProceedsAmount,
+            request.ProceedsAccountId, request.AccountingDate), cancellationToken);
+        if (!journalEntryId.HasValue)
+            return Results.NotFound();
+
+        return Results.Ok(new FixedAssetDisposedResponse(fixedAssetId, journalEntryId.Value));
     }
 
     private static async Task<IResult> UpdateDraftAsync(
@@ -357,3 +394,8 @@ internal sealed record PostFixedAssetDepreciationRequest(
 
 internal sealed record FixedAssetDepreciationPostedResponse(
     Guid FixedAssetId, DateOnly PeriodStart, Guid JournalEntryId);
+
+internal sealed record DisposeFixedAssetRequest(
+    decimal ProceedsAmount, Guid? ProceedsAccountId = null, DateOnly? AccountingDate = null);
+
+internal sealed record FixedAssetDisposedResponse(Guid FixedAssetId, Guid JournalEntryId);
