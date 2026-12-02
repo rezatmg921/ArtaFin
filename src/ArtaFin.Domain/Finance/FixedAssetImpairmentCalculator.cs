@@ -32,6 +32,26 @@ public static class FixedAssetImpairmentCalculator
         return carryingAmount - recoverableAmount;
     }
 
+    /// <summary>
+    /// Calculates an IAS 36 impairment reversal, limited both by the remaining
+    /// impairment balance and by the carrying amount that would exist had no
+    /// impairment ever been recognized.
+    /// </summary>
+    public static decimal CalculateReversalAmount(
+        decimal currentCarryingAmount,
+        decimal recoverableAmount,
+        decimal carryingAmountWithoutImpairment,
+        decimal remainingImpairmentBalance)
+    {
+        if (currentCarryingAmount < 0m || recoverableAmount < 0m ||
+            carryingAmountWithoutImpairment < 0m || remainingImpairmentBalance < 0m)
+            throw new ArgumentOutOfRangeException(nameof(currentCarryingAmount));
+
+        var reversalHeadroom = Math.Max(0m,
+            Math.Min(recoverableAmount, carryingAmountWithoutImpairment) - currentCarryingAmount);
+        return Math.Min(reversalHeadroom, remainingImpairmentBalance);
+    }
+
     public static Money CalculateNextDepreciationAmount(
         decimal acquisitionCost,
         decimal residualValue,
