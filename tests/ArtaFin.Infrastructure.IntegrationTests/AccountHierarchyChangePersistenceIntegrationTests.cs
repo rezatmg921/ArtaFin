@@ -262,6 +262,79 @@ public sealed class AccountHierarchyChangePersistenceIntegrationTests : IAsyncLi
             change => change.FinancialBookId == bookId && change.AccountId == childId));
     }
 
+    [Fact]
+    public async Task ConcurrentPosting_WhenHierarchyChangeCommitsFirst_AllowsSubsequentPosting()
+    {
+        var now = new DateTimeOffset(2026, 12, 2, 11, 0, 0, TimeSpan.Zero);
+        var bookId = Guid.NewGuid();
+        var ownerId = Guid.NewGuid();
+        var childId = Guid.NewGuid();
+        var parentId = Guid.NewGuid();
+        var entryId = Guid.NewGuid();
+
+        await using (var setup = new ArtaFinDbContext(_options))
+        {
+            setup.FinancialBooks.Add(FinancialBook.Create(
+                bookId, ownerId, "Hierarchy before posting", "USD", now));
+            setup.Accounts.AddRange(
+                Account.Create(childId, bookId, "1000", "Cash", AccountType.Asset, now),
+                Account.Create(parentId, bookId, "1100", "Other assets", AccountType.Asset, now));
+            await setup.SaveChangesAsync();
+        }
+
+        // Commit the hierarchy mutation and its audit record before posting starts.
+        await using (var hierarchy = new ArtaFinDbContext(_options))
+        {
+            await hierarchy.ExecuteInTransactionAsync(async cancellationToken =>
+            {
+                await hierarchy.AcquireAccountHierarchyLockAsync(bookId, cancellationToken);
+                var child = await hierarchy.Accounts.SingleAsync(
+                    account => account.FinancialBookId == bookId && account.Id == childId,
+                    cancellationToken);
+                var parent = await hierarchy.Accounts.SingleAsync(
+                    account => account.FinancialBookId == bookId && account.Id == parentId,
+                    cancellationToken);
+
+                child.ChangeParent(parent, [parent.Id]);
+                hierarchy.AccountHierarchyChanges.Add(AccountHierarchyChange.Record(
+                    Guid.NewGuid(), bookId, childId, null, parentId, ownerId,
+                    now.AddMinutes(1), "Hierarchy change committed before posting"));
+                await hierarchy.SaveChangesAsync(cancellationToken);
+            }, CancellationToken.None);
+        }
+
+        var entry = JournalEntry.Post(
+            entryId,
+            bookId,
+            now.AddMinutes(2),
+            "Posting after hierarchy change",
+            [
+                new JournalLine(childId, PostingSide.Debit, new Money(25m, "USD")),
+                new JournalLine(parentId, PostingSide.Credit, new Money(25m, "USD"))
+            ]);
+
+        // A later posting is valid: the hierarchy governance rule blocks changing
+        // the parent of an account with posted lines; it does not freeze the account.
+        await using (var posting = new ArtaFinDbContext(_options))
+        {
+            await posting.ExecuteInTransactionAsync(async cancellationToken =>
+            {
+                await posting.EnsureCanPostAsync(bookId, entry.Lines, cancellationToken);
+                posting.JournalEntries.Add(entry);
+                await posting.SaveChangesAsync(cancellationToken);
+            }, CancellationToken.None);
+        }
+
+        await using var verify = new ArtaFinDbContext(_options);
+        var persistedChild = await verify.Accounts.AsNoTracking()
+            .SingleAsync(account => account.FinancialBookId == bookId && account.Id == childId);
+        Assert.Equal(parentId, persistedChild.ParentAccountId);
+        Assert.Equal(1, await verify.AccountHierarchyChanges.CountAsync(
+            change => change.FinancialBookId == bookId && change.AccountId == childId));
+        Assert.Equal(1, await verify.JournalEntries.CountAsync(
+            journalEntry => journalEntry.FinancialBookId == bookId && journalEntry.Id == entryId));
+    }
+
     public async Task DisposeAsync()
     {
         await using var context = new ArtaFinDbContext(_options);
