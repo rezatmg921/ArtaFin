@@ -11,6 +11,8 @@ public sealed class FixedAssetTests
     private static readonly Guid CostAccountId = Guid.NewGuid();
     private static readonly Guid DepreciationAccountId = Guid.NewGuid();
     private static readonly Guid ExpenseAccountId = Guid.NewGuid();
+    private static readonly Guid ImpairmentReserveAccountId = Guid.NewGuid();
+    private static readonly Guid ImpairmentExpenseAccountId = Guid.NewGuid();
 
     private static FixedAsset CreateAsset() => FixedAsset.Create(
         Guid.NewGuid(), BookId, " FA-001 ", " Laptop ", " IT Equipment ",
@@ -43,6 +45,42 @@ public sealed class FixedAssetTests
             Guid.NewGuid(), BookId, "FA-003", "Laptop", "IT",
             new DateOnly(2026, 2, 1), new DateOnly(2026, 1, 1), 100m, 0m, 12,
             "EUR", CostAccountId, DepreciationAccountId, ExpenseAccountId, Now));
+    }
+
+
+    [Fact]
+    public void Create_StoresDedicatedImpairmentAccountsWhenBothAreProvided()
+    {
+        var asset = FixedAsset.Create(
+            Guid.NewGuid(), BookId, "FA-IMP", "Machine", "Equipment",
+            new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 1), 100m, 5m, 24,
+            "USD", CostAccountId, DepreciationAccountId, ExpenseAccountId, Now,
+            accumulatedImpairmentAccountId: ImpairmentReserveAccountId,
+            impairmentExpenseAccountId: ImpairmentExpenseAccountId);
+
+        Assert.Equal(ImpairmentReserveAccountId, asset.AccumulatedImpairmentAccountId);
+        Assert.Equal(ImpairmentExpenseAccountId, asset.ImpairmentExpenseAccountId);
+    }
+
+    [Fact]
+    public void Create_RejectsOnlyOneDedicatedImpairmentAccount()
+    {
+        Assert.Throws<ArgumentException>(() => FixedAsset.Create(
+            Guid.NewGuid(), BookId, "FA-IMP", "Machine", "Equipment",
+            new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 1), 100m, 5m, 24,
+            "USD", CostAccountId, DepreciationAccountId, ExpenseAccountId, Now,
+            accumulatedImpairmentAccountId: ImpairmentReserveAccountId));
+    }
+
+    [Fact]
+    public void Create_RejectsImpairmentAccountReusedForDepreciation()
+    {
+        Assert.Throws<ArgumentException>(() => FixedAsset.Create(
+            Guid.NewGuid(), BookId, "FA-IMP", "Machine", "Equipment",
+            new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 1), 100m, 5m, 24,
+            "USD", CostAccountId, DepreciationAccountId, ExpenseAccountId, Now,
+            accumulatedImpairmentAccountId: DepreciationAccountId,
+            impairmentExpenseAccountId: ImpairmentExpenseAccountId));
     }
 
     [Fact]
