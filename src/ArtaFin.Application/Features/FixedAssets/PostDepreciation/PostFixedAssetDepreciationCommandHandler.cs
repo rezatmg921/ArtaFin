@@ -120,7 +120,38 @@ public sealed class PostFixedAssetDepreciationCommandHandler(
             DepreciationAmount = nextDepreciationAmount
         };
         if (period.DepreciationAmount.Amount <= 0m)
-            return null;
+        {
+            // Serialize the no-op decision with impairment reversals and other
+            // depreciation postings. If the basis changed and this period now has
+            // a positive amount, require a retry so the journal is built from the
+            // locked, current assessment rather than silently skipping depreciation.
+            Guid? existingJournalEntryId = null;
+            await unitOfWork.ExecuteInTransactionAsync(async ct =>
+            {
+                await unitOfWork.AcquireFinancialBookPeriodLockAsync(book.Id, ct);
+                var existing = await runRepository.GetByPeriodAsync(
+                    book.Id, asset.Id, command.PeriodStart, ct);
+                if (existing is not null)
+                {
+                    existingJournalEntryId = existing.JournalEntryId;
+                    return;
+                }
+
+                var latestDepreciation = await runRepository.GetTotalPostedAmountThroughDateAsync(
+                    book.Id, asset.Id, priorPeriodEnd, ct);
+                var latestImpairment = await GetNetImpairmentThroughDateAsync(
+                    book.Id, asset.Id, priorPeriodEnd, ct);
+                await EnsureNoSubsequentAssetActivityAsync(
+                    book.Id, asset.Id, accountingDate, latestDepreciation, ct);
+                var latestAmount = FixedAssetImpairmentCalculator.CalculateNextDepreciationAmount(
+                    asset.AcquisitionCost, asset.ResidualValue, latestDepreciation,
+                    latestImpairment, remainingPeriods, currency, policy.Rounding);
+                if (latestAmount.Amount > 0m)
+                    throw new DomainException(
+                        "The asset depreciation basis changed while evaluating a zero-value period. Retry the depreciation run.");
+            }, cancellationToken);
+            return existingJournalEntryId;
+        }
 
         var expenseAccount = await accountRepository.GetByIdAsync(
             book.Id, asset.DepreciationExpenseAccountId, cancellationToken);
