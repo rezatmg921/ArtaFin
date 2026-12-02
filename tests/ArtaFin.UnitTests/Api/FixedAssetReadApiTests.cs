@@ -22,6 +22,23 @@ public sealed class FixedAssetReadApiTests
     private const string SigningKey = "fixed-asset-read-test-signing-key-at-least-32-bytes";
 
     [Fact]
+    public async Task ListEvents_WithValidRequest_ReturnsAuditHistory()
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateAuthenticatedClient();
+        var bookId = factory.Asset.FinancialBookId;
+
+        using var response = await client.GetAsync(
+            $"/api/financial-books/{bookId}/fixed-assets/{factory.Asset.Id}/events");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var payload = await response.Content.ReadFromJsonAsync<EventResponse[]>();
+        Assert.NotNull(payload);
+        Assert.Empty(payload);
+        Assert.Equal(factory.Asset.Id, factory.EventsHandler.LastQuery!.FixedAssetId);
+    }
+
+    [Fact]
     public async Task ListAssets_WithValidQuery_ReturnsPageAndAssetSummary()
     {
         using var factory = new ApiFactory();
@@ -83,6 +100,7 @@ public sealed class FixedAssetReadApiTests
         public bool ReturnNullForGet { get; set; }
         public StubListHandler ListHandler { get; }
         public StubGetHandler GetHandler { get; }
+        public StubEventsHandler EventsHandler { get; } = new();
 
         public ApiFactory()
         {
@@ -108,8 +126,10 @@ public sealed class FixedAssetReadApiTests
                 services.UseTestPermissionAuthorization();
                 services.RemoveAll<IRequestHandler<ListFixedAssetsQuery, FixedAssetPage>>();
                 services.RemoveAll<IRequestHandler<GetFixedAssetQuery, FixedAsset?>>();
+                services.RemoveAll<IRequestHandler<ListFixedAssetEventsQuery, IReadOnlyList<FixedAssetEvent>?>>();
                 services.AddSingleton<IRequestHandler<ListFixedAssetsQuery, FixedAssetPage>>(ListHandler);
                 services.AddSingleton<IRequestHandler<GetFixedAssetQuery, FixedAsset?>>(GetHandler);
+                services.AddSingleton<IRequestHandler<ListFixedAssetEventsQuery, IReadOnlyList<FixedAssetEvent>?>>(EventsHandler);
             });
         }
 
@@ -131,6 +151,17 @@ public sealed class FixedAssetReadApiTests
                 100m, 10m, 36, "USD", Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), now);
             asset.Capitalize(Guid.NewGuid(), now);
             return asset;
+        }
+    }
+
+    private sealed class StubEventsHandler : IRequestHandler<ListFixedAssetEventsQuery, IReadOnlyList<FixedAssetEvent>?>
+    {
+        public ListFixedAssetEventsQuery? LastQuery { get; private set; }
+        public Task<IReadOnlyList<FixedAssetEvent>?> Handle(
+            ListFixedAssetEventsQuery request, CancellationToken cancellationToken)
+        {
+            LastQuery = request;
+            return Task.FromResult<IReadOnlyList<FixedAssetEvent>?>([]);
         }
     }
 
@@ -159,6 +190,9 @@ public sealed class FixedAssetReadApiTests
     private sealed record ListItemResponse(Guid Id, string AssetNumber, string Name, string AssetClass,
         DateOnly AcquisitionDate, DateOnly InServiceDate, decimal AcquisitionCost, decimal ResidualValue,
         string Currency, string Status);
+    private sealed record EventResponse(Guid Id, string EventType, DateOnly AccountingDate,
+        decimal Amount, string Currency, Guid JournalEntryId, Guid PerformedByUserId,
+        DateTimeOffset OccurredAt, Guid? CorrectsEventId);
     private sealed record DetailResponse(Guid Id, Guid FinancialBookId, string AssetNumber, string Name,
         string? Description, string? Location, string? Custodian, string AssetClass, DateOnly AcquisitionDate,
         DateOnly InServiceDate, decimal AcquisitionCost, decimal ResidualValue, int UsefulLifeMonths,
