@@ -97,6 +97,56 @@ public sealed class AccountHierarchyChangePersistenceIntegrationTests : IAsyncLi
         Assert.Equal(new[] { firstAt, secondAt }, changes.Select(change => change.OccurredAt).ToArray());
     }
 
+    [Fact]
+    public async Task ChangeParent_WhenAuditInsertFails_RollsBackAccountMutation()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var bookId = Guid.NewGuid();
+        var parentId = Guid.NewGuid();
+        var childId = Guid.NewGuid();
+        var ownerId = Guid.NewGuid();
+        var duplicateAuditId = Guid.NewGuid();
+
+        await using (var setup = new ArtaFinDbContext(_options))
+        {
+            setup.FinancialBooks.Add(FinancialBook.Create(
+                bookId, ownerId, "Hierarchy transaction rollback", "USD", now));
+            setup.Accounts.AddRange(
+                Account.Create(parentId, bookId, "1000", "Parent", AccountType.Asset, now),
+                Account.Create(childId, bookId, "1100", "Child", AccountType.Asset, now));
+            setup.AccountHierarchyChanges.Add(AccountHierarchyChange.Record(
+                duplicateAuditId, Guid.NewGuid(), Guid.NewGuid(), null, Guid.NewGuid(),
+                Guid.NewGuid(), now, "Existing audit row"));
+            await setup.SaveChangesAsync();
+        }
+
+        await using (var operation = new ArtaFinDbContext(_options))
+        {
+            var child = await operation.Accounts.SingleAsync(account => account.Id == childId);
+            var parent = await operation.Accounts.SingleAsync(account => account.Id == parentId);
+
+            await Assert.ThrowsAsync<DbUpdateException>(() =>
+                operation.ExecuteInTransactionAsync(async ct =>
+                {
+                    await operation.AcquireAccountHierarchyLockAsync(bookId, ct);
+                    child.ChangeParent(parent, [parent.Id]);
+                    operation.AccountHierarchyChanges.Add(AccountHierarchyChange.Record(
+                        duplicateAuditId, bookId, childId, null, parentId,
+                        ownerId, now.AddMinutes(1), "This insert must fail"));
+                    await operation.SaveChangesAsync(ct);
+                }, CancellationToken.None));
+        }
+
+        await using var verify = new ArtaFinDbContext(_options);
+        var persistedChild = await verify.Accounts
+            .AsNoTracking()
+            .SingleAsync(account => account.Id == childId);
+
+        Assert.Null(persistedChild.ParentAccountId);
+        Assert.Equal(1, await verify.AccountHierarchyChanges.CountAsync(
+            change => change.Id == duplicateAuditId));
+    }
+
     public async Task DisposeAsync()
     {
         await using var context = new ArtaFinDbContext(_options);
