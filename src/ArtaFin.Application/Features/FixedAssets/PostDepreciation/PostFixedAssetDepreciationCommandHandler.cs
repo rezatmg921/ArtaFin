@@ -81,8 +81,9 @@ public sealed class PostFixedAssetDepreciationCommandHandler(
         // Previously posted depreciation and impairment events remain immutable.
         var alreadyDepreciated = await runRepository.GetTotalPostedAmountAsync(
             book.Id, asset.Id, cancellationToken);
-        var alreadyImpaired = await fixedAssetRepository.GetTotalEventAmountAsync(
-            book.Id, asset.Id, FixedAssetEventType.ImpairmentPosted, cancellationToken);
+        var priorPeriodEnd = command.PeriodStart.AddDays(-1);
+        var alreadyImpaired = await fixedAssetRepository.GetTotalEventAmountThroughDateAsync(
+            book.Id, asset.Id, FixedAssetEventType.ImpairmentPosted, priorPeriodEnd, cancellationToken);
         var remainingPeriods = schedule.Count(item => item.Period >= command.PeriodStart);
         var remainingDepreciableAmount =
             asset.AcquisitionCost - asset.ResidualValue - alreadyDepreciated - alreadyImpaired;
