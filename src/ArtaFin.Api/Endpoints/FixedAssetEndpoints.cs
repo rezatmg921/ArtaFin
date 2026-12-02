@@ -172,6 +172,10 @@ internal static class FixedAssetEndpoints
         ISender sender,
         CancellationToken cancellationToken)
     {
+        var asset = await sender.Send(new GetFixedAssetQuery(financialBookId, fixedAssetId), cancellationToken);
+        if (asset is null)
+            return Results.NotFound();
+
         var events = await sender.Send(
             new ListFixedAssetEventsQuery(financialBookId, fixedAssetId), cancellationToken);
         return Results.Ok(events.Select(item => new FixedAssetEventResponse(
@@ -185,6 +189,10 @@ internal static class FixedAssetEndpoints
         ISender sender,
         CancellationToken cancellationToken)
     {
+        var asset = await sender.Send(new GetFixedAssetQuery(financialBookId, fixedAssetId), cancellationToken);
+        if (asset is null)
+            return Results.NotFound();
+
         var runs = await sender.Send(
             new ListFixedAssetDepreciationRunsQuery(financialBookId, fixedAssetId), cancellationToken);
         return Results.Ok(runs.Select(run => new FixedAssetDepreciationRunResponse(
