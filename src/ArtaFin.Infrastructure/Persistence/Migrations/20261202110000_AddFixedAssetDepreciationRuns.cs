@@ -65,9 +65,9 @@ public sealed class AddFixedAssetDepreciationRuns : Migration
             columns: new[] { "JournalEntryId", "FixedAssetId" },
             unique: true);
         migrationBuilder.CreateIndex(
-            name: "IX_FixedAssetDepreciationRuns_PolicyId",
+            name: "IX_FixedAssetDepreciationRuns_FinancialBookId_PolicyId",
             table: "FixedAssetDepreciationRuns",
-            column: "PolicyId");
+            columns: new[] { "FinancialBookId", "PolicyId" });
     }
 
     protected override void Down(MigrationBuilder migrationBuilder) =>
