@@ -4,6 +4,7 @@ using ArtaFin.Application.Features.FixedAssets.ReadFixedAssets;
 using ArtaFin.Application.Features.FixedAssets.UpdateFixedAsset;
 using ArtaFin.Application.Features.FixedAssets.CreateDepreciationPolicy;
 using ArtaFin.Application.Features.FixedAssets.PostDepreciation;
+using ArtaFin.Application.Features.FixedAssets.PostImpairment;
 using ArtaFin.Application.Features.FixedAssets.DisposeFixedAsset;
 using ArtaFin.Application.Features.FixedAssets.ReconcileFixedAssets;
 using MediatR;
@@ -77,6 +78,17 @@ internal static class FixedAssetEndpoints
             .WithTags("Fixed Assets")
             .RequireAuthorization("Permission:Transactions.Create")
             .Produces<FixedAssetDepreciationPostedResponse>()
+            .ProducesValidationProblem()
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        endpoints.MapPost("/api/financial-books/{financialBookId:guid}/fixed-assets/{fixedAssetId:guid}/impairment", PostImpairmentAsync)
+            .WithName("PostFixedAssetImpairment")
+            .WithTags("Fixed Assets")
+            .RequireAuthorization("Permission:Transactions.Create")
+            .Produces<FixedAssetImpairmentPostedResponse>()
             .ProducesValidationProblem()
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status404NotFound)
@@ -157,6 +169,28 @@ internal static class FixedAssetEndpoints
 
         return Results.Ok(new FixedAssetDepreciationPostedResponse(
             fixedAssetId, request.PeriodStart, journalEntryId.Value));
+    }
+
+    private static async Task<IResult> PostImpairmentAsync(
+        Guid financialBookId,
+        Guid fixedAssetId,
+        PostFixedAssetImpairmentRequest request,
+        ISender sender,
+        CancellationToken cancellationToken)
+    {
+        if (request.RecoverableAmount < 0m)
+            return Results.ValidationProblem(new Dictionary<string, string[]> {
+                ["recoverableAmount"] = ["Recoverable amount cannot be negative."]
+            });
+
+        var journalEntryId = await sender.Send(new PostFixedAssetImpairmentCommand(
+            financialBookId, fixedAssetId, request.RecoverableAmount, request.AccountingDate),
+            cancellationToken);
+        if (!journalEntryId.HasValue)
+            return Results.NotFound();
+
+        return Results.Ok(new FixedAssetImpairmentPostedResponse(
+            fixedAssetId, request.RecoverableAmount, journalEntryId.Value));
     }
 
     private static async Task<IResult> DisposeAsync(
@@ -422,3 +456,6 @@ internal sealed record DisposeFixedAssetRequest(
     decimal ProceedsAmount, Guid? ProceedsAccountId = null, DateOnly? AccountingDate = null);
 
 internal sealed record FixedAssetDisposedResponse(Guid FixedAssetId, Guid JournalEntryId);
+
+public sealed record PostFixedAssetImpairmentRequest(decimal RecoverableAmount, DateOnly? AccountingDate = null);
+public sealed record FixedAssetImpairmentPostedResponse(Guid FixedAssetId, decimal RecoverableAmount, Guid JournalEntryId);
