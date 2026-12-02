@@ -551,6 +551,52 @@ public sealed class AccountHierarchyChangePersistenceIntegrationTests : IAsyncLi
         Assert.Null(child.ParentAccountId);
     }
 
+
+    [Fact]
+    public async Task DeleteParent_WhenChildAccountsExist_RejectsDeletionAndPreservesHierarchy()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var bookId = Guid.NewGuid();
+        var ownerId = Guid.NewGuid();
+        var parentId = Guid.NewGuid();
+        var childId = Guid.NewGuid();
+        var grandchildId = Guid.NewGuid();
+
+        await using (var setup = new ArtaFinDbContext(_options))
+        {
+            setup.FinancialBooks.Add(FinancialBook.Create(
+                bookId, ownerId, "Parent deletion protection", "USD", now));
+            var parent = Account.Create(parentId, bookId, "1000", "Parent", AccountType.Asset, now);
+            var child = Account.Create(childId, bookId, "1100", "Child", AccountType.Asset, now);
+            var grandchild = Account.Create(grandchildId, bookId, "1110", "Grandchild", AccountType.Asset, now);
+            child.ChangeParent(parent, [parent.Id]);
+            grandchild.ChangeParent(child, [child.Id, parent.Id]);
+            setup.Accounts.AddRange(parent, child, grandchild);
+            await setup.SaveChangesAsync();
+        }
+
+        await using (var operation = new ArtaFinDbContext(_options))
+        {
+            var parent = await operation.Accounts.SingleAsync(account => account.Id == parentId);
+            operation.Accounts.Remove(parent);
+
+            await Assert.ThrowsAsync<AccountHasChildAccountsException>(
+                () => operation.SaveChangesAsync());
+        }
+
+        await using var verify = new ArtaFinDbContext(_options);
+        var persistedParent = await verify.Accounts.AsNoTracking()
+            .SingleAsync(account => account.Id == parentId);
+        var persistedChild = await verify.Accounts.AsNoTracking()
+            .SingleAsync(account => account.Id == childId);
+        var persistedGrandchild = await verify.Accounts.AsNoTracking()
+            .SingleAsync(account => account.Id == grandchildId);
+
+        Assert.Null(persistedParent.ParentAccountId);
+        Assert.Equal(parentId, persistedChild.ParentAccountId);
+        Assert.Equal(childId, persistedGrandchild.ParentAccountId);
+    }
+
     public async Task DisposeAsync()
     {
         await using var context = new ArtaFinDbContext(_options);
