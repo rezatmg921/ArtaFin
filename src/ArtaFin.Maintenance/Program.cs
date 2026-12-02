@@ -131,8 +131,15 @@ if (isParentCorrectionPlanCommand)
     Console.WriteLine("============================================");
     Console.WriteLine($"دفاتر مالی بررسی‌شده: {plan.FinancialBooksProcessed}");
     Console.WriteLine($"حساب‌های بررسی‌شده: {plan.AccountsAudited}");
-    Console.WriteLine($"تعداد پیشنهادها: {plan.Suggestions.Count}");
+    Console.WriteLine($"تعداد پیشنهادهای قابل اعمال: {plan.Suggestions.Count}");
+    Console.WriteLine($"تعداد حساب‌های دارای سابقه سند (غیرقابل اصلاح): {plan.BlockedAccounts.Count}");
     Console.WriteLine($"تعداد ایرادهای اعتبارسنجی: {plan.ValidationIssues.Count}");
+
+    foreach (var blocked in plan.BlockedAccounts)
+    {
+        Console.WriteLine($"  [ردشده] دفتر: {blocked.FinancialBookId} | حساب: {blocked.AccountCode}");
+        Console.WriteLine($"    {blocked.Reason}");
+    }
 
     foreach (var issue in plan.ValidationIssues)
     {
