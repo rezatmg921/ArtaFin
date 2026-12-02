@@ -37,6 +37,8 @@ public sealed class FixedAsset : AggregateRoot
     public Guid CostAccountId { get; private set; }
     public Guid AccumulatedDepreciationAccountId { get; private set; }
     public Guid DepreciationExpenseAccountId { get; private set; }
+    public Guid? AccumulatedImpairmentAccountId { get; private set; }
+    public Guid? ImpairmentExpenseAccountId { get; private set; }
     public Guid? DisposalGainLossAccountId { get; private set; }
     public FixedAssetStatus Status { get; private set; }
     public Guid? CapitalizationJournalEntryId { get; private set; }
@@ -49,6 +51,7 @@ public sealed class FixedAsset : AggregateRoot
         DateOnly inServiceDate, decimal acquisitionCost, decimal residualValue,
         int usefulLifeMonths, string currency, Guid costAccountId,
         Guid accumulatedDepreciationAccountId, Guid depreciationExpenseAccountId,
+        Guid? accumulatedImpairmentAccountId, Guid? impairmentExpenseAccountId,
         Guid? disposalGainLossAccountId, DateTimeOffset createdAt) : base(id)
     {
         FinancialBookId = financialBookId;
@@ -67,6 +70,8 @@ public sealed class FixedAsset : AggregateRoot
         CostAccountId = costAccountId;
         AccumulatedDepreciationAccountId = accumulatedDepreciationAccountId;
         DepreciationExpenseAccountId = depreciationExpenseAccountId;
+        AccumulatedImpairmentAccountId = accumulatedImpairmentAccountId;
+        ImpairmentExpenseAccountId = impairmentExpenseAccountId;
         DisposalGainLossAccountId = disposalGainLossAccountId;
         CreatedAt = createdAt;
         Status = FixedAssetStatus.Draft;
@@ -79,7 +84,8 @@ public sealed class FixedAsset : AggregateRoot
         Guid costAccountId, Guid accumulatedDepreciationAccountId,
         Guid depreciationExpenseAccountId, DateTimeOffset createdAt,
         string? description = null, string? location = null, string? custodian = null,
-        Guid? disposalGainLossAccountId = null)
+        Guid? disposalGainLossAccountId = null,
+        Guid? accumulatedImpairmentAccountId = null, Guid? impairmentExpenseAccountId = null)
     {
         if (id == Guid.Empty) throw new ArgumentException("Asset id cannot be empty.", nameof(id));
         if (financialBookId == Guid.Empty) throw new ArgumentException("Financial book id cannot be empty.", nameof(financialBookId));
@@ -104,7 +110,11 @@ public sealed class FixedAsset : AggregateRoot
         if (costAccountId == Guid.Empty || accumulatedDepreciationAccountId == Guid.Empty ||
             depreciationExpenseAccountId == Guid.Empty)
             throw new ArgumentException("Cost, accumulated-depreciation, and depreciation-expense accounts are required.");
-        var accountIds = new[] { costAccountId, accumulatedDepreciationAccountId, depreciationExpenseAccountId, disposalGainLossAccountId };
+        if (accumulatedImpairmentAccountId == Guid.Empty || impairmentExpenseAccountId == Guid.Empty)
+            throw new ArgumentException("Impairment account ids cannot be empty when supplied.");
+        if (accumulatedImpairmentAccountId.HasValue != impairmentExpenseAccountId.HasValue)
+            throw new ArgumentException("Accumulated-impairment and impairment-expense accounts must be configured together.");
+        var accountIds = new[] { costAccountId, accumulatedDepreciationAccountId, depreciationExpenseAccountId, accumulatedImpairmentAccountId, impairmentExpenseAccountId, disposalGainLossAccountId };
         if (accountIds.Where(x => x.HasValue).Select(x => x!.Value).Distinct().Count() != accountIds.Count(x => x.HasValue))
             throw new ArgumentException("Fixed-asset accounting accounts must be different.");
 
@@ -112,7 +122,8 @@ public sealed class FixedAsset : AggregateRoot
             normalizedDescription, normalizedLocation, normalizedCustodian, normalizedClass,
             acquisitionDate, inServiceDate, acquisitionCost, residualValue, usefulLifeMonths,
             currency.Trim().ToUpperInvariant(), costAccountId, accumulatedDepreciationAccountId,
-            depreciationExpenseAccountId, disposalGainLossAccountId, createdAt);
+            depreciationExpenseAccountId, accumulatedImpairmentAccountId, impairmentExpenseAccountId,
+            disposalGainLossAccountId, createdAt);
     }
 
     public void UpdateDraftMetadata(string name, string assetClass, string? description, string? location, string? custodian)
