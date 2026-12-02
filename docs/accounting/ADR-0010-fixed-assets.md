@@ -60,7 +60,7 @@ This ensures period close and asset posting serialize on the same book-level loc
 Impairment uses dedicated, optional account mappings on each fixed asset: a debit-normal Expense account for impairment losses and a credit-normal contra-asset account for accumulated impairment. Both mappings must be configured together before an impairment can be posted. They must be distinct from the cost, depreciation, and each other. The schema keeps these mappings nullable for existing assets; assets without them remain usable for depreciation and disposal, but cannot receive a new impairment posting until configured. Existing capitalized assets with no impairment history can be configured through `PUT /api/financial-books/{financialBookId}/fixed-assets/{fixedAssetId}/impairment-accounts`. The configuration is serialized with posting under the financial-book period lock. Once impairment has been posted, changing the mappings is blocked because it requires an explicit reclassification journal. Legacy assets whose historical impairment was posted to the combined depreciation contra account continue to dispose and reconcile through that combined account.
 
 For an impairment assessment:
-- carrying amount = acquisition cost less posted depreciation and prior impairment events;
+- carrying amount = acquisition cost less posted depreciation and net impairment (recognized losses less posted reversals);
 - impairment loss = carrying amount less recoverable amount;
 - recoverable amount must be at least residual value and below carrying amount;
 - the impairment event and balanced journal entry commit atomically under the financial-book period lock;
