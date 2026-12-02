@@ -43,6 +43,14 @@ internal sealed class FixedAssetReconciliationReadRepository(ArtaFinDbContext db
             .Select(run => new { run.FixedAssetId, run.Amount, run.AccountingDate })
             .ToListAsync(cancellationToken);
 
+        var impairmentEvents = await dbContext.FixedAssetEvents.AsNoTracking()
+            .Where(item => item.FinancialBookId == financialBookId &&
+                assetIds.Contains(item.FixedAssetId) &&
+                item.EventType == FixedAssetEventType.ImpairmentPosted &&
+                item.AccountingDate <= asOfDate)
+            .Select(item => new { item.FixedAssetId, item.Amount, item.AccountingDate })
+            .ToListAsync(cancellationToken);
+
         var rows = assets.Select(item =>
         {
             var disposalDate = disposalEvents
@@ -55,8 +63,13 @@ internal sealed class FixedAssetReconciliationReadRepository(ArtaFinDbContext db
                 item.Asset.Status, item.Capitalized.AccountingDate, disposalDate,
                 item.Asset.AcquisitionCost, item.Asset.ResidualValue, item.Asset.CostAccountId,
                 item.Asset.AccumulatedDepreciationAccountId,
-                runs.Sum(run => run.Amount),
-                runs.Length == 0 ? null : runs.Max(run => run.AccountingDate));
+                runs.Sum(run => run.Amount) + impairmentEvents
+                    .Where(e => e.FixedAssetId == item.Asset.Id).Sum(e => e.Amount),
+                new DateOnly?[] {
+                    runs.Length == 0 ? null : runs.Max(run => run.AccountingDate),
+                    impairmentEvents.Where(e => e.FixedAssetId == item.Asset.Id)
+                        .Select(e => (DateOnly?)e.AccountingDate).Max()
+                }.Max());
         }).OrderBy(item => item.AssetNumber).ToArray();
 
         var ledger = await GetLedgerAsync(financialBookId, asOfDate, cancellationToken);
