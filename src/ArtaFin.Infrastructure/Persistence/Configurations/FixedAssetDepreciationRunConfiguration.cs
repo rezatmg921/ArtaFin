@@ -44,6 +44,8 @@ public sealed class FixedAssetDepreciationRunConfiguration
 
         builder.HasIndex(run => new { run.FinancialBookId, run.FixedAssetId, run.PeriodStart })
             .IsUnique().HasDatabaseName("UX_FixedAssetDepreciationRuns_Book_Asset_Period");
+        builder.HasIndex(run => new { run.FinancialBookId, run.JournalEntryId })
+            .HasDatabaseName("IX_FixedAssetDepreciationRuns_Book_JournalEntry");
         builder.HasIndex(run => new { run.JournalEntryId, run.FixedAssetId })
             .IsUnique().HasDatabaseName("UX_FixedAssetDepreciationRuns_JournalEntry_Asset");
     }
