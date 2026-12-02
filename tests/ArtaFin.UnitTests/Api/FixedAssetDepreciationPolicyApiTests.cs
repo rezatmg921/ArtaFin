@@ -105,6 +105,8 @@ public sealed class FixedAssetDepreciationPolicyApiTests
     private sealed class ApiFactory : WebApplicationFactory<Program>
     {
         public StubHandler Handler { get; } = new();
+        public StubListHandler ListHandler { get; } = new();
+
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.ConfigureAppConfiguration((_, configuration) =>
