@@ -65,6 +65,14 @@ internal static class FixedAssetEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
+        endpoints.MapGet("/api/financial-books/{financialBookId:guid}/fixed-assets/{fixedAssetId:guid}/events", ListEventsAsync)
+            .WithName("ListFixedAssetEvents")
+            .WithTags("Fixed Assets")
+            .RequireAuthorization("Permission:Accounts.Read")
+            .Produces<IReadOnlyList<FixedAssetEventResponse>>()
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status404NotFound);
+
         endpoints.MapGet("/api/financial-books/{financialBookId:guid}/fixed-assets/{fixedAssetId:guid}/depreciation-runs", ListDepreciationRunsAsync)
             .WithName("ListFixedAssetDepreciationRuns")
             .WithTags("Fixed Assets")
@@ -156,6 +164,22 @@ internal static class FixedAssetEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict);
 
         return endpoints;
+    }
+
+    private static async Task<IResult> ListEventsAsync(
+        Guid financialBookId,
+        Guid fixedAssetId,
+        ISender sender,
+        CancellationToken cancellationToken)
+    {
+        var events = await sender.Send(
+            new ListFixedAssetEventsQuery(financialBookId, fixedAssetId), cancellationToken);
+        if (events is null)
+            return Results.NotFound();
+
+        return Results.Ok(events.Select(item => new FixedAssetEventResponse(
+            item.Id, item.EventType.ToString(), item.AccountingDate, item.Amount, item.Currency,
+            item.JournalEntryId, item.PerformedByUserId, item.OccurredAt, item.CorrectsEventId)).ToArray());
     }
 
     private static async Task<IResult> ListDepreciationRunsAsync(
@@ -566,6 +590,10 @@ internal sealed record FixedAssetDepreciationPolicyResponse(
 
 internal sealed record PostFixedAssetDepreciationRequest(
     DateOnly PeriodStart, DateOnly? AccountingDate = null);
+
+internal sealed record FixedAssetEventResponse(
+    Guid Id, string EventType, DateOnly AccountingDate, decimal Amount, string Currency,
+    Guid JournalEntryId, Guid PerformedByUserId, DateTimeOffset OccurredAt, Guid? CorrectsEventId);
 
 internal sealed record FixedAssetDepreciationRunResponse(
     Guid Id, Guid FixedAssetId, DateOnly PeriodStart, decimal Amount, string Currency,
