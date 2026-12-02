@@ -39,14 +39,22 @@ var isHierarchyAuditCommand = string.Equals(command, "account-hierarchy", String
     operation == "audit";
 var isParentCorrectionPlanCommand = string.Equals(command, "account-hierarchy", StringComparison.OrdinalIgnoreCase) &&
     operation == "plan-parent-corrections";
+var isParentCorrectionApplyCommand = string.Equals(command, "account-hierarchy", StringComparison.OrdinalIgnoreCase) &&
+    operation == "apply-parent-corrections";
 
-if (!isChartCommand && !isHierarchyAuditCommand && !isParentCorrectionPlanCommand)
+if (!isChartCommand && !isHierarchyAuditCommand && !isParentCorrectionPlanCommand && !isParentCorrectionApplyCommand)
 {
     PrintUsage();
     return 2;
 }
 
-if (allBooks == (bookIdArgument is not null))
+if (isParentCorrectionApplyCommand && (allBooks || bookIdArgument is null))
+{
+    Console.Error.WriteLine("Parent corrections require exactly one --book-id <GUID>; --all is not supported.");
+    return 2;
+}
+
+if (!isParentCorrectionApplyCommand && allBooks == (bookIdArgument is not null))
 {
     Console.Error.WriteLine("Specify exactly one target: --all or --book-id <GUID>.");
     return 2;
@@ -154,6 +162,20 @@ if (isParentCorrectionPlanCommand)
     return plan.IsValid ? (plan.IsClean ? 0 : 3) : 4;
 }
 
+if (isParentCorrectionApplyCommand)
+{
+    var applier = scope.ServiceProvider.GetRequiredService<ApplyStandardChartParentCorrectionsService>();
+    Console.WriteLine("در حال اعمال اصلاح والد حساب‌ها...");
+    var applied = await applier.ApplyAsync(financialBookId!.Value);
+    Console.WriteLine();
+    Console.WriteLine("نتیجه عملیات اصلاح والد حساب‌ها");
+    Console.WriteLine("==============================");
+    Console.WriteLine($"دفتر مالی: {applied.FinancialBookId}");
+    Console.WriteLine($"تعداد اصلاحات اعمال‌شده: {applied.CorrectionsApplied}");
+    Console.WriteLine("برای اطمینان، فرمان account-hierarchy audit را اجرا کنید.");
+    return 0;
+}
+
 var seeder = scope.ServiceProvider
     .GetRequiredService<SeedStandardAccountsForExistingBooksService>();
 
@@ -235,6 +257,7 @@ static void PrintUsage()
     Console.WriteLine("  chart-of-accounts apply --book-id <GUID>");
     Console.WriteLine("  account-hierarchy plan-parent-corrections --all");
     Console.WriteLine("  account-hierarchy plan-parent-corrections --book-id <GUID>");
+    Console.WriteLine("  account-hierarchy apply-parent-corrections --book-id <GUID>");
     Console.WriteLine("  account-hierarchy audit --all");
     Console.WriteLine("  account-hierarchy audit --book-id <GUID>");
 }
