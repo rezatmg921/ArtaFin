@@ -106,6 +106,17 @@ internal static class FixedAssetEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
+        endpoints.MapPost("/api/financial-books/{financialBookId:guid}/fixed-assets/{fixedAssetId:guid}/impairment-reversal", ReverseImpairmentAsync)
+            .WithName("ReverseFixedAssetImpairment")
+            .WithTags("Fixed Assets")
+            .RequireAuthorization("Permission:Transactions.Create")
+            .Produces<FixedAssetImpairmentReversedResponse>()
+            .ProducesValidationProblem()
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
         endpoints.MapPost("/api/financial-books/{financialBookId:guid}/fixed-assets/{fixedAssetId:guid}/disposal", DisposeAsync)
             .WithName("DisposeFixedAsset")
             .WithTags("Fixed Assets")
@@ -221,6 +232,28 @@ internal static class FixedAssetEndpoints
             return Results.NotFound();
 
         return Results.Ok(new FixedAssetImpairmentPostedResponse(
+            fixedAssetId, request.RecoverableAmount, journalEntryId.Value));
+    }
+
+    private static async Task<IResult> ReverseImpairmentAsync(
+        Guid financialBookId,
+        Guid fixedAssetId,
+        ReverseFixedAssetImpairmentRequest request,
+        ISender sender,
+        CancellationToken cancellationToken)
+    {
+        if (request.RecoverableAmount < 0m)
+            return Results.ValidationProblem(new Dictionary<string, string[]> {
+                ["recoverableAmount"] = ["Recoverable amount cannot be negative."]
+            });
+
+        var journalEntryId = await sender.Send(new ReverseFixedAssetImpairmentCommand(
+            financialBookId, fixedAssetId, request.RecoverableAmount, request.AccountingDate),
+            cancellationToken);
+        if (!journalEntryId.HasValue)
+            return Results.NotFound();
+
+        return Results.Ok(new FixedAssetImpairmentReversedResponse(
             fixedAssetId, request.RecoverableAmount, journalEntryId.Value));
     }
 
@@ -496,3 +529,5 @@ internal sealed record FixedAssetDisposedResponse(Guid FixedAssetId, Guid Journa
 public sealed record ConfigureFixedAssetImpairmentAccountsRequest(Guid AccumulatedImpairmentAccountId, Guid ImpairmentExpenseAccountId);
 public sealed record PostFixedAssetImpairmentRequest(decimal RecoverableAmount, DateOnly? AccountingDate = null);
 public sealed record FixedAssetImpairmentPostedResponse(Guid FixedAssetId, decimal RecoverableAmount, Guid JournalEntryId);
+public sealed record ReverseFixedAssetImpairmentRequest(decimal RecoverableAmount, DateOnly? AccountingDate = null);
+public sealed record FixedAssetImpairmentReversedResponse(Guid FixedAssetId, decimal RecoverableAmount, Guid JournalEntryId);
