@@ -73,7 +73,8 @@ public sealed class FixedAssetReconciliationQueryHandler(
         var accountRows = new List<FixedAssetReconciliationAccountRow>();
         var costAccountIds = data.Assets.Select(asset => asset.CostAccountId).Distinct();
         var accumulatedAccountIds = data.Assets.Select(asset => asset.AccumulatedDepreciationAccountId).Distinct();
-        var impairmentAccountIds = data.Assets.Select(asset => asset.AccumulatedImpairmentAccountId ?? asset.AccumulatedDepreciationAccountId).Distinct();
+        var impairmentAccountIds = data.Assets.Where(asset => asset.AccumulatedImpairmentAccountId.HasValue)
+            .Select(asset => asset.AccumulatedImpairmentAccountId!.Value).Distinct();
         foreach (var accountId in costAccountIds)
         {
             var subledger = data.Assets.Where(asset => asset.CostAccountId == accountId && !asset.DisposalDate.HasValue)
@@ -83,13 +84,15 @@ public sealed class FixedAssetReconciliationQueryHandler(
         foreach (var accountId in accumulatedAccountIds)
         {
             var subledger = data.Assets.Where(asset => asset.AccumulatedDepreciationAccountId == accountId && !asset.DisposalDate.HasValue)
-                .Sum(asset => Math.Min(asset.PostedDepreciation, asset.AcquisitionCost - asset.ResidualValue));
+                .Sum(asset => Math.Min(asset.PostedDepreciation +
+                    (asset.AccumulatedImpairmentAccountId is null ? asset.PostedImpairment : 0m),
+                    asset.AcquisitionCost - asset.ResidualValue));
             AddAccountRow(accountId, "AccumulatedDepreciation", subledger, AccountNormalBalance.Credit);
         }
         foreach (var accountId in impairmentAccountIds)
         {
             var subledger = data.Assets.Where(asset =>
-                    (asset.AccumulatedImpairmentAccountId ?? asset.AccumulatedDepreciationAccountId) == accountId &&
+                    asset.AccumulatedImpairmentAccountId == accountId &&
                     !asset.DisposalDate.HasValue)
                 .Sum(asset => Math.Min(asset.PostedImpairment,
                     Math.Max(0m, asset.AcquisitionCost - asset.ResidualValue - asset.PostedDepreciation)));
