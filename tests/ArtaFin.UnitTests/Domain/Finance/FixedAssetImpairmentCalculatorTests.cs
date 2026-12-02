@@ -85,6 +85,48 @@ public sealed class FixedAssetImpairmentCalculatorTests
         Assert.Equal(15m, amount.Amount);
     }
 
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(-1, 0)]
+    public void CalculateNextDepreciationAmount_RejectsNonPositiveAcquisitionCost(
+        decimal acquisitionCost, decimal residualValue)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            FixedAssetImpairmentCalculator.CalculateNextDepreciationAmount(
+                acquisitionCost, residualValue, 0m, 0m, 1,
+                Currency.FromCode("USD"), MidpointRounding.ToEven));
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(101)]
+    public void CalculateNextDepreciationAmount_RejectsResidualOutsideAcquisitionCost(
+        decimal residualValue)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            FixedAssetImpairmentCalculator.CalculateNextDepreciationAmount(
+                100m, residualValue, 0m, 0m, 1,
+                Currency.FromCode("USD"), MidpointRounding.ToEven));
+    }
+
+    [Fact]
+    public void CalculateNextDepreciationAmount_RejectsNegativePostedDepreciation()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            FixedAssetImpairmentCalculator.CalculateNextDepreciationAmount(
+                100m, 10m, -1m, 0m, 1,
+                Currency.FromCode("USD"), MidpointRounding.ToEven));
+    }
+
+    [Fact]
+    public void CalculateNextDepreciationAmount_RejectsNegativeImpairment()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            FixedAssetImpairmentCalculator.CalculateNextDepreciationAmount(
+                100m, 10m, 0m, -1m, 1,
+                Currency.FromCode("USD"), MidpointRounding.ToEven));
+    }
+
     [Fact]
     public void CalculateNextDepreciationAmount_LastPeriodAbsorbsRoundingRemainder()
     {
