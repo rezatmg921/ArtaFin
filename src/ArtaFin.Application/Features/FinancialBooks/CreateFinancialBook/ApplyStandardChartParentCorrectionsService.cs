@@ -1,4 +1,5 @@
 using ArtaFin.Application.Abstractions.Persistence;
+using ArtaFin.Application.Features.Accounts.AuditAccountHierarchy;
 using ArtaFin.Domain.Common;
 using ArtaFin.Domain.Finance;
 
