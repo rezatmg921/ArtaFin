@@ -17,17 +17,18 @@ public static class FixedAssetImpairmentCalculator
     {
         if (acquisitionCost <= 0m || residualValue < 0m || residualValue > acquisitionCost)
             throw new ArgumentOutOfRangeException(nameof(acquisitionCost));
-        if (postedDepreciation < 0m || postedImpairment < 0m)
+        if (postedDepreciation < 0m || postedImpairment < 0m || recoverableAmount < 0m)
             throw new ArgumentOutOfRangeException(nameof(postedDepreciation));
 
         var depreciableBase = acquisitionCost - residualValue;
-        if (postedDepreciation + postedImpairment > depreciableBase)
-            throw new DomainException("Posted depreciation and impairment exceed the asset's depreciable base.");
+        if (postedDepreciation > depreciableBase)
+            throw new DomainException("Posted depreciation exceeds the asset's depreciable base.");
+        if (postedImpairment > acquisitionCost - postedDepreciation)
+            throw new DomainException("Posted impairment exceeds the asset's remaining carrying amount.");
 
         var carryingAmount = acquisitionCost - postedDepreciation - postedImpairment;
-        if (recoverableAmount < residualValue || recoverableAmount >= carryingAmount)
-            throw new DomainException(
-                "Recoverable amount must be below carrying amount and cannot be below the asset's residual value.");
+        if (recoverableAmount >= carryingAmount)
+            throw new DomainException("Recoverable amount must be below the asset's carrying amount.");
 
         return carryingAmount - recoverableAmount;
     }
@@ -72,11 +73,17 @@ public static class FixedAssetImpairmentCalculator
         if (impairmentEffectiveBeforePeriod < 0m)
             throw new ArgumentOutOfRangeException(nameof(impairmentEffectiveBeforePeriod));
 
-        var remaining = acquisitionCost - residualValue -
+        var depreciableBase = acquisitionCost - residualValue;
+        if (postedDepreciation > depreciableBase)
+            throw new DomainException("Posted depreciation exceeds the asset's depreciable base.");
+        var carryingAmountAfterImpairment = acquisitionCost -
             postedDepreciation - impairmentEffectiveBeforePeriod;
-        if (remaining < 0m)
-            throw new DomainException("Posted depreciation and impairment exceed the asset's depreciable base.");
+        if (carryingAmountAfterImpairment < 0m)
+            throw new DomainException("Posted impairment exceeds the asset's remaining carrying amount.");
 
+        // An impairment may reduce carrying amount below residual value.
+        // In that case no further depreciation is charged until estimates change.
+        var remaining = Math.Max(0m, carryingAmountAfterImpairment - residualValue);
         var amount = remainingPeriods == 1
             ? remaining
             : decimal.Round(remaining / remainingPeriods, currency.MinorUnit, rounding);
