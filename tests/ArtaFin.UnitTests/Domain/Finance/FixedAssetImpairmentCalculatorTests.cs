@@ -14,9 +14,10 @@ public sealed class FixedAssetImpairmentCalculatorTests
     }
 
     [Fact]
-    public void CalculateLoss_RejectsRecoverableAmountBelowResidualValue()
+    public void CalculateLoss_AllowsRecoverableAmountBelowResidualValueUnderIas36()
     {
-        Assert.Throws<DomainException>(() => FixedAssetImpairmentCalculator.CalculateLoss(100m, 10m, 20m, 0m, 9m));
+        var loss = FixedAssetImpairmentCalculator.CalculateLoss(100m, 10m, 20m, 72m, 5m);
+        Assert.Equal(3m, loss);
     }
 
     [Fact]
@@ -26,9 +27,9 @@ public sealed class FixedAssetImpairmentCalculatorTests
     }
 
     [Fact]
-    public void CalculateLoss_RejectsAmountsAboveDepreciableBase()
+    public void CalculateLoss_RejectsPostedDepreciationAboveDepreciableBase()
     {
-        Assert.Throws<DomainException>(() => FixedAssetImpairmentCalculator.CalculateLoss(100m, 10m, 80m, 11m, 5m));
+        Assert.Throws<DomainException>(() => FixedAssetImpairmentCalculator.CalculateLoss(100m, 10m, 91m, 0m, 5m));
     }
 
     [Theory]
@@ -62,6 +63,22 @@ public sealed class FixedAssetImpairmentCalculatorTests
         var amount = FixedAssetImpairmentCalculator.CalculateNextDepreciationAmount(100m, 10m, 20m, 10m, 4,
             Currency.FromCode("USD"), MidpointRounding.ToEven);
         Assert.Equal(15m, amount.Amount);
+    }
+
+    [Fact]
+    public void CalculateNextDepreciationAmount_ReturnsZeroWhenImpairmentHasReducedCarryingAmountBelowResidualValue()
+    {
+        var amount = FixedAssetImpairmentCalculator.CalculateNextDepreciationAmount(100m, 10m, 20m, 75m, 4,
+            Currency.FromCode("USD"), MidpointRounding.ToEven);
+        Assert.Equal(0m, amount.Amount);
+    }
+
+    [Fact]
+    public void CalculateNextDepreciationAmount_ResumesDepreciationAfterImpairmentReversalRestoresHeadroom()
+    {
+        var amount = FixedAssetImpairmentCalculator.CalculateNextDepreciationAmount(100m, 10m, 20m, 65m, 3,
+            Currency.FromCode("USD"), MidpointRounding.ToEven);
+        Assert.Equal(1.67m, amount.Amount);
     }
 
     [Theory]
