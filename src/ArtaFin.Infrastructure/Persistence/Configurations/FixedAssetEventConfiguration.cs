@@ -10,7 +10,7 @@ public sealed class FixedAssetEventConfiguration : IEntityTypeConfiguration<Fixe
     {
         builder.ToTable("FixedAssetEvents", table =>
         {
-            table.HasCheckConstraint("CK_FixedAssetEvents_Type_Valid", "[EventType] IN (1, 2, 3, 4, 5, 6)");
+            table.HasCheckConstraint("CK_FixedAssetEvents_Type_Valid", "[EventType] IN (1, 2, 3, 4, 5, 6, 7)");
             table.HasCheckConstraint("CK_FixedAssetEvents_Amount_Positive", "[Amount] > 0");
         });
         builder.HasKey(item => item.Id);
