@@ -88,6 +88,12 @@ public sealed class ReverseJournalEntryCommandHandler(
             throw new JournalEntryLinkedToPaymentException();
         }
 
+        if (await journalEntryRepository.IsLinkedToFixedAssetEventAsync(
+                financialBook.Id, original.Id, cancellationToken))
+        {
+            throw new JournalEntryLinkedToFixedAssetException();
+        }
+
         var reversal = JournalEntry.Reverse(
             Guid.NewGuid(),
             original,
