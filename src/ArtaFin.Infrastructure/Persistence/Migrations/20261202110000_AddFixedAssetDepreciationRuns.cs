@@ -39,10 +39,10 @@ public sealed class AddFixedAssetDepreciationRuns : Migration
                     principalColumns: new[] { "FinancialBookId", "Id" },
                     onDelete: ReferentialAction.Restrict);
                 table.ForeignKey(
-                    name: "FK_FixedAssetDepreciationRuns_FixedAssetDepreciationPolicies_PolicyId",
-                    column: x => x.PolicyId,
+                    name: "FK_FixedAssetDepreciationRuns_FixedAssetDepreciationPolicies_FinancialBookId_PolicyId",
+                    columns: x => new { x.FinancialBookId, x.PolicyId },
                     principalTable: "FixedAssetDepreciationPolicies",
-                    principalColumn: "Id",
+                    principalColumns: new[] { "FinancialBookId", "Id" },
                     onDelete: ReferentialAction.Restrict);
                 table.ForeignKey(
                     name: "FK_FixedAssetDepreciationRuns_JournalEntries_FinancialBookId_JournalEntryId",
