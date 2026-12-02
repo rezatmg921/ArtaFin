@@ -597,6 +597,60 @@ public sealed class AccountHierarchyChangePersistenceIntegrationTests : IAsyncLi
         Assert.Equal(childId, persistedGrandchild.ParentAccountId);
     }
 
+
+    [Fact]
+    public async Task DeleteParent_AfterChildIsDetached_PreservesChildAndHierarchyAudit()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var bookId = Guid.NewGuid();
+        var ownerId = Guid.NewGuid();
+        var parentId = Guid.NewGuid();
+        var childId = Guid.NewGuid();
+        var auditId = Guid.NewGuid();
+
+        await using (var setup = new ArtaFinDbContext(_options))
+        {
+            setup.FinancialBooks.Add(FinancialBook.Create(
+                bookId, ownerId, "Detach before parent deletion", "USD", now));
+            var parent = Account.Create(parentId, bookId, "1000", "Parent", AccountType.Asset, now);
+            var child = Account.Create(childId, bookId, "1100", "Child", AccountType.Asset, now);
+            child.ChangeParent(parent, [parent.Id]);
+            setup.Accounts.AddRange(parent, child);
+            await setup.SaveChangesAsync();
+        }
+
+        await using (var detach = new ArtaFinDbContext(_options))
+        {
+            await detach.ExecuteInTransactionAsync(async ct =>
+            {
+                await detach.AcquireAccountHierarchyLockAsync(bookId, ct);
+                var child = await detach.Accounts.SingleAsync(account => account.Id == childId, ct);
+                child.ChangeParent(null);
+                detach.AccountHierarchyChanges.Add(AccountHierarchyChange.Record(
+                    auditId, bookId, childId, parentId, null, ownerId,
+                    now.AddMinutes(1), "Detach child before deleting parent"));
+                await detach.SaveChangesAsync(ct);
+            }, CancellationToken.None);
+        }
+
+        await using (var deletion = new ArtaFinDbContext(_options))
+        {
+            var parent = await deletion.Accounts.SingleAsync(account => account.Id == parentId);
+            deletion.Accounts.Remove(parent);
+            await deletion.SaveChangesAsync();
+        }
+
+        await using var verify = new ArtaFinDbContext(_options);
+        Assert.False(await verify.Accounts.AnyAsync(account => account.Id == parentId));
+        var childAfterDelete = await verify.Accounts.AsNoTracking()
+            .SingleAsync(account => account.Id == childId);
+        Assert.Null(childAfterDelete.ParentAccountId);
+        var audit = await verify.AccountHierarchyChanges.AsNoTracking()
+            .SingleAsync(change => change.Id == auditId);
+        Assert.Equal(parentId, audit.PreviousParentAccountId);
+        Assert.Null(audit.NewParentAccountId);
+    }
+
     public async Task DisposeAsync()
     {
         await using var context = new ArtaFinDbContext(_options);
