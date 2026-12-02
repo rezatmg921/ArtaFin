@@ -17,4 +17,6 @@ public sealed record CreateFixedAssetCommand(
     string? Description = null,
     string? Location = null,
     string? Custodian = null,
-    Guid? DisposalGainLossAccountId = null);
+    Guid? DisposalGainLossAccountId = null,
+    Guid? AccumulatedImpairmentAccountId = null,
+    Guid? ImpairmentExpenseAccountId = null);
