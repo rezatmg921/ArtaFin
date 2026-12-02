@@ -135,6 +135,7 @@ public sealed class FixedAssetPostingApiTests
         public StubDepreciationHandler Depreciation { get; } = new();
         public StubDisposalHandler Disposal { get; } = new();
         public StubRunListHandler RunList { get; } = new();
+        public StubGetAssetHandler GetAsset { get; } = new();
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
@@ -155,6 +156,8 @@ public sealed class FixedAssetPostingApiTests
                 services.RemoveAll<IRequestHandler<PostFixedAssetDepreciationCommand, Guid?>>();
                 services.RemoveAll<IRequestHandler<DisposeFixedAssetCommand, Guid?>>();
                 services.RemoveAll<IRequestHandler<ListFixedAssetDepreciationRunsQuery, IReadOnlyList<FixedAssetDepreciationRun>>>();
+                services.RemoveAll<IRequestHandler<GetFixedAssetQuery, FixedAsset?>>();
+                services.AddSingleton<IRequestHandler<GetFixedAssetQuery, FixedAsset?>>(GetAsset);
                 services.AddSingleton<IRequestHandler<PostFixedAssetDepreciationCommand, Guid?>>(Depreciation);
                 services.AddSingleton<IRequestHandler<DisposeFixedAssetCommand, Guid?>>(Disposal);
                 services.AddSingleton<IRequestHandler<ListFixedAssetDepreciationRunsQuery, IReadOnlyList<FixedAssetDepreciationRun>>>(RunList);
@@ -190,6 +193,23 @@ public sealed class FixedAssetPostingApiTests
         {
             LastCommand = request;
             return Task.FromResult<Guid?>(JournalEntryId);
+        }
+    }
+
+    private sealed class StubGetAssetHandler : IRequestHandler<GetFixedAssetQuery, FixedAsset?>
+    {
+        private readonly FixedAsset _asset = CreateAsset();
+        public Task<FixedAsset?> Handle(GetFixedAssetQuery request, CancellationToken cancellationToken) =>
+            Task.FromResult<FixedAsset?>(_asset);
+
+        private static FixedAsset CreateAsset()
+        {
+            var now = new DateTimeOffset(2026, 12, 2, 12, 0, 0, TimeSpan.Zero);
+            var asset = FixedAsset.Create(Guid.NewGuid(), Guid.NewGuid(), "FA-POST-API", "Equipment",
+                "Machinery", new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 1),
+                100m, 10m, 36, "USD", Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), now);
+            asset.Capitalize(Guid.NewGuid(), now);
+            return asset;
         }
     }
 
