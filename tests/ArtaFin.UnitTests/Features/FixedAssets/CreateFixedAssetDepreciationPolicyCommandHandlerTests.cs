@@ -47,7 +47,7 @@ public sealed class CreateFixedAssetDepreciationPolicyCommandHandlerTests
             CancellationToken.None);
 
         Assert.Equal(2, policy.Version);
-        Assert.Equal(1, fixture.Policies.Added!.Version);
+        Assert.Equal(2, fixture.Policies.Added!.Version);
         Assert.Equal(2, fixture.Policies.LatestVersion);
     }
 
