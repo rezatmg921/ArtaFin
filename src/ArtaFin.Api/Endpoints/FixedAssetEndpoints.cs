@@ -65,6 +65,14 @@ internal static class FixedAssetEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
+        endpoints.MapGet("/api/financial-books/{financialBookId:guid}/fixed-assets/depreciation-policies", ListDepreciationPoliciesAsync)
+            .WithName("ListFixedAssetDepreciationPolicies")
+            .WithTags("Fixed Assets")
+            .RequireAuthorization("Permission:Accounts.Read")
+            .Produces<IReadOnlyList<FixedAssetDepreciationPolicyResponse>>()
+            .Produces(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         endpoints.MapPost("/api/financial-books/{financialBookId:guid}/fixed-assets/depreciation-policies", CreateDepreciationPolicyAsync)
             .WithName("CreateFixedAssetDepreciationPolicy")
             .WithTags("Fixed Assets")
@@ -140,6 +148,18 @@ internal static class FixedAssetEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict);
 
         return endpoints;
+    }
+
+    private static async Task<IResult> ListDepreciationPoliciesAsync(
+        Guid financialBookId,
+        ISender sender,
+        CancellationToken cancellationToken)
+    {
+        var policies = await sender.Send(
+            new ListFixedAssetDepreciationPoliciesQuery(financialBookId), cancellationToken);
+        return Results.Ok(policies.Select(policy => new FixedAssetDepreciationPolicyResponse(
+            policy.Id, policy.FinancialBookId, policy.Version, policy.EffectiveFrom,
+            policy.StartConvention.ToString(), policy.Rounding.ToString())).ToArray());
     }
 
     private static async Task<IResult> CreateDepreciationPolicyAsync(
