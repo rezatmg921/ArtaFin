@@ -27,8 +27,10 @@ var isChartCommand = string.Equals(command, "chart-of-accounts", StringCompariso
     (operation is "plan" or "apply");
 var isHierarchyAuditCommand = string.Equals(command, "account-hierarchy", StringComparison.OrdinalIgnoreCase) &&
     operation == "audit";
+var isParentCorrectionPlanCommand = string.Equals(command, "account-hierarchy", StringComparison.OrdinalIgnoreCase) &&
+    operation == "plan-parent-corrections";
 
-if (!isChartCommand && !isHierarchyAuditCommand)
+if (!isChartCommand && !isHierarchyAuditCommand && !isParentCorrectionPlanCommand)
 {
     PrintUsage();
     return 2;
@@ -98,6 +100,37 @@ if (isHierarchyAuditCommand)
         : "نتیجه: مغایرت پیدا شد. این فرمان فقط گزارش می‌دهد و هیچ داده‌ای را اصلاح نمی‌کند.");
 
     return report.IsClean ? 0 : 3;
+}
+
+if (isParentCorrectionPlanCommand)
+{
+    var planner = scope.ServiceProvider.GetRequiredService<StandardChartParentCorrectionService>();
+    var plan = await planner.PlanAsync(financialBookId);
+
+    Console.WriteLine();
+    Console.WriteLine("گزارش پیشنهادی اصلاح والد حساب‌ها (فقط‌خواندنی)");
+    Console.WriteLine($"نسخه کاتالوگ: {plan.CatalogVersion}");
+    Console.WriteLine("============================================");
+    Console.WriteLine($"دفاتر مالی بررسی‌شده: {plan.FinancialBooksProcessed}");
+    Console.WriteLine($"حساب‌های بررسی‌شده: {plan.AccountsAudited}");
+    Console.WriteLine($"تعداد پیشنهادها: {plan.Suggestions.Count}");
+
+    foreach (var item in plan.Suggestions)
+    {
+        var currentParent = item.CurrentParentCode ?? 
+            (item.CurrentParentAccountId is null ? "بدون والد" : $"والد ناموجود ({item.CurrentParentAccountId})");
+        Console.WriteLine(
+            $"  دفتر: {item.FinancialBookId} | حساب: {item.AccountCode} - {item.AccountName}");
+        Console.WriteLine(
+            $"    والد فعلی: {currentParent} | والد پیشنهادی: {item.ProposedParentCode} - {item.ProposedParentName}");
+    }
+
+    Console.WriteLine();
+    Console.WriteLine(plan.IsClean
+        ? "نتیجه: اختلافی با والدهای صریح کاتالوگ پیدا نشد. هیچ داده‌ای تغییر نکرد."
+        : "نتیجه: پیشنهادها صرفاً جهت بررسی هستند؛ هیچ حساب یا سابقه‌ای تغییر نکرده است.");
+
+    return plan.IsClean ? 0 : 3;
 }
 
 var seeder = scope.ServiceProvider
@@ -179,6 +212,8 @@ static void PrintUsage()
     Console.WriteLine("  chart-of-accounts plan --book-id <GUID>");
     Console.WriteLine("  chart-of-accounts apply --all");
     Console.WriteLine("  chart-of-accounts apply --book-id <GUID>");
+    Console.WriteLine("  account-hierarchy plan-parent-corrections --all");
+    Console.WriteLine("  account-hierarchy plan-parent-corrections --book-id <GUID>");
     Console.WriteLine("  account-hierarchy audit --all");
     Console.WriteLine("  account-hierarchy audit --book-id <GUID>");
 }
