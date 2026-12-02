@@ -47,6 +47,11 @@ public sealed class CapitalizeFixedAssetCommandHandler(
         if (asset is null)
             return null;
 
+        var existingCapitalization = await fixedAssetRepository.GetEventByTypeAsync(
+            book.Id, asset.Id, FixedAssetEventType.Capitalized, cancellationToken);
+        if (existingCapitalization is not null)
+            return existingCapitalization.JournalEntryId;
+
         if (asset.Status != FixedAssetStatus.Draft)
             throw new DomainException("Only a draft fixed asset can be capitalized.");
 
@@ -93,9 +98,18 @@ public sealed class CapitalizeFixedAssetCommandHandler(
             accountingDate, asset.AcquisitionCost, entry.Id,
             currentUser.UserId, now);
 
+        Guid? postedJournalEntryId = null;
         await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
             await unitOfWork.AcquireFinancialBookPeriodLockAsync(book.Id, ct);
+            var duplicate = await fixedAssetRepository.GetEventByTypeAsync(
+                book.Id, asset.Id, FixedAssetEventType.Capitalized, ct);
+            if (duplicate is not null)
+            {
+                postedJournalEntryId = duplicate.JournalEntryId;
+                return;
+            }
+
             await unitOfWork.EnsureAccountingDateIsOpenAsync(book.Id, accountingDate, ct);
             await unitOfWork.EnsureCanPostJournalEntriesAsync(
                 book.Id, book.OwnerId, currentUser.UserId, now, ct);
@@ -105,8 +119,9 @@ public sealed class CapitalizeFixedAssetCommandHandler(
             await journalEntryRepository.AddAsync(entry, ct);
             await fixedAssetRepository.AddEventAsync(assetEvent, ct);
             await unitOfWork.SaveChangesAsync(ct);
+            postedJournalEntryId = entry.Id;
         }, cancellationToken);
 
-        return entry.Id;
+        return postedJournalEntryId;
     }
 }
