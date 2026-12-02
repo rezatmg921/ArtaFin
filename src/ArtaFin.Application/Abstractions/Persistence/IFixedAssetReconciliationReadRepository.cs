@@ -15,7 +15,8 @@ public sealed record FixedAssetReconciliationAssetData(
     Guid AssetId, string AssetNumber, string Name, string Currency, FixedAssetStatus Status,
     DateOnly CapitalizationDate, DateOnly? DisposalDate, decimal AcquisitionCost, decimal ResidualValue,
     Guid CostAccountId, Guid AccumulatedDepreciationAccountId,
-    decimal PostedDepreciation, DateOnly? LastDepreciationDate);
+    decimal PostedDepreciation, DateOnly? LastDepreciationDate,
+    Guid? AccumulatedImpairmentAccountId = null, decimal PostedImpairment = 0m);
 
 public sealed record FixedAssetReconciliationLedgerData(
     Guid AccountId, string AccountCode, string AccountName, AccountNormalBalance NormalBalance,
