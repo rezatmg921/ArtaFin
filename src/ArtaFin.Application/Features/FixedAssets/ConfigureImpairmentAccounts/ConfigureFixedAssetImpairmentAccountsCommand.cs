@@ -52,17 +52,21 @@ public sealed class ConfigureFixedAssetImpairmentAccountsCommandHandler(
         if (expense.Type != AccountType.Expense || expense.NormalBalance != AccountNormalBalance.Debit)
             throw new DomainException("Impairment-expense account must be a debit-normal Expense account.");
 
-        var existingImpairment = await fixedAssetRepository.GetTotalEventAmountAsync(
-            book.Id, asset.Id, FixedAssetEventType.ImpairmentPosted, cancellationToken);
-        var isSameMapping = asset.AccumulatedImpairmentAccountId == command.AccumulatedImpairmentAccountId &&
-            asset.ImpairmentExpenseAccountId == command.ImpairmentExpenseAccountId;
-        if (existingImpairment > 0m && !isSameMapping)
-            throw new DomainException(
-                "Impairment accounts cannot be changed after impairment has been posted. A reclassification journal is required.");
+        await unitOfWork.ExecuteInTransactionAsync(async ct =>
+        {
+            await unitOfWork.AcquireFinancialBookPeriodLockAsync(book.Id, ct);
+            var existingImpairment = await fixedAssetRepository.GetTotalEventAmountAsync(
+                book.Id, asset.Id, FixedAssetEventType.ImpairmentPosted, ct);
+            var isSameMapping = asset.AccumulatedImpairmentAccountId == command.AccumulatedImpairmentAccountId &&
+                asset.ImpairmentExpenseAccountId == command.ImpairmentExpenseAccountId;
+            if (existingImpairment > 0m && !isSameMapping)
+                throw new DomainException(
+                    "Impairment accounts cannot be changed after impairment has been posted. A reclassification journal is required.");
 
-        asset.ConfigureImpairmentAccounts(
-            command.AccumulatedImpairmentAccountId, command.ImpairmentExpenseAccountId);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+            asset.ConfigureImpairmentAccounts(
+                command.AccumulatedImpairmentAccountId, command.ImpairmentExpenseAccountId);
+            await unitOfWork.SaveChangesAsync(ct);
+        }, cancellationToken);
         return true;
     }
 
