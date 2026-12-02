@@ -62,9 +62,11 @@ public sealed class PostFixedAssetDepreciationCommandHandlerTests
         var fixture = new Fixture();
         fixture.Assets.FutureImpairmentAmount = 90m;
         fixture.Assets.ImpairmentThroughDate = 90m;
+        fixture.Assets.ImpairmentEffectiveDate = new DateOnly(2026, 1, 1);
         fixture.Assets.ReversalTotal = 80m;
         fixture.Assets.ReversalThroughDate = 80m;
         fixture.Assets.ReversalEffectiveDate = new DateOnly(2026, 3, 15);
+        fixture.MarkJanuaryDepreciationPosted();
 
         var result = await fixture.CreateHandler().Handle(
             new PostFixedAssetDepreciationCommand(BookId, AssetId, new DateOnly(2026, 4, 1),
@@ -72,8 +74,8 @@ public sealed class PostFixedAssetDepreciationCommandHandlerTests
             CancellationToken.None);
 
         Assert.NotNull(result);
-        Assert.Equal(2.42m, fixture.Journal.Added!.Lines[0].Amount.Amount);
-        Assert.Equal(2.42m, fixture.Runs.AddedRun!.Amount);
+        Assert.Equal(2.35m, fixture.Journal.Added!.Lines[0].Amount.Amount);
+        Assert.Equal(2.35m, fixture.Runs.AddedRun!.Amount);
         Assert.Equal(1, fixture.UnitOfWork.SaveCalls);
     }
 
@@ -83,10 +85,12 @@ public sealed class PostFixedAssetDepreciationCommandHandlerTests
         var fixture = new Fixture();
         fixture.Assets.FutureImpairmentAmount = 90m;
         fixture.Assets.ImpairmentThroughDate = 90m;
+        fixture.Assets.ImpairmentEffectiveDate = new DateOnly(2026, 1, 1);
+        fixture.MarkJanuaryDepreciationPosted();
 
         var result = await fixture.CreateHandler().Handle(
-            new PostFixedAssetDepreciationCommand(BookId, AssetId, new DateOnly(2026, 1, 1),
-                new DateOnly(2026, 1, 31)),
+            new PostFixedAssetDepreciationCommand(BookId, AssetId, new DateOnly(2026, 2, 1),
+                new DateOnly(2026, 2, 28)),
             CancellationToken.None);
 
         Assert.Null(result);
@@ -167,6 +171,17 @@ public sealed class PostFixedAssetDepreciationCommandHandlerTests
                 MidpointRounding.ToEven);
         }
 
+        public void MarkJanuaryDepreciationPosted()
+        {
+            var period = new FixedAssetDepreciationPeriod(1, new DateOnly(2026, 1, 1),
+                new Money(2.5m, "USD"), Policy.Id, Policy.Version);
+            Runs.ExistingRun = FixedAssetDepreciationRun.Create(
+                Guid.NewGuid(), Asset, period, new DateOnly(2026, 1, 31),
+                Guid.NewGuid(), OwnerId, Now);
+            Runs.TotalPostedAmount = 2.5m;
+            Runs.DepreciationEffectiveDate = new DateOnly(2026, 1, 1);
+        }
+
         public PostFixedAssetDepreciationCommandHandler CreateHandler() => new(
             new CurrentUser(), new BookRepository(_book), _accounts, Assets,
             new PolicyRepository(Policy), Runs, Journal, UnitOfWork, new Clock());
@@ -223,7 +238,7 @@ public sealed class PostFixedAssetDepreciationCommandHandlerTests
             Task.FromResult(type == FixedAssetEventType.ImpairmentPosted ? FutureImpairmentAmount :
                 type == FixedAssetEventType.ImpairmentReversed ? ReversalTotal : 0m);
         public Task<decimal> GetTotalEventAmountThroughDateAsync(Guid bookId, Guid assetId, FixedAssetEventType type, DateOnly date, CancellationToken ct) =>
-            Task.FromResult(type == FixedAssetEventType.ImpairmentPosted ? ImpairmentThroughDate :
+            Task.FromResult(type == FixedAssetEventType.ImpairmentPosted && date >= ImpairmentEffectiveDate ? ImpairmentThroughDate :
                 type == FixedAssetEventType.ImpairmentReversed && date >= ReversalEffectiveDate ? ReversalThroughDate : 0m);
         public Task<FixedAsset?> GetByIdAsync(Guid bookId, Guid id, CancellationToken ct) => Task.FromResult<FixedAsset?>(Asset);
         public Task<FixedAsset?> GetForUpdateAsync(Guid bookId, Guid id, CancellationToken ct) => Task.FromResult<FixedAsset?>(Asset);
@@ -234,10 +249,13 @@ public sealed class PostFixedAssetDepreciationCommandHandlerTests
     {
         public FixedAssetDepreciationRun? ExistingRun { get; set; }
         public FixedAssetDepreciationRun? AddedRun { get; private set; }
+        public decimal TotalPostedAmount { get; set; }
+        public DateOnly DepreciationEffectiveDate { get; set; } = DateOnly.MinValue;
         public Task<FixedAssetDepreciationRun?> GetByPeriodAsync(Guid bookId, Guid assetId, DateOnly period, CancellationToken ct) =>
             Task.FromResult(ExistingRun is not null && ExistingRun.PeriodStart == period ? ExistingRun : null);
-        public Task<decimal> GetTotalPostedAmountAsync(Guid bookId, Guid assetId, CancellationToken ct) => Task.FromResult(0m);
-        public Task<decimal> GetTotalPostedAmountThroughDateAsync(Guid bookId, Guid assetId, DateOnly date, CancellationToken ct) => Task.FromResult(0m);
+        public Task<decimal> GetTotalPostedAmountAsync(Guid bookId, Guid assetId, CancellationToken ct) => Task.FromResult(TotalPostedAmount);
+        public Task<decimal> GetTotalPostedAmountThroughDateAsync(Guid bookId, Guid assetId, DateOnly date, CancellationToken ct) =>
+            Task.FromResult(date >= DepreciationEffectiveDate ? TotalPostedAmount : 0m);
         public Task AddAsync(FixedAssetDepreciationRun run, CancellationToken ct) { AddedRun = run; return Task.CompletedTask; }
     }
 
