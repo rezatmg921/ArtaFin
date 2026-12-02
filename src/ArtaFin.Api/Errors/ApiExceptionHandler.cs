@@ -118,6 +118,9 @@ internal sealed class ApiExceptionHandler(
             JournalEntryLinkedToPaymentException =>
                 (StatusCodes.Status409Conflict, "Payment journal entry protected",
                     "Reverse the obligation payment through its dedicated reversal workflow."),
+            JournalEntryLinkedToFixedAssetException =>
+                (StatusCodes.Status409Conflict, "Fixed-asset journal entry protected",
+                    "Fixed-asset lifecycle entries require a dedicated correction workflow and cannot be reversed directly."),
             AccountNegativeBalanceException =>
                 (StatusCodes.Status409Conflict, "Insufficient account balance",
                     "The posting would make an account with PreventNegative policy have a negative balance. Review the account balance or change its policy if overdraft is permitted."),
