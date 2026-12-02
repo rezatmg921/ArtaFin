@@ -160,7 +160,8 @@ internal static class FixedAssetEndpoints
             return Results.ValidationProblem(new Dictionary<string, string[]> {
                 ["proceedsAmount"] = ["Proceeds amount cannot be negative."]
             });
-        if (request.ProceedsAmount > 0m && request.ProceedsAccountId is null or { } id && id == Guid.Empty)
+        if (request.ProceedsAmount > 0m &&
+            (!request.ProceedsAccountId.HasValue || request.ProceedsAccountId.Value == Guid.Empty))
             return Results.ValidationProblem(new Dictionary<string, string[]> {
                 ["proceedsAccountId"] = ["A proceeds account is required when proceeds are greater than zero."]
             });
