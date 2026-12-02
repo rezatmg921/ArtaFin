@@ -12,5 +12,7 @@ public interface IFixedAssetDepreciationRunRepository
         Guid financialBookId, Guid fixedAssetId, DateOnly throughDate, CancellationToken cancellationToken) =>
         GetTotalPostedAmountAsync(financialBookId, fixedAssetId, cancellationToken);
     Task AddAsync(FixedAssetDepreciationRun run, CancellationToken cancellationToken);
-    Task<IReadOnlyList<FixedAssetDepreciationRun>> ListAsync(Guid financialBookId, Guid fixedAssetId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<FixedAssetDepreciationRun>> ListAsync(
+        Guid financialBookId, Guid fixedAssetId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<FixedAssetDepreciationRun>>([]);
 }
