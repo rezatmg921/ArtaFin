@@ -5,6 +5,7 @@ using ArtaFin.Application.Features.FixedAssets.UpdateFixedAsset;
 using ArtaFin.Application.Features.FixedAssets.CreateDepreciationPolicy;
 using ArtaFin.Application.Features.FixedAssets.PostDepreciation;
 using ArtaFin.Application.Features.FixedAssets.PostImpairment;
+using ArtaFin.Application.Features.FixedAssets.ReverseImpairment;
 using ArtaFin.Application.Features.FixedAssets.DisposeFixedAsset;
 using ArtaFin.Application.Features.FixedAssets.ReconcileFixedAssets;
 using ArtaFin.Application.Features.FixedAssets.ConfigureImpairmentAccounts;
