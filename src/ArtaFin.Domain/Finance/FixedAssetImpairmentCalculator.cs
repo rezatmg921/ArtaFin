@@ -16,11 +16,11 @@ public static class FixedAssetImpairmentCalculator
         if (postedDepreciation < 0m || postedImpairment < 0m)
             throw new ArgumentOutOfRangeException(nameof(postedDepreciation));
         var depreciableBase = acquisitionCost - residualValue;
-        if (postedDepreciation + postedImpairment > depreciableBase)
-            throw new DomainException("Posted depreciation and impairment exceed the asset's depreciable base.");
+        if (postedDepreciation > depreciableBase)
+            throw new DomainException("Posted depreciation exceeds the asset's depreciable base.");
         var carryingAmount = acquisitionCost - postedDepreciation - postedImpairment;
-        if (recoverableAmount < residualValue || recoverableAmount >= carryingAmount)
-            throw new DomainException("Recoverable amount must be below carrying amount and cannot be below the asset's residual value.");
+        if (recoverableAmount >= carryingAmount)
+            throw new DomainException("Recoverable amount must be below the asset's carrying amount.");
         return carryingAmount - recoverableAmount;
     }
 
@@ -51,9 +51,16 @@ public static class FixedAssetImpairmentCalculator
         if (postedDepreciation < 0m) throw new ArgumentOutOfRangeException(nameof(postedDepreciation));
         if (impairmentEffectiveBeforePeriod < 0m)
             throw new ArgumentOutOfRangeException(nameof(impairmentEffectiveBeforePeriod));
-        var remaining = acquisitionCost - residualValue - postedDepreciation - impairmentEffectiveBeforePeriod;
-        if (remaining < 0m)
-            throw new DomainException("Posted depreciation and impairment exceed the asset's depreciable base.");
+        var depreciableBase = acquisitionCost - residualValue;
+        if (postedDepreciation > depreciableBase)
+            throw new DomainException("Posted depreciation exceeds the asset's depreciable base.");
+
+        // IAS 16: depreciation cannot reduce the carrying amount below residual value.
+        // An IAS 36 impairment may itself reduce carrying amount below residual value;
+        // in that case no further depreciation is recognized until a valid reversal
+        // restores a depreciable amount.
+        var remaining = Math.Max(0m,
+            acquisitionCost - postedDepreciation - impairmentEffectiveBeforePeriod - residualValue);
         var amount = remainingPeriods == 1
             ? remaining
             : decimal.Round(remaining / remainingPeriods, currency.MinorUnit, rounding);
