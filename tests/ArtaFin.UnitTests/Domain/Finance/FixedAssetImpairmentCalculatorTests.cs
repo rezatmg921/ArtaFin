@@ -10,20 +10,16 @@ public sealed class FixedAssetImpairmentCalculatorTests
     public void CalculateLoss_UsesCarryingAmountAfterDepreciationAndPriorImpairment()
     {
         var loss = FixedAssetImpairmentCalculator.CalculateLoss(
-            acquisitionCost: 100m,
-            residualValue: 10m,
-            postedDepreciation: 20m,
-            postedImpairment: 5m,
-            recoverableAmount: 60m);
-
+            acquisitionCost: 100m, residualValue: 10m, postedDepreciation: 20m,
+            postedImpairment: 5m, recoverableAmount: 60m);
         Assert.Equal(15m, loss);
     }
 
     [Fact]
-    public void CalculateLoss_RejectsRecoverableAmountBelowResidualValue()
+    public void CalculateLoss_AllowsRecoverableAmountBelowResidualValue()
     {
-        Assert.Throws<DomainException>(() =>
-            FixedAssetImpairmentCalculator.CalculateLoss(100m, 10m, 20m, 0m, 9m));
+        var loss = FixedAssetImpairmentCalculator.CalculateLoss(100m, 10m, 80m, 11m, 5m);
+        Assert.Equal(4m, loss);
     }
 
     [Fact]
@@ -34,10 +30,24 @@ public sealed class FixedAssetImpairmentCalculatorTests
     }
 
     [Fact]
-    public void CalculateLoss_RejectsAmountsAboveDepreciableBase()
+    public void CalculateLoss_RejectsPostedDepreciationAboveDepreciableBase()
     {
         Assert.Throws<DomainException>(() =>
-            FixedAssetImpairmentCalculator.CalculateLoss(100m, 10m, 80m, 11m, 5m));
+            FixedAssetImpairmentCalculator.CalculateLoss(100m, 10m, 91m, 0m, 5m));
+    }
+
+    [Fact]
+    public void CalculateLoss_RejectsPostedImpairmentAboveRemainingCarryingAmount()
+    {
+        Assert.Throws<DomainException>(() =>
+            FixedAssetImpairmentCalculator.CalculateLoss(100m, 10m, 20m, 81m, 0m));
+    }
+
+    [Fact]
+    public void CalculateLoss_RejectsNegativeRecoverableAmount()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            FixedAssetImpairmentCalculator.CalculateLoss(100m, 10m, 20m, 0m, -1m));
     }
 
     [Theory]
@@ -52,15 +62,13 @@ public sealed class FixedAssetImpairmentCalculatorTests
         var amount = FixedAssetImpairmentCalculator.CalculateReversalAmount(
             decimal.Parse(carrying), decimal.Parse(recoverable),
             decimal.Parse(withoutImpairment), decimal.Parse(remainingImpairment));
-
         Assert.Equal(decimal.Parse(expected), amount);
     }
 
     [Fact]
     public void CalculateReversalAmount_ReturnsZeroWhenThereIsNoHeadroom()
     {
-        Assert.Equal(0m, FixedAssetImpairmentCalculator.CalculateReversalAmount(
-            80m, 95m, 75m, 15m));
+        Assert.Equal(0m, FixedAssetImpairmentCalculator.CalculateReversalAmount(80m, 95m, 75m, 15m));
     }
 
     [Fact]
@@ -74,15 +82,16 @@ public sealed class FixedAssetImpairmentCalculatorTests
     public void CalculateNextDepreciationAmount_AllocatesImpairmentProspectively()
     {
         var amount = FixedAssetImpairmentCalculator.CalculateNextDepreciationAmount(
-            acquisitionCost: 100m,
-            residualValue: 10m,
-            postedDepreciation: 20m,
-            impairmentEffectiveBeforePeriod: 10m,
-            remainingPeriods: 4,
-            Currency.FromCode("USD"),
-            MidpointRounding.ToEven);
-
+            100m, 10m, 20m, 10m, 4, Currency.FromCode("USD"), MidpointRounding.ToEven);
         Assert.Equal(15m, amount.Amount);
+    }
+
+    [Fact]
+    public void CalculateNextDepreciationAmount_ReturnsZeroWhenImpairmentReducesCarryingBelowResidualValue()
+    {
+        var amount = FixedAssetImpairmentCalculator.CalculateNextDepreciationAmount(
+            100m, 10m, 20m, 75m, 4, Currency.FromCode("USD"), MidpointRounding.ToEven);
+        Assert.Equal(0m, amount.Amount);
     }
 
     [Theory]
@@ -100,8 +109,7 @@ public sealed class FixedAssetImpairmentCalculatorTests
     [Theory]
     [InlineData(-1)]
     [InlineData(101)]
-    public void CalculateNextDepreciationAmount_RejectsResidualOutsideAcquisitionCost(
-        decimal residualValue)
+    public void CalculateNextDepreciationAmount_RejectsResidualOutsideAcquisitionCost(decimal residualValue)
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             FixedAssetImpairmentCalculator.CalculateNextDepreciationAmount(
@@ -114,8 +122,7 @@ public sealed class FixedAssetImpairmentCalculatorTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             FixedAssetImpairmentCalculator.CalculateNextDepreciationAmount(
-                100m, 10m, -1m, 0m, 1,
-                Currency.FromCode("USD"), MidpointRounding.ToEven));
+                100m, 10m, -1m, 0m, 1, Currency.FromCode("USD"), MidpointRounding.ToEven));
     }
 
     [Fact]
@@ -123,22 +130,14 @@ public sealed class FixedAssetImpairmentCalculatorTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             FixedAssetImpairmentCalculator.CalculateNextDepreciationAmount(
-                100m, 10m, 0m, -1m, 1,
-                Currency.FromCode("USD"), MidpointRounding.ToEven));
+                100m, 10m, 0m, -1m, 1, Currency.FromCode("USD"), MidpointRounding.ToEven));
     }
 
     [Fact]
     public void CalculateNextDepreciationAmount_LastPeriodAbsorbsRoundingRemainder()
     {
         var amount = FixedAssetImpairmentCalculator.CalculateNextDepreciationAmount(
-            acquisitionCost: 100m,
-            residualValue: 0m,
-            postedDepreciation: 66.66m,
-            impairmentEffectiveBeforePeriod: 0m,
-            remainingPeriods: 1,
-            Currency.FromCode("USD"),
-            MidpointRounding.ToEven);
-
+            100m, 0m, 66.66m, 0m, 1, Currency.FromCode("USD"), MidpointRounding.ToEven);
         Assert.Equal(33.34m, amount.Amount);
     }
 }
