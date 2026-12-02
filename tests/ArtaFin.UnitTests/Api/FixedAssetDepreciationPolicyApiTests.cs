@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using ArtaFin.Application.Abstractions.Security;
 using ArtaFin.Application.Features.FixedAssets.CreateDepreciationPolicy;
+using ArtaFin.Application.Features.FixedAssets.ReadFixedAssets;
 using ArtaFin.Domain.Finance;
 using MediatR;
 using Microsoft.AspNetCore.Hosting;
