@@ -15,6 +15,7 @@ public sealed class DisposeFixedAssetCommandHandlerTests
     private static readonly Guid CostAccountId = Guid.NewGuid();
     private static readonly Guid AccumulatedAccountId = Guid.NewGuid();
     private static readonly Guid ExpenseAccountId = Guid.NewGuid();
+    private static readonly Guid DepreciationExpenseAccountId = Guid.NewGuid();
     private static readonly Guid ImpairmentExpenseAccountId = Guid.NewGuid();
     private static readonly Guid ImpairmentReserveAccountId = Guid.NewGuid();
     private static readonly DateTimeOffset Now = new(2026, 12, 2, 12, 0, 0, TimeSpan.Zero);
@@ -107,19 +108,21 @@ public sealed class DisposeFixedAssetCommandHandlerTests
             var accumulated = Account.Create(AccumulatedAccountId, BookId, "1590",
                 "Accumulated depreciation", AccountType.Asset, Now,
                 normalBalance: AccountNormalBalance.Credit);
-            var expense = Account.Create(ExpenseAccountId, BookId, "6100",
+            var expense = Account.Create(ExpenseAccountId, BookId, "6200",
                 "Disposal loss", AccountType.Expense, Now);
+            var depreciationExpense = Account.Create(DepreciationExpenseAccountId, BookId, "6100",
+                "Depreciation expense", AccountType.Expense, Now);
             var impairmentExpense = Account.Create(ImpairmentExpenseAccountId, BookId, "6190",
                 "Impairment expense", AccountType.Expense, Now);
             var impairmentReserve = Account.Create(ImpairmentReserveAccountId, BookId, "1595",
                 "Accumulated impairment", AccountType.Asset, Now,
                 normalBalance: AccountNormalBalance.Credit);
-            _accounts = new FakeAccountRepository([cost, accumulated, expense, impairmentExpense, impairmentReserve]);
+            _accounts = new FakeAccountRepository([cost, accumulated, expense, depreciationExpense, impairmentExpense, impairmentReserve]);
 
             Asset = FixedAsset.Create(AssetId, BookId, "FA-DIS-001", "Equipment",
                 "Equipment", new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 1),
                 100m, 10m, 36, "USD", CostAccountId, AccumulatedAccountId,
-                ImpairmentExpenseAccountId, Now, disposalGainLossAccountId: ExpenseAccountId,
+                DepreciationExpenseAccountId, Now, disposalGainLossAccountId: ExpenseAccountId,
                 accumulatedImpairmentAccountId: ImpairmentReserveAccountId,
                 impairmentExpenseAccountId: ImpairmentExpenseAccountId);
             Asset.Capitalize(Guid.NewGuid(), Now);
