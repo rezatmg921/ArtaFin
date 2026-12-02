@@ -98,6 +98,25 @@ public sealed class FixedAssetTests
     }
 
     [Fact]
+    public void ConfigureImpairmentAccounts_RejectsAccountAlreadyUsedByAsset()
+    {
+        var asset = CreateAsset();
+
+        Assert.Throws<ArgumentException>(() =>
+            asset.ConfigureImpairmentAccounts(DepreciationAccountId, ImpairmentExpenseAccountId));
+    }
+
+    [Fact]
+    public void ConfigureImpairmentAccounts_RejectsSameAccountForReserveAndExpense()
+    {
+        var asset = CreateAsset();
+        var sharedAccountId = Guid.NewGuid();
+
+        Assert.Throws<ArgumentException>(() =>
+            asset.ConfigureImpairmentAccounts(sharedAccountId, sharedAccountId));
+    }
+
+    [Fact]
     public void ConfigureImpairmentAccounts_RejectsDisposedAsset()
     {
         var asset = CreateAsset();
