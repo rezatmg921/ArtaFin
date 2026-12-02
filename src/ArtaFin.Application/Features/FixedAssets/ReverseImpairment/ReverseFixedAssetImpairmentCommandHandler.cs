@@ -88,6 +88,8 @@ public sealed class ReverseFixedAssetImpairmentCommandHandler(
             book.Id, asset.Id, FixedAssetEventType.ImpairmentPosted, accountingDate, cancellationToken);
         var priorReversals = await fixedAssetRepository.GetTotalEventAmountThroughDateAsync(
             book.Id, asset.Id, FixedAssetEventType.ImpairmentReversed, accountingDate, cancellationToken);
+        await EnsureNoSubsequentAssetActivityAsync(
+            book.Id, asset.Id, postedDepreciation, postedImpairment, priorReversals, cancellationToken);
         var netImpairment = postedImpairment - priorReversals;
         if (netImpairment < 0m)
             throw new DomainException("Posted impairment reversals exceed recognized impairment.");
@@ -129,6 +131,8 @@ public sealed class ReverseFixedAssetImpairmentCommandHandler(
                 book.Id, asset.Id, FixedAssetEventType.ImpairmentPosted, accountingDate, ct);
             var latestReversals = await fixedAssetRepository.GetTotalEventAmountThroughDateAsync(
                 book.Id, asset.Id, FixedAssetEventType.ImpairmentReversed, accountingDate, ct);
+            await EnsureNoSubsequentAssetActivityAsync(
+                book.Id, asset.Id, latestDepreciation, latestImpairment, latestReversals, ct);
             var latestNetImpairment = latestImpairment - latestReversals;
             var latestCarrying = asset.AcquisitionCost - latestDepreciation - latestNetImpairment;
             var recalculated = FixedAssetImpairmentCalculator.CalculateReversalAmount(
@@ -147,6 +151,24 @@ public sealed class ReverseFixedAssetImpairmentCommandHandler(
         }, cancellationToken);
 
         return postedJournalEntryId;
+    }
+
+    private async Task EnsureNoSubsequentAssetActivityAsync(
+        Guid financialBookId, Guid fixedAssetId,
+        decimal depreciationThroughDate, decimal impairmentThroughDate, decimal reversalsThroughDate,
+        CancellationToken cancellationToken)
+    {
+        var allDepreciation = await depreciationRunRepository.GetTotalPostedAmountAsync(
+            financialBookId, fixedAssetId, cancellationToken);
+        var allImpairment = await fixedAssetRepository.GetTotalEventAmountAsync(
+            financialBookId, fixedAssetId, FixedAssetEventType.ImpairmentPosted, cancellationToken);
+        var allReversals = await fixedAssetRepository.GetTotalEventAmountAsync(
+            financialBookId, fixedAssetId, FixedAssetEventType.ImpairmentReversed, cancellationToken);
+        if (allDepreciation > depreciationThroughDate ||
+            allImpairment > impairmentThroughDate ||
+            allReversals > reversalsThroughDate)
+            throw new DomainException(
+                "A backdated impairment reversal cannot be posted after later depreciation or impairment activity. Reverse or repost subsequent asset transactions first.");
     }
 
     private async Task<Account> GetRequiredAccount(
