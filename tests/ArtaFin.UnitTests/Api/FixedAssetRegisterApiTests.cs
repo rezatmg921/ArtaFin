@@ -63,6 +63,19 @@ public sealed class FixedAssetRegisterApiTests
     }
 
     [Fact]
+    public async Task ConfigureImpairmentAccounts_WhenAccountIdsAreMissing_ReturnsValidationProblem()
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateAuthenticatedClient();
+
+        using var response = await client.PutAsJsonAsync(
+            $"/api/financial-books/{Guid.NewGuid()}/fixed-assets/{Guid.NewGuid()}/impairment-accounts",
+            new { accumulatedImpairmentAccountId = Guid.Empty, impairmentExpenseAccountId = Guid.Empty });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task ListAssets_WithInvalidPageSize_ReturnsValidationProblem()
     {
         using var factory = new ApiFactory();
