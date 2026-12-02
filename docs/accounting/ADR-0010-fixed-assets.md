@@ -55,11 +55,26 @@ Every capitalization, depreciation, impairment, revaluation, disposal, and corre
 
 This ensures period close and asset posting serialize on the same book-level lock.
 
-### 5. Preserve audit history
+### 5. Impairment is posted and allocated prospectively
+
+The initial impairment workflow uses the asset's existing accumulated-depreciation contra-asset account to present accumulated depreciation and impairment together. The impairment loss is posted to the asset's configured depreciation expense account; deployments should therefore configure that account as the appropriate combined depreciation/impairment expense control until dedicated impairment account mappings are introduced.
+
+For an impairment assessment:
+- carrying amount = acquisition cost less posted depreciation and prior impairment events;
+- impairment loss = carrying amount less recoverable amount;
+- recoverable amount must be at least residual value and below carrying amount;
+- the impairment event and balanced journal entry commit atomically under the financial-book period lock;
+- one impairment event per asset per accounting date is idempotent;
+- future depreciation is recalculated prospectively over the remaining scheduled periods; previously posted runs remain unchanged;
+- disposal and reconciliation include impairment events in the accumulated contra-asset balance.
+
+A reversal of impairment and revaluation remain separate workflows and are not implied by this initial posting capability.
+
+### 6. Preserve audit history
 
 Lifecycle events and depreciation runs are append-only. Do not update or delete posted event facts. A correction is represented by a new compensating event and journal entry linked to the original event. Draft asset metadata may be edited under optimistic concurrency before capitalization.
 
-### 6. Reconciliation is a required read capability
+### 7. Reconciliation is a required read capability
 
 Provide an as-of asset register projection showing:
 - gross cost;
