@@ -121,5 +121,5 @@ public sealed class FixedAssetDepreciationPolicyApiTests
 
     private sealed record PolicyResponse(
         Guid Id, Guid FinancialBookId, int Version, DateOnly EffectiveFrom,
-        DepreciationStartConvention StartConvention, MidpointRounding Rounding);
+        string StartConvention, string Rounding);
 }
