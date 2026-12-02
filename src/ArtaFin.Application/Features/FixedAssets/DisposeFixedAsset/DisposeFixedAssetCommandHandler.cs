@@ -68,11 +68,14 @@ public sealed class DisposeFixedAssetCommandHandler(
         if (accumulatedAccount.Type != AccountType.Asset || accumulatedAccount.NormalBalance != AccountNormalBalance.Credit)
             throw new DomainException("The accumulated-depreciation account must be a credit-normal Asset account.");
 
-        var accumulatedDepreciation = await depreciationRunRepository.GetTotalPostedAmountAsync(
+        var postedDepreciation = await depreciationRunRepository.GetTotalPostedAmountAsync(
             book.Id, asset.Id, cancellationToken);
+        var postedImpairment = await fixedAssetRepository.GetTotalEventAmountAsync(
+            book.Id, asset.Id, FixedAssetEventType.ImpairmentPosted, cancellationToken);
+        var accumulatedDepreciation = postedDepreciation + postedImpairment;
         var depreciableBase = asset.AcquisitionCost - asset.ResidualValue;
         if (accumulatedDepreciation > depreciableBase)
-            throw new DomainException("Posted depreciation exceeds the asset's depreciable base.");
+            throw new DomainException("Posted depreciation and impairment exceed the asset's depreciable base.");
 
         var carryingAmount = asset.AcquisitionCost - accumulatedDepreciation;
         var gain = Math.Max(command.ProceedsAmount - carryingAmount, 0m);
