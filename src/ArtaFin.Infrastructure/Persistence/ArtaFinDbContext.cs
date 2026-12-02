@@ -195,6 +195,8 @@ public sealed class ArtaFinDbContext(
         EnsureFinancialObligationInstallmentsAreImmutable();
         EnsureFinancialObligationPaymentsAreImmutable();
         EnsureFinancialPeriodEventsAreImmutable();
+        EnsureFixedAssetEventsAreImmutable();
+        EnsureFixedAssetDepreciationRecordsAreImmutable();
         EnsureAccountHierarchyChangesAreImmutable();
 
         try
