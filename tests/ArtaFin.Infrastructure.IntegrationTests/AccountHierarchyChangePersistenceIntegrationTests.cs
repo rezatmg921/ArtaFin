@@ -163,7 +163,7 @@ public sealed class AccountHierarchyChangePersistenceIntegrationTests : IAsyncLi
                 bookId, ownerId, "Concurrent hierarchy governance", "USD", now));
             setup.Accounts.AddRange(
                 Account.Create(childId, bookId, "1000", "Cash", AccountType.Asset, now),
-                Account.Create(parentId, bookId, "2000", "Payables", AccountType.Liability, now));
+                Account.Create(parentId, bookId, "2000", "Other assets", AccountType.Asset, now));
             await setup.SaveChangesAsync();
         }
 
