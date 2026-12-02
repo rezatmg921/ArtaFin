@@ -72,6 +72,16 @@ public sealed class DisposeFixedAssetCommandHandler(
             book.Id, asset.Id, cancellationToken);
         var postedImpairment = await fixedAssetRepository.GetTotalEventAmountAsync(
             book.Id, asset.Id, FixedAssetEventType.ImpairmentPosted, cancellationToken);
+        Account? impairmentReserveAccount = null;
+        if (postedImpairment > 0m)
+        {
+            if (asset.AccumulatedImpairmentAccountId is not Guid impairmentReserveId)
+                throw new DomainException("A dedicated accumulated-impairment account must be configured before disposing an impaired asset.");
+            impairmentReserveAccount = await GetRequiredAccount(book.Id, impairmentReserveId, cancellationToken);
+            if (impairmentReserveAccount.Type != AccountType.Asset ||
+                impairmentReserveAccount.NormalBalance != AccountNormalBalance.Credit)
+                throw new DomainException("The accumulated-impairment account must be a credit-normal Asset account.");
+        }
         var accumulatedDepreciation = postedDepreciation + postedImpairment;
         var depreciableBase = asset.AcquisitionCost - asset.ResidualValue;
         if (accumulatedDepreciation > depreciableBase)
@@ -90,7 +100,8 @@ public sealed class DisposeFixedAssetCommandHandler(
             if (proceedsAccount.Type != AccountType.Asset ||
                 proceedsAccount.NormalBalance != AccountNormalBalance.Debit)
                 throw new DomainException("The disposal proceeds account must be a debit-normal Asset account.");
-            if (proceedsAccount.Id == costAccount.Id || proceedsAccount.Id == accumulatedAccount.Id)
+            if (proceedsAccount.Id == costAccount.Id || proceedsAccount.Id == accumulatedAccount.Id ||
+                proceedsAccount.Id == impairmentReserveAccount?.Id)
                 throw new DomainException("The disposal proceeds account must differ from the fixed-asset accounts.");
         }
 
@@ -111,9 +122,12 @@ public sealed class DisposeFixedAssetCommandHandler(
         }
 
         var lines = new List<JournalLine>();
-        if (accumulatedDepreciation > 0m)
+        if (postedDepreciation > 0m)
             lines.Add(new JournalLine(accumulatedAccount.Id, PostingSide.Debit,
-                new Money(accumulatedDepreciation, asset.Currency)));
+                new Money(postedDepreciation, asset.Currency)));
+        if (postedImpairment > 0m)
+            lines.Add(new JournalLine(impairmentReserveAccount!.Id, PostingSide.Debit,
+                new Money(postedImpairment, asset.Currency)));
         if (command.ProceedsAmount > 0m)
             lines.Add(new JournalLine(proceedsAccount!.Id, PostingSide.Debit,
                 new Money(command.ProceedsAmount, asset.Currency)));
