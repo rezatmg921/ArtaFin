@@ -50,6 +50,10 @@ public sealed class FinancialBookMember : Entity
     public bool CanManageAccountHierarchyAt(DateTimeOffset at) =>
         IsActiveAt(at) && Role == FinancialBookRole.Accountant;
 
+    // Retained for existing account-creation workflows; hierarchy management has its own policy.
+    public bool CanCreateAccountsAt(DateTimeOffset at) =>
+        IsActiveAt(at) && Role == FinancialBookRole.Accountant;
+
     public bool CanPostJournalEntriesAt(DateTimeOffset at) =>
         IsActiveAt(at) && Role == FinancialBookRole.Accountant;
 
