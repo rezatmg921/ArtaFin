@@ -88,11 +88,11 @@ public sealed class PostFixedAssetDepreciationCommandHandler(
             // A period in which impairment had already reduced carrying amount to
             // residual value has no depreciation journal to post. Such zero-value
             // periods do not block a later period (or a later impairment reversal).
-            var priorPeriodEnd = priorPeriod.Period.AddDays(-1);
+            var priorPeriodOpeningDate = priorPeriod.Period.AddDays(-1);
             var depreciationThroughPriorPeriod = await runRepository.GetTotalPostedAmountThroughDateAsync(
-                book.Id, asset.Id, priorPeriodEnd, cancellationToken);
+                book.Id, asset.Id, priorPeriodOpeningDate, cancellationToken);
             var impairmentThroughPriorPeriod = await GetNetImpairmentThroughDateAsync(
-                book.Id, asset.Id, priorPeriodEnd, cancellationToken);
+                book.Id, asset.Id, priorPeriodOpeningDate, cancellationToken);
             var priorAmount = FixedAssetImpairmentCalculator.CalculateNextDepreciationAmount(
                 asset.AcquisitionCost, asset.ResidualValue, depreciationThroughPriorPeriod,
                 impairmentThroughPriorPeriod,
