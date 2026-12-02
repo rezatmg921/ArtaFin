@@ -126,6 +126,25 @@ public sealed class FixedAsset : AggregateRoot
             disposalGainLossAccountId, createdAt);
     }
 
+
+    public void ConfigureImpairmentAccounts(Guid accumulatedImpairmentAccountId, Guid impairmentExpenseAccountId)
+    {
+        if (Status == FixedAssetStatus.Disposed)
+            throw new DomainException("Impairment accounts cannot be configured for a disposed fixed asset.");
+        if (accumulatedImpairmentAccountId == Guid.Empty || impairmentExpenseAccountId == Guid.Empty)
+            throw new ArgumentException("Both impairment account ids are required.");
+        var accountIds = new[]
+        {
+            CostAccountId, AccumulatedDepreciationAccountId, DepreciationExpenseAccountId,
+            accumulatedImpairmentAccountId, impairmentExpenseAccountId, DisposalGainLossAccountId
+        };
+        if (accountIds.Where(x => x.HasValue).Select(x => x!.Value).Distinct().Count() != accountIds.Count(x => x.HasValue))
+            throw new ArgumentException("Fixed-asset accounting accounts must be different.");
+
+        AccumulatedImpairmentAccountId = accumulatedImpairmentAccountId;
+        ImpairmentExpenseAccountId = impairmentExpenseAccountId;
+    }
+
     public void UpdateDraftMetadata(string name, string assetClass, string? description, string? location, string? custodian)
     {
         if (Status != FixedAssetStatus.Draft)
