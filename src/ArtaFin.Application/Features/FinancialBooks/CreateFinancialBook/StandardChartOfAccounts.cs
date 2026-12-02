@@ -302,6 +302,51 @@ internal static class StandardChartOfAccounts
         return createdCount;
     }
 
+    internal static IReadOnlyList<StandardChartParentCorrectionSuggestion> GetParentCorrectionSuggestions(
+        Guid financialBookId,
+        IReadOnlyCollection<Account> accounts)
+    {
+        var accountsByCode = accounts.ToDictionary(
+            account => account.Code, StringComparer.OrdinalIgnoreCase);
+        var accountsById = accounts.ToDictionary(account => account.Id);
+        var suggestions = new List<StandardChartParentCorrectionSuggestion>();
+
+        foreach (var template in Templates.Where(item => item.ParentCode is not null))
+        {
+            if (!accountsByCode.TryGetValue(template.Code, out var account) ||
+                !accountsByCode.TryGetValue(template.ParentCode!, out var expectedParent) ||
+                account.ParentAccountId == expectedParent.Id)
+            {
+                continue;
+            }
+
+            // Catalog validation guarantees matching account types. Keep this guard
+            // here as a defensive boundary in case persisted data or templates change.
+            if (account.Type != expectedParent.Type)
+                continue;
+
+            var currentParentCode = account.ParentAccountId is Guid currentParentId &&
+                                    accountsById.TryGetValue(currentParentId, out var currentParent)
+                ? currentParent.Code
+                : null;
+
+            suggestions.Add(new StandardChartParentCorrectionSuggestion(
+                financialBookId,
+                account.Id,
+                account.Code,
+                account.Name,
+                account.ParentAccountId,
+                currentParentCode,
+                expectedParent.Id,
+                expectedParent.Code,
+                expectedParent.Name));
+        }
+
+        return suggestions
+            .OrderBy(item => item.AccountCode, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
+
     private static void EnsureCatalogIsValid()
     {
         var issues = ValidateCatalog();
