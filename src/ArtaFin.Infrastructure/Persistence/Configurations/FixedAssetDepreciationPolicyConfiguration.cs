@@ -17,6 +17,8 @@ public sealed class FixedAssetDepreciationPolicyConfiguration
         });
 
         builder.HasKey(policy => policy.Id);
+        builder.HasAlternateKey(policy => new { policy.FinancialBookId, policy.Id })
+            .HasName("AK_FixedAssetDepreciationPolicies_Book_Id");
         builder.Property(policy => policy.FinancialBookId).IsRequired();
         builder.Property(policy => policy.Version).IsRequired();
         builder.Property(policy => policy.EffectiveFrom).HasColumnType("date").IsRequired();
