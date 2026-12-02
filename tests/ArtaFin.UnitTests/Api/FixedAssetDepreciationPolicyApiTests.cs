@@ -22,6 +22,37 @@ public sealed class FixedAssetDepreciationPolicyApiTests
     private const string SigningKey = "fixed-asset-policy-test-signing-key-at-least-32-bytes";
 
     [Fact]
+    public async Task ListPolicies_WithoutToken_ReturnsUnauthorized()
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(
+            $"/api/financial-books/{Guid.NewGuid()}/fixed-assets/depreciation-policies");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Null(factory.ListHandler.LastBookId);
+    }
+
+    [Fact]
+    public async Task ListPolicies_WithValidRequest_ReturnsVersionHistory()
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateAuthenticatedClient();
+        var bookId = Guid.NewGuid();
+
+        using var response = await client.GetAsync(
+            $"/api/financial-books/{bookId}/fixed-assets/depreciation-policies");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var payload = await response.Content.ReadFromJsonAsync<PolicyResponse[]>();
+        Assert.NotNull(payload);
+        Assert.Equal([2, 1], payload.Select(policy => policy.Version).ToArray());
+        Assert.All(payload, policy => Assert.Equal(bookId, policy.FinancialBookId));
+        Assert.Equal(bookId, factory.ListHandler.LastBookId);
+    }
+
+    [Fact]
     public async Task CreatePolicy_WithoutToken_ReturnsUnauthorized()
     {
         using var factory = new ApiFactory();
@@ -90,7 +121,9 @@ public sealed class FixedAssetDepreciationPolicyApiTests
             {
                 services.UseTestPermissionAuthorization();
                 services.RemoveAll<IRequestHandler<CreateFixedAssetDepreciationPolicyCommand, FixedAssetDepreciationPolicy>>();
+                services.RemoveAll<IRequestHandler<ListFixedAssetDepreciationPoliciesQuery, IReadOnlyList<FixedAssetDepreciationPolicy>>>();
                 services.AddSingleton<IRequestHandler<CreateFixedAssetDepreciationPolicyCommand, FixedAssetDepreciationPolicy>>(Handler);
+                services.AddSingleton<IRequestHandler<ListFixedAssetDepreciationPoliciesQuery, IReadOnlyList<FixedAssetDepreciationPolicy>>>(ListHandler);
             });
         }
 
@@ -101,6 +134,24 @@ public sealed class FixedAssetDepreciationPolicyApiTests
                 .CreateToken(Guid.NewGuid(), "fixed-asset-policy-api-test@artafin.local").Token;
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
             return client;
+        }
+    }
+
+    private sealed class StubListHandler : IRequestHandler<ListFixedAssetDepreciationPoliciesQuery, IReadOnlyList<FixedAssetDepreciationPolicy>>
+    {
+        public Guid? LastBookId { get; private set; }
+        public Task<IReadOnlyList<FixedAssetDepreciationPolicy>> Handle(
+            ListFixedAssetDepreciationPoliciesQuery request, CancellationToken cancellationToken)
+        {
+            LastBookId = request.FinancialBookId;
+            IReadOnlyList<FixedAssetDepreciationPolicy> policies =
+            [
+                FixedAssetDepreciationPolicy.Create(Guid.NewGuid(), request.FinancialBookId, 2,
+                    new DateOnly(2026, 2, 1), DepreciationStartConvention.FollowingMonth, MidpointRounding.AwayFromZero),
+                FixedAssetDepreciationPolicy.Create(Guid.NewGuid(), request.FinancialBookId, 1,
+                    new DateOnly(2026, 1, 1), DepreciationStartConvention.InServiceMonth, MidpointRounding.ToEven)
+            ];
+            return Task.FromResult(policies);
         }
     }
 
