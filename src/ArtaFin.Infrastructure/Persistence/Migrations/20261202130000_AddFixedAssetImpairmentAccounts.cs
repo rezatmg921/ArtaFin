@@ -28,6 +28,16 @@ public sealed class AddFixedAssetImpairmentAccounts : Migration
             type: "uniqueidentifier",
             nullable: true);
 
+        migrationBuilder.CreateIndex(
+            name: "IX_FixedAssets_FinancialBookId_AccumulatedImpairmentAccountId",
+            table: "FixedAssets",
+            columns: new[] { "FinancialBookId", "AccumulatedImpairmentAccountId" });
+
+        migrationBuilder.CreateIndex(
+            name: "IX_FixedAssets_FinancialBookId_ImpairmentExpenseAccountId",
+            table: "FixedAssets",
+            columns: new[] { "FinancialBookId", "ImpairmentExpenseAccountId" });
+
         migrationBuilder.AddForeignKey(
             name: "FK_FixedAssets_Accounts_FinancialBookId_AccumulatedImpairmentAccountId",
             table: "FixedAssets",
@@ -68,6 +78,13 @@ public sealed class AddFixedAssetImpairmentAccounts : Migration
             name: "CK_FixedAssets_Accounts_Distinct",
             table: "FixedAssets",
             sql: "[CostAccountId] <> [AccumulatedDepreciationAccountId] AND [CostAccountId] <> [DepreciationExpenseAccountId] AND [AccumulatedDepreciationAccountId] <> [DepreciationExpenseAccountId] AND ([DisposalGainLossAccountId] IS NULL OR ([DisposalGainLossAccountId] <> [CostAccountId] AND [DisposalGainLossAccountId] <> [AccumulatedDepreciationAccountId] AND [DisposalGainLossAccountId] <> [DepreciationExpenseAccountId]))");
+
+        migrationBuilder.DropIndex(
+            name: "IX_FixedAssets_FinancialBookId_AccumulatedImpairmentAccountId",
+            table: "FixedAssets");
+        migrationBuilder.DropIndex(
+            name: "IX_FixedAssets_FinancialBookId_ImpairmentExpenseAccountId",
+            table: "FixedAssets");
 
         migrationBuilder.DropColumn(name: "AccumulatedImpairmentAccountId", table: "FixedAssets");
         migrationBuilder.DropColumn(name: "ImpairmentExpenseAccountId", table: "FixedAssets");
