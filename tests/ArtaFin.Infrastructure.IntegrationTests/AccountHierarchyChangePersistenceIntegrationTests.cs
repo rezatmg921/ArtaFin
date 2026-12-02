@@ -449,6 +449,66 @@ public sealed class AccountHierarchyChangePersistenceIntegrationTests : IAsyncLi
             journalEntry => journalEntry.FinancialBookId == bookId && journalEntry.Id == entryId));
     }
 
+    [Fact]
+    public async Task SaveChanges_WhenExistingHierarchyAuditIsModified_RejectsMutation()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var changeId = Guid.NewGuid();
+        var bookId = Guid.NewGuid();
+        var accountId = Guid.NewGuid();
+
+        await using (var setup = new ArtaFinDbContext(_options))
+        {
+            setup.AccountHierarchyChanges.Add(AccountHierarchyChange.Record(
+                changeId, bookId, accountId, null, Guid.NewGuid(),
+                Guid.NewGuid(), now, "Original reason"));
+            await setup.SaveChangesAsync();
+        }
+
+        await using var operation = new ArtaFinDbContext(_options);
+        var audit = await operation.AccountHierarchyChanges
+            .SingleAsync(change => change.Id == changeId);
+
+        operation.Entry(audit).State = EntityState.Modified;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => operation.SaveChangesAsync());
+
+        await using var verify = new ArtaFinDbContext(_options);
+        var persisted = await verify.AccountHierarchyChanges
+            .AsNoTracking()
+            .SingleAsync(change => change.Id == changeId);
+        Assert.Equal("Original reason", persisted.Reason);
+    }
+
+    [Fact]
+    public async Task SaveChanges_WhenExistingHierarchyAuditIsDeleted_RejectsDeletion()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var changeId = Guid.NewGuid();
+
+        await using (var setup = new ArtaFinDbContext(_options))
+        {
+            setup.AccountHierarchyChanges.Add(AccountHierarchyChange.Record(
+                changeId, Guid.NewGuid(), Guid.NewGuid(), null, Guid.NewGuid(),
+                Guid.NewGuid(), now, "Append-only audit"));
+            await setup.SaveChangesAsync();
+        }
+
+        await using var operation = new ArtaFinDbContext(_options);
+        var audit = await operation.AccountHierarchyChanges
+            .SingleAsync(change => change.Id == changeId);
+
+        operation.AccountHierarchyChanges.Remove(audit);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => operation.SaveChangesAsync());
+
+        await using var verify = new ArtaFinDbContext(_options);
+        Assert.Equal(1, await verify.AccountHierarchyChanges.CountAsync(
+            change => change.Id == changeId));
+    }
+
     public async Task DisposeAsync()
     {
         await using var context = new ArtaFinDbContext(_options);
