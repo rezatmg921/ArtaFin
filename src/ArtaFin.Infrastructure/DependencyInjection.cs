@@ -38,6 +38,7 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork>(provider =>
             provider.GetRequiredService<ArtaFinDbContext>());
         services.AddScoped<IFixedAssetRepository, FixedAssetRepository>();
+        services.AddScoped<IFixedAssetReconciliationReadRepository, FixedAssetReconciliationReadRepository>();
         services.AddScoped<IFixedAssetDepreciationPolicyRepository, FixedAssetDepreciationPolicyRepository>();
         services.AddScoped<IFixedAssetDepreciationRunRepository, FixedAssetDepreciationRunRepository>();
         services.AddScoped<AccountRepository>();
