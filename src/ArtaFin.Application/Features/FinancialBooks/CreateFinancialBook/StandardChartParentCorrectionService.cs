@@ -31,6 +31,7 @@ public sealed class StandardChartParentCorrectionService(
         }
 
         var suggestions = new List<StandardChartParentCorrectionSuggestion>();
+        var blockedAccounts = new List<StandardChartParentCorrectionBlockedAccount>();
         var validationIssues = new List<StandardChartParentCorrectionValidationIssue>();
         var accountsAudited = 0;
 
@@ -71,7 +72,19 @@ public sealed class StandardChartParentCorrectionService(
                 }
             }
 
-            suggestions.AddRange(bookSuggestions);
+            foreach (var suggestion in bookSuggestions)
+            {
+                if (await accountRepository.HasPostedJournalEntriesAsync(
+                        bookId, suggestion.AccountId, cancellationToken))
+                {
+                    blockedAccounts.Add(new StandardChartParentCorrectionBlockedAccount(
+                        bookId, suggestion.AccountCode,
+                        "حساب دارای سند ثبت‌شده است؛ برای حفظ طبقه‌بندی سوابق تاریخی، والد آن تغییر نمی‌کند."));
+                    continue;
+                }
+
+                suggestions.Add(suggestion);
+            }
         }
 
         return new StandardChartParentCorrectionPlan(
@@ -86,6 +99,10 @@ public sealed class StandardChartParentCorrectionService(
                 .OrderBy(item => item.FinancialBookId)
                 .ThenBy(item => item.AccountCode, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(item => item.Code, StringComparer.Ordinal)
+                .ToArray(),
+            blockedAccounts
+                .OrderBy(item => item.FinancialBookId)
+                .ThenBy(item => item.AccountCode, StringComparer.OrdinalIgnoreCase)
                 .ToArray());
     }
 }
@@ -101,14 +118,20 @@ public sealed record StandardChartParentCorrectionSuggestion(
     string ProposedParentCode,
     string ProposedParentName);
 
+public sealed record StandardChartParentCorrectionBlockedAccount(
+    Guid FinancialBookId,
+    string AccountCode,
+    string Reason);
+
 public sealed record StandardChartParentCorrectionPlan(
     string CatalogVersion,
     int FinancialBooksProcessed,
     int AccountsAudited,
     IReadOnlyList<StandardChartParentCorrectionSuggestion> Suggestions,
-    IReadOnlyList<StandardChartParentCorrectionValidationIssue> ValidationIssues)
+    IReadOnlyList<StandardChartParentCorrectionValidationIssue> ValidationIssues,
+    IReadOnlyList<StandardChartParentCorrectionBlockedAccount> BlockedAccounts)
 {
-    public bool IsClean => Suggestions.Count == 0 && ValidationIssues.Count == 0;
+    public bool IsClean => Suggestions.Count == 0 && ValidationIssues.Count == 0 && BlockedAccounts.Count == 0;
     public bool IsValid => ValidationIssues.Count == 0;
 }
 
