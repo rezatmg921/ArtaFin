@@ -34,7 +34,9 @@ public sealed class FixedAssetDepreciationRunConfiguration
             .HasPrincipalKey(asset => new { asset.FinancialBookId, asset.Id })
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<FixedAssetDepreciationPolicy>().WithMany()
-            .HasForeignKey(run => run.PolicyId).OnDelete(DeleteBehavior.Restrict);
+            .HasForeignKey(run => new { run.FinancialBookId, run.PolicyId })
+            .HasPrincipalKey(policy => new { policy.FinancialBookId, policy.Id })
+            .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<JournalEntry>().WithMany()
             .HasForeignKey(run => new { run.FinancialBookId, run.JournalEntryId })
             .HasPrincipalKey(entry => new { entry.FinancialBookId, entry.Id })
