@@ -107,12 +107,14 @@ public sealed class FixedAssetDepreciationPolicyApiTests
     private sealed class StubHandler : IRequestHandler<CreateFixedAssetDepreciationPolicyCommand, FixedAssetDepreciationPolicy>
     {
         public CreateFixedAssetDepreciationPolicyCommand? LastCommand { get; private set; }
+        public FixedAssetDepreciationPolicy? CreatedPolicy { get; private set; }
         public Task<FixedAssetDepreciationPolicy> Handle(CreateFixedAssetDepreciationPolicyCommand request, CancellationToken cancellationToken)
         {
             LastCommand = request;
-            return Task.FromResult(FixedAssetDepreciationPolicy.Create(
+            CreatedPolicy = FixedAssetDepreciationPolicy.Create(
                 Guid.NewGuid(), request.FinancialBookId, 1, request.EffectiveFrom,
-                request.StartConvention, request.Rounding));
+                request.StartConvention, request.Rounding);
+            return Task.FromResult(CreatedPolicy);
         }
     }
 
