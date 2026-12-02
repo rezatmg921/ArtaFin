@@ -39,6 +39,7 @@ public sealed class ArtaFinDbContext(
     public DbSet<FinancialPeriodEvent> FinancialPeriodEvents => Set<FinancialPeriodEvent>();
     public DbSet<FixedAsset> FixedAssets => Set<FixedAsset>();
     public DbSet<FixedAssetEvent> FixedAssetEvents => Set<FixedAssetEvent>();
+    public DbSet<FixedAssetDepreciationPolicy> FixedAssetDepreciationPolicies => Set<FixedAssetDepreciationPolicy>();
     public DbSet<FinancialBookMember> FinancialBookMembers => Set<FinancialBookMember>();
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<AccountHierarchyChange> AccountHierarchyChanges => Set<AccountHierarchyChange>();
@@ -70,6 +71,7 @@ public sealed class ArtaFinDbContext(
         modelBuilder.Entity<FinancialPeriodEvent>();
         modelBuilder.Entity<FixedAsset>();
         modelBuilder.Entity<FixedAssetEvent>();
+        modelBuilder.Entity<FixedAssetDepreciationPolicy>();
         modelBuilder.Entity<FinancialBookMember>();
         modelBuilder.Entity<Account>();
         modelBuilder.Entity<AccountHierarchyChange>();
@@ -100,6 +102,7 @@ public sealed class ArtaFinDbContext(
         modelBuilder.ApplyConfiguration(new FinancialPeriodEventConfiguration());
         modelBuilder.ApplyConfiguration(new FixedAssetConfiguration());
         modelBuilder.ApplyConfiguration(new FixedAssetEventConfiguration());
+        modelBuilder.ApplyConfiguration(new FixedAssetDepreciationPolicyConfiguration());
         modelBuilder.ApplyConfiguration(new FinancialBookMemberConfiguration());
         modelBuilder.ApplyConfiguration(new AccountConfiguration());
         modelBuilder.ApplyConfiguration(new AccountHierarchyChangeConfiguration());
