@@ -79,7 +79,7 @@ public sealed class FixedAssetReconciliationQueryHandler(
         }
 
         return new FixedAssetReconciliationReport(
-            book.Id, query.AsOfDate, book.BaseCurrency,
+            book.Id, query.AsOfDate, book.BaseCurrency.Code,
             assets.Sum(asset => asset.AcquisitionCost),
             assets.Sum(asset => asset.AccumulatedDepreciation),
             assets.Sum(asset => asset.NetBookValue), assets, accountRows);
