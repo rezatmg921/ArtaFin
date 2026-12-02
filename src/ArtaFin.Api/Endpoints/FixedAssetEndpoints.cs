@@ -152,17 +152,21 @@ internal static class FixedAssetEndpoints
             return Results.ValidationProblem(new Dictionary<string, string[]> {
                 ["effectiveFrom"] = ["Effective date must be the first day of a month."]
             });
-        if (!Enum.IsDefined(request.StartConvention))
+        if (!Enum.TryParse<DepreciationStartConvention>(
+                request.StartConvention, ignoreCase: true, out var startConvention) ||
+            !Enum.IsDefined(startConvention))
             return Results.ValidationProblem(new Dictionary<string, string[]> {
                 ["startConvention"] = ["Start convention must be InServiceMonth or FollowingMonth."]
             });
-        if (!Enum.IsDefined(request.Rounding))
+        if (!Enum.TryParse<MidpointRounding>(
+                request.Rounding, ignoreCase: true, out var rounding) ||
+            !Enum.IsDefined(rounding))
             return Results.ValidationProblem(new Dictionary<string, string[]> {
                 ["rounding"] = ["Rounding must be a supported midpoint rounding mode."]
             });
 
         var policy = await sender.Send(new CreateFixedAssetDepreciationPolicyCommand(
-            financialBookId, request.EffectiveFrom, request.StartConvention, request.Rounding),
+            financialBookId, request.EffectiveFrom, startConvention, rounding),
             cancellationToken);
 
         return Results.Created(
@@ -509,8 +513,8 @@ internal sealed record CapitalizeFixedAssetResponse(Guid FixedAssetId, Guid Jour
 
 internal sealed record CreateFixedAssetDepreciationPolicyRequest(
     DateOnly EffectiveFrom,
-    DepreciationStartConvention StartConvention,
-    MidpointRounding Rounding);
+    string StartConvention,
+    string Rounding);
 
 internal sealed record FixedAssetDepreciationPolicyResponse(
     Guid Id, Guid FinancialBookId, int Version, DateOnly EffectiveFrom,
