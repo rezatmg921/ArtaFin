@@ -1,3 +1,4 @@
+using ArtaFin.Application.Abstractions.Persistence;
 using ArtaFin.Application.Features.FixedAssets.CreateFixedAsset;
 using ArtaFin.Application.Features.FixedAssets.CapitalizeFixedAsset;
 using ArtaFin.Application.Features.FixedAssets.ReadFixedAssets;
@@ -104,6 +105,7 @@ internal static class FixedAssetEndpoints
             .WithTags("Fixed Assets")
             .RequireAuthorization("Permission:Transactions.Create")
             .Produces<FixedAssetDepreciationPostedResponse>()
+            .Produces(StatusCodes.Status204NoContent)
             .ProducesValidationProblem()
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status404NotFound)
@@ -251,6 +253,7 @@ internal static class FixedAssetEndpoints
         Guid fixedAssetId,
         PostFixedAssetDepreciationRequest request,
         ISender sender,
+        IFixedAssetRepository fixedAssetRepository,
         CancellationToken cancellationToken)
     {
         if (request.PeriodStart == default || request.PeriodStart.Day != 1)
@@ -262,7 +265,13 @@ internal static class FixedAssetEndpoints
             financialBookId, fixedAssetId, request.PeriodStart, request.AccountingDate),
             cancellationToken);
         if (!journalEntryId.HasValue)
-            return Results.NotFound();
+        {
+            // Null also represents a valid period with no depreciable amount after
+            // impairment. Distinguish that no-op from a missing asset for HTTP clients.
+            var asset = await fixedAssetRepository.GetByIdAsync(
+                financialBookId, fixedAssetId, cancellationToken);
+            return asset is null ? Results.NotFound() : Results.NoContent();
+        }
 
         return Results.Ok(new FixedAssetDepreciationPostedResponse(
             fixedAssetId, request.PeriodStart, journalEntryId.Value));
