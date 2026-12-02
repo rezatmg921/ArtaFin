@@ -133,6 +133,51 @@ public sealed class FixedAssetReconciliationQueryHandlerTests
         Assert.Equal(FixedAssetStatus.FullyDepreciated.ToString(), asset.Status);
     }
 
+
+    [Fact]
+    public async Task Handle_ReconcilesDepreciationAndImpairmentInSeparateContraAccounts()
+    {
+        var ownerId = Guid.NewGuid();
+        var bookId = Guid.NewGuid();
+        var costAccountId = Guid.NewGuid();
+        var accumulatedAccountId = Guid.NewGuid();
+        var impairmentAccountId = Guid.NewGuid();
+        var book = FinancialBook.Create(bookId, ownerId, "Fixed assets", "USD",
+            new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        var data = new FixedAssetReconciliationData(
+            [Asset(Guid.NewGuid(), "FA-IMP-01", costAccountId, accumulatedAccountId,
+                100_000m, 10_000m, null, null, postedDepreciation: 20_000m,
+                accumulatedImpairmentAccountId: impairmentAccountId, postedImpairment: 15_000m)],
+            [
+                Ledger(costAccountId, "1500", "Equipment", AccountNormalBalance.Debit, 100_000m, 0m),
+                Ledger(accumulatedAccountId, "1590", "Accumulated depreciation",
+                    AccountNormalBalance.Credit, 0m, 20_000m),
+                Ledger(impairmentAccountId, "1595", "Accumulated impairment",
+                    AccountNormalBalance.Credit, 0m, 15_000m)
+            ]);
+
+        var result = await Handler(book, ownerId, data).Handle(
+            new FixedAssetReconciliationQuery(bookId, new DateOnly(2026, 12, 1)),
+            CancellationToken.None);
+
+        var asset = Assert.Single(result.Assets);
+        Assert.Equal(20_000m, asset.AccumulatedDepreciation);
+        Assert.Equal(15_000m, asset.AccumulatedImpairment);
+        Assert.Equal(65_000m, asset.NetBookValue);
+        Assert.Equal(20_000m, result.TotalAccumulatedDepreciation);
+        Assert.Equal(15_000m, result.TotalAccumulatedImpairment);
+        Assert.Equal(3, result.Accounts.Count);
+        Assert.All(result.Accounts, row =>
+        {
+            Assert.Equal(0m, row.Difference);
+            Assert.True(row.IsReconciled);
+        });
+        Assert.Equal("AccumulatedDepreciation",
+            Assert.Single(result.Accounts, row => row.AccountId == accumulatedAccountId).AccountRole);
+        Assert.Equal("AccumulatedImpairment",
+            Assert.Single(result.Accounts, row => row.AccountId == impairmentAccountId).AccountRole);
+    }
+
     [Fact]
     public async Task Handle_RejectsAccessToAnotherOwnersBook()
     {
@@ -154,11 +199,12 @@ public sealed class FixedAssetReconciliationQueryHandlerTests
     private static FixedAssetReconciliationAssetData Asset(
         Guid id, string number, Guid costAccountId, Guid accumulatedAccountId,
         decimal cost, decimal residual, DateOnly? disposalDate, DateOnly? lastDepreciationDate,
-        decimal? postedDepreciation = null) =>
+        decimal? postedDepreciation = null, Guid? accumulatedImpairmentAccountId = null,
+        decimal postedImpairment = 0m) =>
         new(id, number, $"Asset {number}", "USD", FixedAssetStatus.Active,
             new DateOnly(2026, 1, 1), disposalDate, cost, residual,
             costAccountId, accumulatedAccountId, postedDepreciation ?? 10_000m,
-            lastDepreciationDate);
+            lastDepreciationDate, accumulatedImpairmentAccountId, postedImpairment);
 
     private static FixedAssetReconciliationLedgerData Ledger(
         Guid accountId, string code, string name, AccountNormalBalance normalBalance,
