@@ -229,6 +229,7 @@ public sealed class PostFixedAssetDepreciationCommandHandlerTests
         public decimal ReversalTotal { get; set; }
         public decimal ReversalThroughDate { get; set; }
         public DateOnly ReversalEffectiveDate { get; set; } = DateOnly.MaxValue;
+        public DateOnly ImpairmentEffectiveDate { get; set; } = DateOnly.MinValue;
         public Task<bool> ExistsByAssetNumberAsync(Guid bookId, string number, CancellationToken ct) => Task.FromResult(false);
         public Task AddAsync(FixedAsset asset, CancellationToken ct) => Task.CompletedTask;
         public Task AddEventAsync(FixedAssetEvent value, CancellationToken ct) { AddedEvent = value; return Task.CompletedTask; }
