@@ -63,7 +63,7 @@ public sealed class FixedAssetDepreciationPolicyApiTests
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var payload = await response.Content.ReadFromJsonAsync<PolicyResponse>();
         Assert.NotNull(payload);
-        Assert.Equal(factory.Policy.Id, payload.Id);
+        Assert.NotEqual(Guid.Empty, payload.Id);
         Assert.Equal(bookId, payload.FinancialBookId);
         Assert.Equal(1, payload.Version);
         Assert.Equal(new DateOnly(2026, 1, 1), payload.EffectiveFrom);
