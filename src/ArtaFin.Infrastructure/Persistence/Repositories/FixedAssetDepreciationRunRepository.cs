@@ -28,6 +28,13 @@ internal sealed class FixedAssetDepreciationRunRepository(ArtaFinDbContext dbCon
                           run.AccountingDate <= throughDate)
             .SumAsync(run => (decimal?)run.Amount, cancellationToken) ?? 0m;
 
+    public async Task<IReadOnlyList<FixedAssetDepreciationRun>> ListAsync(
+        Guid financialBookId, Guid fixedAssetId, CancellationToken cancellationToken) =>
+        await dbContext.FixedAssetDepreciationRuns.AsNoTracking()
+            .Where(run => run.FinancialBookId == financialBookId && run.FixedAssetId == fixedAssetId)
+            .OrderBy(run => run.PeriodStart)
+            .ToListAsync(cancellationToken);
+
     public async Task AddAsync(FixedAssetDepreciationRun run, CancellationToken cancellationToken) =>
         await dbContext.FixedAssetDepreciationRuns.AddAsync(run, cancellationToken);
 }
