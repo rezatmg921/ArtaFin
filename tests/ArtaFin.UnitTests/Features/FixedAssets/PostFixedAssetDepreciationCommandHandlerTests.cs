@@ -57,6 +57,22 @@ public sealed class PostFixedAssetDepreciationCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_WhenLaterImpairmentExists_RejectsEarlierDepreciationPosting()
+    {
+        var fixture = new Fixture();
+        fixture.Assets.FutureImpairmentAmount = 10m;
+
+        await Assert.ThrowsAsync<DomainException>(() => fixture.CreateHandler().Handle(
+            new PostFixedAssetDepreciationCommand(BookId, AssetId, new DateOnly(2026, 1, 1),
+                new DateOnly(2026, 1, 15)),
+            CancellationToken.None));
+
+        Assert.Null(fixture.Journal.Added);
+        Assert.Null(fixture.Runs.AddedRun);
+        Assert.Equal(0, fixture.UnitOfWork.SaveCalls);
+    }
+
+    [Fact]
     public async Task Handle_WhenPeriodWasAlreadyPosted_ReturnsOriginalJournalEntry()
     {
         var fixture = new Fixture();
@@ -151,12 +167,14 @@ public sealed class PostFixedAssetDepreciationCommandHandlerTests
     {
         public FixedAsset? Asset { get; set; }
         public FixedAssetEvent? AddedEvent { get; private set; }
+        public decimal FutureImpairmentAmount { get; set; }
         public Task<bool> ExistsByAssetNumberAsync(Guid bookId, string number, CancellationToken ct) => Task.FromResult(false);
         public Task AddAsync(FixedAsset asset, CancellationToken ct) => Task.CompletedTask;
         public Task AddEventAsync(FixedAssetEvent value, CancellationToken ct) { AddedEvent = value; return Task.CompletedTask; }
         public Task<FixedAssetEvent?> GetEventByTypeAsync(Guid bookId, Guid assetId, FixedAssetEventType type, CancellationToken ct) => Task.FromResult<FixedAssetEvent?>(null);
         public Task<FixedAssetEvent?> GetEventByTypeAndDateAsync(Guid bookId, Guid assetId, FixedAssetEventType type, DateOnly date, CancellationToken ct) => Task.FromResult<FixedAssetEvent?>(null);
-        public Task<decimal> GetTotalEventAmountAsync(Guid bookId, Guid assetId, FixedAssetEventType type, CancellationToken ct) => Task.FromResult(0m);
+        public Task<decimal> GetTotalEventAmountAsync(Guid bookId, Guid assetId, FixedAssetEventType type, CancellationToken ct) =>
+            Task.FromResult(type == FixedAssetEventType.ImpairmentPosted ? FutureImpairmentAmount : 0m);
         public Task<decimal> GetTotalEventAmountThroughDateAsync(Guid bookId, Guid assetId, FixedAssetEventType type, DateOnly date, CancellationToken ct) => Task.FromResult(0m);
         public Task<FixedAsset?> GetByIdAsync(Guid bookId, Guid id, CancellationToken ct) => Task.FromResult<FixedAsset?>(Asset);
         public Task<FixedAsset?> GetForUpdateAsync(Guid bookId, Guid id, CancellationToken ct) => Task.FromResult<FixedAsset?>(Asset);
