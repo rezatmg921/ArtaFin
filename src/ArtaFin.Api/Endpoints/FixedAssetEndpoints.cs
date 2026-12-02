@@ -91,9 +91,9 @@ internal static class FixedAssetEndpoints
         ISender sender,
         CancellationToken cancellationToken)
     {
-        if (request.EffectiveFrom == default)
+        if (request.EffectiveFrom == default || request.EffectiveFrom.Day != 1)
             return Results.ValidationProblem(new Dictionary<string, string[]> {
-                ["effectiveFrom"] = ["An effective date is required."]
+                ["effectiveFrom"] = ["Effective date must be the first day of a month."]
             });
         if (!Enum.IsDefined(request.StartConvention))
             return Results.ValidationProblem(new Dictionary<string, string[]> {
