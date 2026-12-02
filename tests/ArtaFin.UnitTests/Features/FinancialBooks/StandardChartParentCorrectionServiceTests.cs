@@ -129,6 +129,10 @@ public sealed class StandardChartParentCorrectionServiceTests
         public Task<bool> DeleteIfUnusedAsync(Account account, CancellationToken cancellationToken) =>
             Task.FromResult(false);
 
+        public Task<bool> HasPostedJournalEntriesAsync(
+            Guid financialBookId, Guid accountId, CancellationToken cancellationToken) =>
+            Task.FromResult(false);
+
         public Task AddAsync(Account account, CancellationToken cancellationToken)
         {
             Accounts.Add(account);
