@@ -166,6 +166,9 @@ internal static class FixedAssetEndpoints
     {
         var runs = await sender.Send(
             new ListFixedAssetDepreciationRunsQuery(financialBookId, fixedAssetId), cancellationToken);
+        if (runs is null)
+            return Results.NotFound();
+
         return Results.Ok(runs.Select(run => new FixedAssetDepreciationRunResponse(
             run.Id, run.FixedAssetId, run.PeriodStart, run.Amount, run.Currency,
             run.PolicyVersion, run.AccountingDate, run.JournalEntryId, run.PostedAt)).ToArray());
