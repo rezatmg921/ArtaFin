@@ -80,6 +80,30 @@ Routine EF Core SQL command logs are suppressed by this executable; warnings and
 errors remain available. This logging filter is scoped to the Maintenance host and
 does not change API logging.
 
+## Standard chart parent correction plan
+
+Inspect existing account parent links against the catalog's explicit `ParentCode` metadata:
+
+```bash
+dotnet run --project src/ArtaFin.Maintenance -- account-hierarchy plan-parent-corrections --all
+```
+
+Or inspect one financial book:
+
+```bash
+dotnet run --project src/ArtaFin.Maintenance -- account-hierarchy plan-parent-corrections --book-id <GUID>
+```
+
+This command is strictly read-only. It reports only when both the existing account and
+its explicitly declared parent are persisted in the same financial book and their current
+parent link differs. It never infers relationships from account-code prefixes, never
+creates missing accounts, and never changes accounts or hierarchy audit history.
+Catalog entries without an explicit `ParentCode` are intentionally excluded; their
+parentage remains an accounting decision requiring separate approval.
+
+Exit code `0` means no suggestions were found, `3` means suggestions were reported,
+and `2` means invalid command arguments or target selection.
+
 ## Account hierarchy audit
 
 Run a read-only integrity audit across all financial books:
