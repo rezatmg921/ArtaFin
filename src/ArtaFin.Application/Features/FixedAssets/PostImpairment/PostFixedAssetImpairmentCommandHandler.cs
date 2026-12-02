@@ -68,18 +68,22 @@ public sealed class PostFixedAssetImpairmentCommandHandler(
             asset.AcquisitionCost, asset.ResidualValue, postedDepreciation,
             postedImpairment, command.RecoverableAmount);
 
+        if (asset.ImpairmentExpenseAccountId is not Guid impairmentExpenseAccountId ||
+            asset.AccumulatedImpairmentAccountId is not Guid accumulatedImpairmentAccountId)
+            throw new DomainException("Dedicated impairment expense and accumulated-impairment accounts must be configured before posting impairment.");
+
         var expenseAccount = await accountRepository.GetByIdAsync(
-            book.Id, asset.DepreciationExpenseAccountId, cancellationToken);
+            book.Id, impairmentExpenseAccountId, cancellationToken);
         var accumulatedAccount = await accountRepository.GetByIdAsync(
-            book.Id, asset.AccumulatedDepreciationAccountId, cancellationToken);
+            book.Id, accumulatedImpairmentAccountId, cancellationToken);
         if (expenseAccount is null || expenseAccount.Status != AccountStatus.Active ||
             expenseAccount.Type != AccountType.Expense ||
             expenseAccount.NormalBalance != AccountNormalBalance.Debit)
-            throw new DomainException("The impairment-loss account must be an active debit-normal Expense account.");
+            throw new DomainException("The impairment-expense account must be an active debit-normal Expense account.");
         if (accumulatedAccount is null || accumulatedAccount.Status != AccountStatus.Active ||
             accumulatedAccount.Type != AccountType.Asset ||
             accumulatedAccount.NormalBalance != AccountNormalBalance.Credit)
-            throw new DomainException("The accumulated depreciation and impairment account must be an active credit-normal Asset account.");
+            throw new DomainException("The accumulated-impairment account must be an active credit-normal Asset account.");
 
         var amount = new Money(impairmentLoss, asset.Currency);
         var entry = JournalEntry.Post(
