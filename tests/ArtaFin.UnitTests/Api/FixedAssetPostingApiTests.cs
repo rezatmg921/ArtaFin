@@ -4,6 +4,8 @@ using System.Net.Http.Json;
 using ArtaFin.Application.Abstractions.Security;
 using ArtaFin.Application.Features.FixedAssets.DisposeFixedAsset;
 using ArtaFin.Application.Features.FixedAssets.PostDepreciation;
+using ArtaFin.Application.Features.FixedAssets.ReadFixedAssets;
+using ArtaFin.Domain.Finance;
 using MediatR;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -20,6 +22,25 @@ public sealed class FixedAssetPostingApiTests
     private const string Issuer = "ArtaFin.FixedAssetPostingTests";
     private const string Audience = "ArtaFin.FixedAssetPostingTests.Client";
     private const string SigningKey = "fixed-asset-posting-test-signing-key-at-least-32-bytes";
+
+    [Fact]
+    public async Task ListDepreciationRuns_WithValidRequest_ReturnsHistory()
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateAuthenticatedClient();
+        var bookId = Guid.NewGuid();
+        var assetId = Guid.NewGuid();
+
+        using var response = await client.GetAsync(
+            $"/api/financial-books/{bookId}/fixed-assets/{assetId}/depreciation-runs");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var payload = await response.Content.ReadFromJsonAsync<DepreciationRunResponse[]>();
+        Assert.NotNull(payload);
+        Assert.Empty(payload);
+        Assert.Equal(bookId, factory.RunList.LastQuery!.FinancialBookId);
+        Assert.Equal(assetId, factory.RunList.LastQuery.FixedAssetId);
+    }
 
     [Fact]
     public async Task PostDepreciation_WithoutToken_ReturnsUnauthorized()
@@ -113,6 +134,7 @@ public sealed class FixedAssetPostingApiTests
     {
         public StubDepreciationHandler Depreciation { get; } = new();
         public StubDisposalHandler Disposal { get; } = new();
+        public StubRunListHandler RunList { get; } = new();
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
@@ -132,8 +154,10 @@ public sealed class FixedAssetPostingApiTests
                 services.UseTestPermissionAuthorization();
                 services.RemoveAll<IRequestHandler<PostFixedAssetDepreciationCommand, Guid?>>();
                 services.RemoveAll<IRequestHandler<DisposeFixedAssetCommand, Guid?>>();
+                services.RemoveAll<IRequestHandler<ListFixedAssetDepreciationRunsQuery, IReadOnlyList<FixedAssetDepreciationRun>>>();
                 services.AddSingleton<IRequestHandler<PostFixedAssetDepreciationCommand, Guid?>>(Depreciation);
                 services.AddSingleton<IRequestHandler<DisposeFixedAssetCommand, Guid?>>(Disposal);
+                services.AddSingleton<IRequestHandler<ListFixedAssetDepreciationRunsQuery, IReadOnlyList<FixedAssetDepreciationRun>>>(RunList);
             });
         }
 
@@ -169,6 +193,20 @@ public sealed class FixedAssetPostingApiTests
         }
     }
 
+    private sealed class StubRunListHandler : IRequestHandler<ListFixedAssetDepreciationRunsQuery, IReadOnlyList<FixedAssetDepreciationRun>>
+    {
+        public ListFixedAssetDepreciationRunsQuery? LastQuery { get; private set; }
+        public Task<IReadOnlyList<FixedAssetDepreciationRun>> Handle(
+            ListFixedAssetDepreciationRunsQuery request, CancellationToken cancellationToken)
+        {
+            LastQuery = request;
+            return Task.FromResult<IReadOnlyList<FixedAssetDepreciationRun>>([]);
+        }
+    }
+
     private sealed record DepreciationResponse(Guid FixedAssetId, DateOnly PeriodStart, Guid JournalEntryId);
     private sealed record DisposalResponse(Guid FixedAssetId, Guid JournalEntryId);
+    private sealed record DepreciationRunResponse(Guid Id, Guid FixedAssetId, DateOnly PeriodStart,
+        decimal Amount, string Currency, int PolicyVersion, DateOnly AccountingDate,
+        Guid JournalEntryId, DateTimeOffset PostedAt);
 }
