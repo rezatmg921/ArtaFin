@@ -77,13 +77,29 @@ public sealed class PostFixedAssetDepreciationCommandHandler(
         if (scheduledPeriod is null)
             throw new DomainException("The requested period is outside the fixed asset depreciation schedule.");
 
+        var currency = Currency.FromCode(asset.Currency);
         foreach (var priorPeriod in schedule.Where(item => item.Period < command.PeriodStart))
         {
             var priorRun = await runRepository.GetByPeriodAsync(
                 book.Id, asset.Id, priorPeriod.Period, cancellationToken);
-            if (priorRun is null)
+            if (priorRun is not null)
+                continue;
+
+            // A period in which impairment had already reduced carrying amount to
+            // residual value has no depreciation journal to post. Such zero-value
+            // periods do not block a later period (or a later impairment reversal).
+            var priorPeriodEnd = priorPeriod.Period.AddMonths(1).AddDays(-1);
+            var depreciationThroughPriorPeriod = await runRepository.GetTotalPostedAmountThroughDateAsync(
+                book.Id, asset.Id, priorPeriodEnd, cancellationToken);
+            var impairmentThroughPriorPeriod = await GetNetImpairmentThroughDateAsync(
+                book.Id, asset.Id, priorPeriodEnd, cancellationToken);
+            var priorAmount = FixedAssetImpairmentCalculator.CalculateNextDepreciationAmount(
+                asset.AcquisitionCost, asset.ResidualValue, depreciationThroughPriorPeriod,
+                impairmentThroughPriorPeriod,
+                schedule.Count(item => item.Period >= priorPeriod.Period), currency, policy.Rounding);
+            if (priorAmount.Amount > 0m)
                 throw new DomainException(
-                    "Depreciation periods must be posted in chronological order. Post every earlier scheduled period first.");
+                    "Depreciation periods must be posted in chronological order. Post every earlier period with a non-zero depreciation amount first.");
         }
 
         // Impairment is allocated prospectively over the remaining scheduled periods.
@@ -96,7 +112,6 @@ public sealed class PostFixedAssetDepreciationCommandHandler(
         await EnsureNoSubsequentAssetActivityAsync(
             book.Id, asset.Id, accountingDate, alreadyDepreciated, cancellationToken);
         var remainingPeriods = schedule.Count(item => item.Period >= command.PeriodStart);
-        var currency = Currency.FromCode(asset.Currency);
         var nextDepreciationAmount = FixedAssetImpairmentCalculator.CalculateNextDepreciationAmount(
             asset.AcquisitionCost, asset.ResidualValue, alreadyDepreciated,
             alreadyImpaired, remainingPeriods, currency, policy.Rounding);
@@ -105,7 +120,7 @@ public sealed class PostFixedAssetDepreciationCommandHandler(
             DepreciationAmount = nextDepreciationAmount
         };
         if (period.DepreciationAmount.Amount <= 0m)
-            throw new DomainException("The depreciation amount for this period rounds to zero; no journal entry is required.");
+            return null;
 
         var expenseAccount = await accountRepository.GetByIdAsync(
             book.Id, asset.DepreciationExpenseAccountId, cancellationToken);
