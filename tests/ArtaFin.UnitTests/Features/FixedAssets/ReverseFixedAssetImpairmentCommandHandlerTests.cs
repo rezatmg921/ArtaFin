@@ -69,17 +69,19 @@ public sealed class ReverseFixedAssetImpairmentCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_WhenRecoverableAmountExceedsNoImpairmentCarryingAmount_RejectsReversal()
+    public async Task Handle_WhenRecoverableAmountExceedsNoImpairmentCarryingAmount_CapsReversalAtNoImpairmentAmount()
     {
         var fixture = new Fixture();
 
-        await Assert.ThrowsAsync<DomainException>(() => fixture.CreateHandler().Handle(
+        var result = await fixture.CreateHandler().Handle(
             new ReverseFixedAssetImpairmentCommand(BookId, AssetId, 90m, AccountingDate),
-            CancellationToken.None));
+            CancellationToken.None);
 
-        Assert.Null(fixture.JournalRepository.AddedEntry);
-        Assert.Null(fixture.AssetRepository.AddedEvent);
-        Assert.Equal(0, fixture.UnitOfWork.SaveChangesCalls);
+        Assert.NotNull(result);
+        var entry = Assert.IsType<JournalEntry>(fixture.JournalRepository.AddedEntry);
+        Assert.Equal(22.5m, entry.Lines[0].Amount.Amount);
+        Assert.Equal(22.5m, entry.Lines[1].Amount.Amount);
+        Assert.Equal(22.5m, fixture.AssetRepository.AddedEvent!.Amount);
     }
 
     [Fact]
