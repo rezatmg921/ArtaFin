@@ -132,7 +132,7 @@ public sealed class FixedAssetReadApiTests
                 services.RemoveAll<IRequestHandler<ListFixedAssetEventsQuery, IReadOnlyList<FixedAssetEvent>>>();
                 services.AddSingleton<IRequestHandler<ListFixedAssetsQuery, FixedAssetPage>>(ListHandler);
                 services.AddSingleton<IRequestHandler<GetFixedAssetQuery, FixedAsset?>>(GetHandler);
-                services.AddSingleton<IRequestHandler<ListFixedAssetEventsQuery, IReadOnlyList<FixedAssetEvent>>(EventsHandler);
+                services.AddSingleton<IRequestHandler<ListFixedAssetEventsQuery, IReadOnlyList<FixedAssetEvent>>>(EventsHandler);
             });
         }
 
