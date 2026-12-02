@@ -305,7 +305,8 @@ internal static class FixedAssetEndpoints
         asset.Location, asset.Custodian, asset.AssetClass, asset.AcquisitionDate,
         asset.InServiceDate, asset.AcquisitionCost, asset.ResidualValue, asset.UsefulLifeMonths,
         asset.Currency, asset.CostAccountId, asset.AccumulatedDepreciationAccountId,
-        asset.DepreciationExpenseAccountId, asset.DisposalGainLossAccountId, asset.Status.ToString(),
+        asset.DepreciationExpenseAccountId, asset.DisposalGainLossAccountId,
+        asset.AccumulatedImpairmentAccountId, asset.ImpairmentExpenseAccountId, asset.Status.ToString(),
         asset.CapitalizationJournalEntryId, asset.CreatedAt, asset.CapitalizedAt);
 
     private static async Task<IResult> CapitalizeAsync(
@@ -426,7 +427,8 @@ internal sealed record FixedAssetDetailResponse(
     string? Location, string? Custodian, string AssetClass, DateOnly AcquisitionDate,
     DateOnly InServiceDate, decimal AcquisitionCost, decimal ResidualValue, int UsefulLifeMonths,
     string Currency, Guid CostAccountId, Guid AccumulatedDepreciationAccountId,
-    Guid DepreciationExpenseAccountId, Guid? DisposalGainLossAccountId, string Status,
+    Guid DepreciationExpenseAccountId, Guid? DisposalGainLossAccountId,
+    Guid? AccumulatedImpairmentAccountId, Guid? ImpairmentExpenseAccountId, string Status,
     Guid? CapitalizationJournalEntryId, DateTimeOffset CreatedAt, DateTimeOffset? CapitalizedAt);
 
 
