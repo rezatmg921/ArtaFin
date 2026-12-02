@@ -46,6 +46,7 @@ public static class DependencyInjection
         services.AddScoped<CreateFinancialBookCommandHandler>();
         services.AddScoped<SeedStandardAccountsForExistingBooksService>();
         services.AddScoped<StandardChartParentCorrectionService>();
+        services.AddScoped<ApplyStandardChartParentCorrectionsService>();
         services.AddScoped<AuthenticationService>();
         services.AddScoped<RoleManagementService>();
         services.AddScoped<UserManagementService>();
