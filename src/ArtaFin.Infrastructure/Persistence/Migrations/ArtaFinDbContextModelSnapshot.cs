@@ -188,6 +188,8 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("PostedAt").HasColumnType("datetimeoffset(7)");
                     b.HasKey("Id");
                     b.HasIndex("FinancialBookId", "PolicyId");
+                    b.HasIndex("FinancialBookId", "JournalEntryId")
+                        .HasDatabaseName("IX_FixedAssetDepreciationRuns_Book_JournalEntry");
                     b.HasIndex("FinancialBookId", "FixedAssetId", "PeriodStart").IsUnique()
                         .HasDatabaseName("UX_FixedAssetDepreciationRuns_Book_Asset_Period");
                     b.HasIndex("JournalEntryId", "FixedAssetId").IsUnique()
