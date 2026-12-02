@@ -9,7 +9,8 @@ public enum FixedAssetEventType : byte
     ImpairmentPosted = 3,
     RevaluationPosted = 4,
     Disposed = 5,
-    CorrectionPosted = 6
+    CorrectionPosted = 6,
+    ImpairmentReversed = 7
 }
 
 /// <summary>
