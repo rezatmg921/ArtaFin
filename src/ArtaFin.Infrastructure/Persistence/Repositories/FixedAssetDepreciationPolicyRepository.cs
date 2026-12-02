@@ -10,14 +10,12 @@ internal sealed class FixedAssetDepreciationPolicyRepository(ArtaFinDbContext db
     public async Task AddAsync(FixedAssetDepreciationPolicy policy, CancellationToken cancellationToken) =>
         await dbContext.FixedAssetDepreciationPolicies.AddAsync(policy, cancellationToken);
 
-    public Task<IReadOnlyList<FixedAssetDepreciationPolicy>> ListAsync(
+    public async Task<IReadOnlyList<FixedAssetDepreciationPolicy>> ListAsync(
         Guid financialBookId, CancellationToken cancellationToken) =>
-        dbContext.FixedAssetDepreciationPolicies.AsNoTracking()
+        await dbContext.FixedAssetDepreciationPolicies.AsNoTracking()
             .Where(policy => policy.FinancialBookId == financialBookId)
             .OrderByDescending(policy => policy.Version)
-            .ToListAsync(cancellationToken)
-            .ContinueWith<IReadOnlyList<FixedAssetDepreciationPolicy>>(
-                task => task.GetAwaiter().GetResult(), cancellationToken);
+            .ToListAsync(cancellationToken);
 
     public async Task<int> GetLatestVersionAsync(Guid financialBookId, CancellationToken cancellationToken) =>
         await dbContext.FixedAssetDepreciationPolicies
