@@ -41,8 +41,8 @@ public sealed record FixedAssetDepreciationPolicy
             throw new ArgumentException("Policy and financial book ids are required.");
         if (version < 1)
             throw new ArgumentOutOfRangeException(nameof(version), "Policy version must be positive.");
-        if (effectiveFrom == default)
-            throw new ArgumentException("Policy effective date is required.", nameof(effectiveFrom));
+        if (effectiveFrom == default || effectiveFrom.Day != 1)
+            throw new ArgumentException("Policy effective date must be the first day of a month.", nameof(effectiveFrom));
         if (!Enum.IsDefined(startConvention))
             throw new ArgumentOutOfRangeException(nameof(startConvention));
         if (!Enum.IsDefined(rounding))
