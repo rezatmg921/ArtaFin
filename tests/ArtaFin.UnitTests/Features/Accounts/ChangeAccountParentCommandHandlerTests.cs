@@ -35,6 +35,44 @@ public sealed class ChangeAccountParentCommandHandlerTests
         Assert.Equal("Correct hierarchy", accounts.HierarchyChanges[0].Reason);
     }
 
+    [Theory]
+    [InlineData(FinancialBookRole.Accountant, true)]
+    [InlineData(FinancialBookRole.Auditor, false)]
+    [InlineData(FinancialBookRole.Viewer, false)]
+    public async Task Handle_WhenCallerIsBookMember_EnforcesHierarchyRole(
+        FinancialBookRole role, bool allowed)
+    {
+        var ownerId = Guid.NewGuid();
+        var memberUserId = Guid.NewGuid();
+        var book = CreateBook(ownerId);
+        var parent = CreateAccount(book.Id, "1000");
+        var child = CreateAccount(book.Id, "1100");
+        var member = FinancialBookMember.Grant(
+            Guid.NewGuid(), book.Id, memberUserId, role, Now);
+        var accounts = new FakeAccountRepository(child, [parent, child]);
+        var unitOfWork = new FakeUnitOfWork();
+        var handler = CreateHandler(memberUserId, book, accounts, unitOfWork, member);
+
+        if (allowed)
+        {
+            var result = await handler.Handle(
+                new ChangeAccountParentCommand(book.Id, child.Id, parent.Id, "Update hierarchy"),
+                CancellationToken.None);
+            Assert.True(result);
+            Assert.Equal(parent.Id, child.ParentAccountId);
+            Assert.Single(accounts.HierarchyChanges);
+        }
+        else
+        {
+            await Assert.ThrowsAsync<FinancialBookAccessDeniedException>(() => handler.Handle(
+                new ChangeAccountParentCommand(book.Id, child.Id, parent.Id, "Update hierarchy"),
+                CancellationToken.None));
+            Assert.Null(child.ParentAccountId);
+            Assert.Empty(accounts.HierarchyChanges);
+            Assert.Equal(0, unitOfWork.TransactionCalls);
+        }
+    }
+
     [Fact]
     public async Task Handle_WhenParentIsNull_RemovesExistingParent()
     {
@@ -142,8 +180,9 @@ public sealed class ChangeAccountParentCommandHandlerTests
         Guid userId,
         FinancialBook book,
         FakeAccountRepository accounts,
-        FakeUnitOfWork unitOfWork) =>
-        new(new FakeCurrentUser(userId), new FakeFinancialBookRepository(book),
+        FakeUnitOfWork unitOfWork,
+        FinancialBookMember? member = null) =>
+        new(new FakeCurrentUser(userId), new FakeFinancialBookRepository(book, member),
             accounts, unitOfWork, new FixedTimeProvider(Now));
 
     private sealed class FakeCurrentUser(Guid userId) : ICurrentUser
@@ -151,13 +190,13 @@ public sealed class ChangeAccountParentCommandHandlerTests
         public Guid UserId { get; } = userId;
     }
 
-    private sealed class FakeFinancialBookRepository(FinancialBook book) : IFinancialBookRepository
+    private sealed class FakeFinancialBookRepository(FinancialBook book, FinancialBookMember? member = null) : IFinancialBookRepository
     {
         public Task<FinancialBook?> GetByIdAsync(Guid id, CancellationToken ct) =>
             Task.FromResult<FinancialBook?>(book.Id == id ? book : null);
 
         public Task<FinancialBookMember?> GetMemberAsync(Guid bookId, Guid userId, CancellationToken ct) =>
-            Task.FromResult<FinancialBookMember?>(null);
+            Task.FromResult<FinancialBookMember?>(member is not null && member.FinancialBookId == bookId && member.UserId == userId ? member : null);
 
         public Task<FinancialBookMember?> GetMemberByIdAsync(Guid bookId, Guid membershipId, CancellationToken ct) =>
             Task.FromResult<FinancialBookMember?>(null);
