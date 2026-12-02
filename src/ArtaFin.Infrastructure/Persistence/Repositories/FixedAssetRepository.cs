@@ -16,6 +16,15 @@ internal sealed class FixedAssetRepository(ArtaFinDbContext dbContext) : IFixedA
     public async Task AddEventAsync(FixedAssetEvent assetEvent, CancellationToken cancellationToken) =>
         await dbContext.FixedAssetEvents.AddAsync(assetEvent, cancellationToken);
 
+    public async Task<IReadOnlyList<FixedAssetEvent>> ListEventsAsync(
+        Guid financialBookId, Guid fixedAssetId, CancellationToken cancellationToken) =>
+        await dbContext.FixedAssetEvents.AsNoTracking()
+            .Where(item => item.FinancialBookId == financialBookId && item.FixedAssetId == fixedAssetId)
+            .OrderBy(item => item.AccountingDate)
+            .ThenBy(item => item.OccurredAt)
+            .ThenBy(item => item.Id)
+            .ToListAsync(cancellationToken);
+
     public Task<FixedAssetEvent?> GetEventByTypeAsync(
         Guid financialBookId, Guid fixedAssetId, FixedAssetEventType eventType,
         CancellationToken cancellationToken) =>
