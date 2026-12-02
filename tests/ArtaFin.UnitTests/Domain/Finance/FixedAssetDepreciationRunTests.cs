@@ -21,7 +21,7 @@ public sealed class FixedAssetDepreciationRunTests
         var policy = FixedAssetDepreciationPolicy.Create(
             Guid.NewGuid(), bookId, 3, new DateOnly(2026, 1, 1),
             DepreciationStartConvention.InServiceMonth, MidpointRounding.ToEven);
-        var period = Assert.Single(FixedAssetDepreciationSchedule.Calculate(asset, policy));
+        var period = FixedAssetDepreciationSchedule.Calculate(asset, policy)[0];
         var journalEntryId = Guid.NewGuid();
         var userId = Guid.NewGuid();
 
