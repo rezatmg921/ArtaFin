@@ -38,6 +38,9 @@ public sealed class FixedAssetEventConfiguration : IEntityTypeConfiguration<Fixe
             .HasDatabaseName("IX_FixedAssetEvents_Book_Asset_AccountingDate");
         builder.HasIndex(item => new { item.JournalEntryId, item.FixedAssetId })
             .IsUnique().HasDatabaseName("UX_FixedAssetEvents_JournalEntry_Asset");
+        builder.HasIndex(item => new { item.FinancialBookId, item.FixedAssetId })
+            .IsUnique().HasFilter("[EventType] = 5")
+            .HasDatabaseName("UX_FixedAssetEvents_Book_Asset_Disposal");
         builder.HasIndex(item => item.CorrectsEventId)
             .HasDatabaseName("IX_FixedAssetEvents_CorrectsEventId");
     }
