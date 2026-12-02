@@ -7,6 +7,7 @@ using ArtaFin.Application.Features.FixedAssets.PostDepreciation;
 using ArtaFin.Application.Features.FixedAssets.PostImpairment;
 using ArtaFin.Application.Features.FixedAssets.DisposeFixedAsset;
 using ArtaFin.Application.Features.FixedAssets.ReconcileFixedAssets;
+using ArtaFin.Application.Features.FixedAssets.ConfigureImpairmentAccounts;
 using MediatR;
 using ArtaFin.Domain.Finance;
 
@@ -83,6 +84,16 @@ internal static class FixedAssetEndpoints
             .Produces(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict);
+
+        endpoints.MapPut("/api/financial-books/{financialBookId:guid}/fixed-assets/{fixedAssetId:guid}/impairment-accounts", ConfigureImpairmentAccountsAsync)
+            .WithName("ConfigureFixedAssetImpairmentAccounts")
+            .WithTags("Fixed Assets")
+            .RequireAuthorization("Permission:Accounts.Update")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesValidationProblem()
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status400BadRequest);
 
         endpoints.MapPost("/api/financial-books/{financialBookId:guid}/fixed-assets/{fixedAssetId:guid}/impairment", PostImpairmentAsync)
             .WithName("PostFixedAssetImpairment")
@@ -169,6 +180,26 @@ internal static class FixedAssetEndpoints
 
         return Results.Ok(new FixedAssetDepreciationPostedResponse(
             fixedAssetId, request.PeriodStart, journalEntryId.Value));
+    }
+
+    private static async Task<IResult> ConfigureImpairmentAccountsAsync(
+        Guid financialBookId,
+        Guid fixedAssetId,
+        ConfigureFixedAssetImpairmentAccountsRequest request,
+        ConfigureFixedAssetImpairmentAccountsCommandHandler handler,
+        CancellationToken cancellationToken)
+    {
+        if (request.AccumulatedImpairmentAccountId == Guid.Empty ||
+            request.ImpairmentExpenseAccountId == Guid.Empty)
+            return Results.ValidationProblem(new Dictionary<string, string[]> {
+                ["impairmentAccounts"] = ["Both accumulated-impairment and impairment-expense accounts are required."]
+            });
+
+        var updated = await handler.HandleAsync(new ConfigureFixedAssetImpairmentAccountsCommand(
+            financialBookId, fixedAssetId,
+            request.AccumulatedImpairmentAccountId, request.ImpairmentExpenseAccountId),
+            cancellationToken);
+        return updated ? Results.NoContent() : Results.NotFound();
     }
 
     private static async Task<IResult> PostImpairmentAsync(
@@ -462,5 +493,5 @@ internal sealed record DisposeFixedAssetRequest(
 
 internal sealed record FixedAssetDisposedResponse(Guid FixedAssetId, Guid JournalEntryId);
 
-public sealed record PostFixedAssetImpairmentRequest(decimal RecoverableAmount, DateOnly? AccountingDate = null);
+public sealed record ConfigureFixedAssetImpairmentAccountsRequest(Guid AccumulatedImpairmentAccountId, Guid ImpairmentExpenseAccountId);\npublic sealed record PostFixedAssetImpairmentRequest(decimal RecoverableAmount, DateOnly? AccountingDate = null);
 public sealed record FixedAssetImpairmentPostedResponse(Guid FixedAssetId, decimal RecoverableAmount, Guid JournalEntryId);
