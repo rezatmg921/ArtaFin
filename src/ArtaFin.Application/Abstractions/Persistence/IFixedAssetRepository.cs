@@ -19,6 +19,10 @@ public interface IFixedAssetRepository
         Guid financialBookId, Guid fixedAssetId, FixedAssetEventType eventType,
         CancellationToken cancellationToken) =>
         Task.FromResult(0m);
+    Task<decimal> GetTotalEventAmountThroughDateAsync(
+        Guid financialBookId, Guid fixedAssetId, FixedAssetEventType eventType,
+        DateOnly throughDate, CancellationToken cancellationToken) =>
+        Task.FromResult(0m);
     Task<FixedAsset?> GetByIdAsync(Guid financialBookId, Guid assetId, CancellationToken cancellationToken);
     Task<FixedAsset?> GetForUpdateAsync(Guid financialBookId, Guid assetId, CancellationToken cancellationToken);
     Task<IReadOnlyList<FixedAsset>> ListAsync(Guid financialBookId, FixedAssetStatus? status, int skip, int take, CancellationToken cancellationToken);
