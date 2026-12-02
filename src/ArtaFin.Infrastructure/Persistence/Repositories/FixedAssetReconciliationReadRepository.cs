@@ -46,9 +46,10 @@ internal sealed class FixedAssetReconciliationReadRepository(ArtaFinDbContext db
         var impairmentEvents = await dbContext.FixedAssetEvents.AsNoTracking()
             .Where(item => item.FinancialBookId == financialBookId &&
                 assetIds.Contains(item.FixedAssetId) &&
-                item.EventType == FixedAssetEventType.ImpairmentPosted &&
+                (item.EventType == FixedAssetEventType.ImpairmentPosted ||
+                 item.EventType == FixedAssetEventType.ImpairmentReversed) &&
                 item.AccountingDate <= asOfDate)
-            .Select(item => new { item.FixedAssetId, item.Amount, item.AccountingDate })
+            .Select(item => new { item.FixedAssetId, item.Amount, item.AccountingDate, item.EventType })
             .ToListAsync(cancellationToken);
 
         var rows = assets.Select(item =>
@@ -66,7 +67,10 @@ internal sealed class FixedAssetReconciliationReadRepository(ArtaFinDbContext db
                 runs.Sum(run => run.Amount),
                 runs.Length == 0 ? null : runs.Max(run => run.AccountingDate),
                 item.Asset.AccumulatedImpairmentAccountId,
-                impairmentEvents.Where(e => e.FixedAssetId == item.Asset.Id).Sum(e => e.Amount));
+                impairmentEvents.Where(e => e.FixedAssetId == item.Asset.Id &&
+                    e.EventType == FixedAssetEventType.ImpairmentPosted).Sum(e => e.Amount) -
+                impairmentEvents.Where(e => e.FixedAssetId == item.Asset.Id &&
+                    e.EventType == FixedAssetEventType.ImpairmentReversed).Sum(e => e.Amount));
         }).OrderBy(item => item.AssetNumber).ToArray();
 
         var ledger = await GetLedgerAsync(financialBookId, asOfDate, cancellationToken);
