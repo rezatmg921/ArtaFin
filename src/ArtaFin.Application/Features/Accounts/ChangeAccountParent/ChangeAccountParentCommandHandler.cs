@@ -39,7 +39,7 @@ public sealed class ChangeAccountParentCommandHandler(
         if (!book.IsOwnedBy(currentUser.UserId))
         {
             var membership = await financialBookRepository.GetMemberAsync(book.Id, currentUser.UserId, cancellationToken);
-            if (membership is null || !membership.CanCreateAccountsAt(timeProvider.GetUtcNow()))
+            if (membership is null || !membership.CanManageAccountHierarchyAt(timeProvider.GetUtcNow()))
                 throw new FinancialBookAccessDeniedException();
         }
 
