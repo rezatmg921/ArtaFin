@@ -38,6 +38,8 @@ public sealed class FixedAssetImpairmentRepositoryIntegrationTests : IAsyncLifet
         var costAccountId = Guid.NewGuid();
         var accumulatedAccountId = Guid.NewGuid();
         var expenseAccountId = Guid.NewGuid();
+        var impairmentExpenseAccountId = Guid.NewGuid();
+        var accumulatedImpairmentAccountId = Guid.NewGuid();
         var cashAccountId = Guid.NewGuid();
         var capitalizationEntryId = Guid.NewGuid();
         var firstImpairmentEntryId = Guid.NewGuid();
@@ -54,6 +56,11 @@ public sealed class FixedAssetImpairmentRepositoryIntegrationTests : IAsyncLifet
             normalBalance: AccountNormalBalance.Credit);
         var expenseAccount = Account.Create(expenseAccountId, bookId, "6100",
             "Depreciation and impairment expense", AccountType.Expense, now);
+        var impairmentExpenseAccount = Account.Create(impairmentExpenseAccountId, bookId, "6190",
+            "Impairment expense", AccountType.Expense, now);
+        var accumulatedImpairmentAccount = Account.Create(accumulatedImpairmentAccountId, bookId, "1595",
+            "Accumulated impairment", AccountType.Asset, now,
+            normalBalance: AccountNormalBalance.Credit);
         var cashAccount = Account.Create(cashAccountId, bookId, "1000", "Cash",
             AccountType.Asset, now);
 
@@ -67,15 +74,15 @@ public sealed class FixedAssetImpairmentRepositoryIntegrationTests : IAsyncLifet
         var firstImpairmentEntry = JournalEntry.Post(firstImpairmentEntryId, bookId, now,
             "First impairment",
             [
-                new JournalLine(expenseAccountId, PostingSide.Debit, new Money(15m, "USD")),
-                new JournalLine(accumulatedAccountId, PostingSide.Credit, new Money(15m, "USD"))
+                new JournalLine(impairmentExpenseAccountId, PostingSide.Debit, new Money(15m, "USD")),
+                new JournalLine(accumulatedImpairmentAccountId, PostingSide.Credit, new Money(15m, "USD"))
             ],
             accountingDate: firstImpairmentDate);
         var secondImpairmentEntry = JournalEntry.Post(secondImpairmentEntryId, bookId, now,
             "Second impairment",
             [
-                new JournalLine(expenseAccountId, PostingSide.Debit, new Money(25m, "USD")),
-                new JournalLine(accumulatedAccountId, PostingSide.Credit, new Money(25m, "USD"))
+                new JournalLine(impairmentExpenseAccountId, PostingSide.Debit, new Money(25m, "USD")),
+                new JournalLine(accumulatedImpairmentAccountId, PostingSide.Credit, new Money(25m, "USD"))
             ],
             accountingDate: secondImpairmentDate);
         var depreciationEntry = JournalEntry.Post(depreciationEntryId, bookId, now,
@@ -89,7 +96,9 @@ public sealed class FixedAssetImpairmentRepositoryIntegrationTests : IAsyncLifet
         var asset = FixedAsset.Create(assetId, bookId, "FA-IMPAIR-01", "Test equipment",
             "Equipment", new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 1),
             100m, 10m, 36, "USD", costAccountId, accumulatedAccountId,
-            expenseAccountId, now);
+            expenseAccountId, now,
+            accumulatedImpairmentAccountId: accumulatedImpairmentAccountId,
+            impairmentExpenseAccountId: impairmentExpenseAccountId);
         asset.Capitalize(capitalizationEntryId, now);
 
         var firstImpairment = FixedAssetEvent.Create(Guid.NewGuid(), asset,
@@ -105,7 +114,8 @@ public sealed class FixedAssetImpairmentRepositoryIntegrationTests : IAsyncLifet
         await using (var setup = new ArtaFinDbContext(_options))
         {
             setup.FinancialBooks.Add(book);
-            setup.Accounts.AddRange(costAccount, accumulatedAccount, expenseAccount, cashAccount);
+            setup.Accounts.AddRange(costAccount, accumulatedAccount, expenseAccount,
+                impairmentExpenseAccount, accumulatedImpairmentAccount, cashAccount);
             setup.JournalEntries.AddRange(capitalizationEntry, firstImpairmentEntry,
                 secondImpairmentEntry, depreciationEntry);
             setup.FixedAssets.Add(asset);
@@ -146,6 +156,11 @@ public sealed class FixedAssetImpairmentRepositoryIntegrationTests : IAsyncLifet
         Assert.Equal(40m, totalImpairment);
         Assert.Equal(15m, impairmentThroughOctober);
         Assert.Equal(40m, allEventsThroughNovember);
+
+        var persistedAsset = await repository.GetByIdAsync(bookId, assetId, CancellationToken.None);
+        Assert.NotNull(persistedAsset);
+        Assert.Equal(accumulatedImpairmentAccountId, persistedAsset.AccumulatedImpairmentAccountId);
+        Assert.Equal(impairmentExpenseAccountId, persistedAsset.ImpairmentExpenseAccountId);
     }
 
     public Task DisposeAsync() => Task.CompletedTask;
