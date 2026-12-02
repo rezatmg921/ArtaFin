@@ -65,6 +65,14 @@ internal static class FixedAssetEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
+        endpoints.MapGet("/api/financial-books/{financialBookId:guid}/fixed-assets/{fixedAssetId:guid}/depreciation-runs", ListDepreciationRunsAsync)
+            .WithName("ListFixedAssetDepreciationRuns")
+            .WithTags("Fixed Assets")
+            .RequireAuthorization("Permission:Accounts.Read")
+            .Produces<IReadOnlyList<FixedAssetDepreciationRunResponse>>()
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status404NotFound);
+
         endpoints.MapGet("/api/financial-books/{financialBookId:guid}/fixed-assets/depreciation-policies", ListDepreciationPoliciesAsync)
             .WithName("ListFixedAssetDepreciationPolicies")
             .WithTags("Fixed Assets")
@@ -148,6 +156,19 @@ internal static class FixedAssetEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict);
 
         return endpoints;
+    }
+
+    private static async Task<IResult> ListDepreciationRunsAsync(
+        Guid financialBookId,
+        Guid fixedAssetId,
+        ISender sender,
+        CancellationToken cancellationToken)
+    {
+        var runs = await sender.Send(
+            new ListFixedAssetDepreciationRunsQuery(financialBookId, fixedAssetId), cancellationToken);
+        return Results.Ok(runs.Select(run => new FixedAssetDepreciationRunResponse(
+            run.Id, run.FixedAssetId, run.PeriodStart, run.Amount, run.Currency,
+            run.PolicyVersion, run.AccountingDate, run.JournalEntryId, run.PostedAt)).ToArray());
     }
 
     private static async Task<IResult> ListDepreciationPoliciesAsync(
@@ -542,6 +563,10 @@ internal sealed record FixedAssetDepreciationPolicyResponse(
 
 internal sealed record PostFixedAssetDepreciationRequest(
     DateOnly PeriodStart, DateOnly? AccountingDate = null);
+
+internal sealed record FixedAssetDepreciationRunResponse(
+    Guid Id, Guid FixedAssetId, DateOnly PeriodStart, decimal Amount, string Currency,
+    int PolicyVersion, DateOnly AccountingDate, Guid JournalEntryId, DateTimeOffset PostedAt);
 
 internal sealed record FixedAssetDepreciationPostedResponse(
     Guid FixedAssetId, DateOnly PeriodStart, Guid JournalEntryId);
