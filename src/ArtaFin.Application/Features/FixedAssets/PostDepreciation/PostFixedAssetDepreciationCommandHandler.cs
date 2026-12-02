@@ -1,0 +1,138 @@
+using ArtaFin.Application.Abstractions.Persistence;
+using ArtaFin.Application.Abstractions.Security;
+using ArtaFin.Domain.Common;
+using ArtaFin.Domain.Finance;
+using MediatR;
+
+namespace ArtaFin.Application.Features.FixedAssets.PostDepreciation;
+
+public sealed class PostFixedAssetDepreciationCommandHandler(
+    ICurrentUser currentUser,
+    IFinancialBookRepository financialBookRepository,
+    IAccountRepository accountRepository,
+    IFixedAssetRepository fixedAssetRepository,
+    IFixedAssetDepreciationPolicyRepository policyRepository,
+    IFixedAssetDepreciationRunRepository runRepository,
+    IJournalEntryRepository journalEntryRepository,
+    IUnitOfWork unitOfWork,
+    TimeProvider timeProvider)
+    : IRequestHandler<PostFixedAssetDepreciationCommand, Guid?>
+{
+    public async Task<Guid?> Handle(
+        PostFixedAssetDepreciationCommand command,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        if (command.FinancialBookId == Guid.Empty || command.FixedAssetId == Guid.Empty)
+            throw new ArgumentException("Financial book and fixed asset ids are required.");
+        if (command.PeriodStart == default || command.PeriodStart.Day != 1)
+            throw new ArgumentException("Depreciation period must be the first day of a month.", nameof(command.PeriodStart));
+
+        var book = await financialBookRepository.GetByIdAsync(command.FinancialBookId, cancellationToken);
+        if (book is null)
+            throw new JournalEntryAccessDeniedException();
+
+        var now = timeProvider.GetUtcNow();
+        if (!book.IsOwnedBy(currentUser.UserId))
+        {
+            var membership = await financialBookRepository.GetMemberAsync(book.Id, currentUser.UserId, cancellationToken);
+            if (membership is null || !membership.CanPostJournalEntriesAt(now))
+                throw new JournalEntryAccessDeniedException();
+        }
+
+        var asset = await fixedAssetRepository.GetForUpdateAsync(book.Id, command.FixedAssetId, cancellationToken);
+        if (asset is null)
+            return null;
+        if (asset.Status != FixedAssetStatus.Active)
+            throw new DomainException("Only an active fixed asset can be depreciated.");
+        if (!StringComparer.Ordinal.Equals(asset.Currency, book.BaseCurrency.Code))
+            throw new JournalEntryBaseCurrencyMismatchException();
+
+        var currentAccountingDate = book.GetAccountingDate(now);
+        var accountingDate = command.AccountingDate ?? currentAccountingDate;
+        if (accountingDate < command.PeriodStart || accountingDate > currentAccountingDate)
+            throw new ArgumentException(
+                "Depreciation accounting date must be on or after the period start and cannot be in the future.",
+                nameof(command.AccountingDate));
+
+        var scheduleStart = new DateOnly(asset.InServiceDate.Year, asset.InServiceDate.Month, 1);
+        var policy = await policyRepository.GetEffectiveAsync(book.Id, scheduleStart, cancellationToken);
+        if (policy is null)
+            throw new DomainException("No depreciation policy was effective when this asset entered service.");
+
+        var schedule = FixedAssetDepreciationSchedule.Calculate(asset, policy);
+        var period = schedule.SingleOrDefault(item => item.Period == command.PeriodStart);
+        if (period is null)
+            throw new DomainException("The requested period is outside the fixed asset depreciation schedule.");
+        if (period.DepreciationAmount.Amount <= 0m)
+            throw new DomainException("The depreciation amount for this period rounds to zero; no journal entry is required.");
+
+        var expenseAccount = await accountRepository.GetByIdAsync(
+            book.Id, asset.DepreciationExpenseAccountId, cancellationToken);
+        var accumulatedAccount = await accountRepository.GetByIdAsync(
+            book.Id, asset.AccumulatedDepreciationAccountId, cancellationToken);
+        if (expenseAccount is null || expenseAccount.Status != AccountStatus.Active ||
+            expenseAccount.Type != AccountType.Expense ||
+            expenseAccount.NormalBalance != AccountNormalBalance.Debit)
+            throw new DomainException("The depreciation expense account must be an active debit-normal Expense account.");
+        if (accumulatedAccount is null || accumulatedAccount.Status != AccountStatus.Active ||
+            accumulatedAccount.Type != AccountType.Asset ||
+            accumulatedAccount.NormalBalance != AccountNormalBalance.Credit)
+            throw new DomainException("The accumulated-depreciation account must be an active credit-normal Asset account.");
+
+        var entry = JournalEntry.Post(
+            Guid.NewGuid(), book.Id, now,
+            $"Depreciation of fixed asset {asset.AssetNumber} - {asset.Name} ({command.PeriodStart:yyyy-MM})",
+            [
+                new JournalLine(expenseAccount.Id, PostingSide.Debit, period.DepreciationAmount),
+                new JournalLine(accumulatedAccount.Id, PostingSide.Credit, period.DepreciationAmount)
+            ],
+            accountingDate: accountingDate);
+
+        var assetEvent = FixedAssetEvent.Create(
+            Guid.NewGuid(), asset, FixedAssetEventType.DepreciationPosted,
+            accountingDate, period.DepreciationAmount.Amount, entry.Id,
+            currentUser.UserId, now);
+        var run = FixedAssetDepreciationRun.Create(
+            Guid.NewGuid(), asset, period, accountingDate, entry.Id, currentUser.UserId, now);
+
+        Guid? postedJournalEntryId = null;
+        await unitOfWork.ExecuteInTransactionAsync(async ct =>
+        {
+            await unitOfWork.AcquireFinancialBookPeriodLockAsync(book.Id, ct);
+
+            // The same book lock is used by every depreciation posting and policy
+            // version allocation. The unique database key remains the final guard.
+            var existing = await runRepository.GetByPeriodAsync(
+                book.Id, asset.Id, command.PeriodStart, ct);
+            if (existing is not null)
+            {
+                postedJournalEntryId = existing.JournalEntryId;
+                return;
+            }
+
+            var alreadyDepreciated = await runRepository.GetTotalPostedAmountAsync(
+                book.Id, asset.Id, ct);
+            var depreciableBase = asset.AcquisitionCost - asset.ResidualValue;
+            if (alreadyDepreciated + period.DepreciationAmount.Amount > depreciableBase)
+                throw new DomainException("Posting this period would exceed the asset's depreciable base.");
+
+            await unitOfWork.EnsureAccountingDateIsOpenAsync(book.Id, accountingDate, ct);
+            await unitOfWork.EnsureCanPostJournalEntriesAsync(
+                book.Id, book.OwnerId, currentUser.UserId, now, ct);
+            await unitOfWork.EnsureCanPostAsync(book.Id, entry.Lines, ct);
+
+            await journalEntryRepository.AddAsync(entry, ct);
+            await fixedAssetRepository.AddEventAsync(assetEvent, ct);
+            await runRepository.AddAsync(run, ct);
+
+            if (alreadyDepreciated + period.DepreciationAmount.Amount == depreciableBase)
+                asset.MarkFullyDepreciated();
+
+            await unitOfWork.SaveChangesAsync(ct);
+            postedJournalEntryId = entry.Id;
+        }, cancellationToken);
+
+        return postedJournalEntryId;
+    }
+}
