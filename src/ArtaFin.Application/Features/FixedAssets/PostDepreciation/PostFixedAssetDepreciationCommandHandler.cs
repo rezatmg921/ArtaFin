@@ -73,9 +73,29 @@ public sealed class PostFixedAssetDepreciationCommandHandler(
             throw new DomainException("No depreciation policy was effective when this asset entered service.");
 
         var schedule = FixedAssetDepreciationSchedule.Calculate(asset, policy);
-        var period = schedule.SingleOrDefault(item => item.Period == command.PeriodStart);
-        if (period is null)
+        var scheduledPeriod = schedule.SingleOrDefault(item => item.Period == command.PeriodStart);
+        if (scheduledPeriod is null)
             throw new DomainException("The requested period is outside the fixed asset depreciation schedule.");
+
+        // Impairment is allocated prospectively over the remaining scheduled periods.
+        // Previously posted depreciation and impairment events remain immutable.
+        var alreadyDepreciated = await runRepository.GetTotalPostedAmountAsync(
+            book.Id, asset.Id, cancellationToken);
+        var alreadyImpaired = await fixedAssetRepository.GetTotalEventAmountAsync(
+            book.Id, asset.Id, FixedAssetEventType.ImpairmentPosted, cancellationToken);
+        var remainingPeriods = schedule.Count(item => item.Period >= command.PeriodStart);
+        var remainingDepreciableAmount =
+            asset.AcquisitionCost - asset.ResidualValue - alreadyDepreciated - alreadyImpaired;
+        if (remainingDepreciableAmount < 0m)
+            throw new DomainException("Posted depreciation and impairment exceed the asset's depreciable base.");
+        var currency = Currency.FromCode(asset.Currency);
+        var currentPeriodAmount = remainingPeriods == 1
+            ? remainingDepreciableAmount
+            : decimal.Round(remainingDepreciableAmount / remainingPeriods, currency.MinorUnit, policy.Rounding);
+        var period = scheduledPeriod with
+        {
+            DepreciationAmount = new Money(currentPeriodAmount, currency)
+        };
         if (period.DepreciationAmount.Amount <= 0m)
             throw new DomainException("The depreciation amount for this period rounds to zero; no journal entry is required.");
 
@@ -125,9 +145,11 @@ public sealed class PostFixedAssetDepreciationCommandHandler(
 
             var alreadyDepreciated = await runRepository.GetTotalPostedAmountAsync(
                 book.Id, asset.Id, ct);
-            var depreciableBase = asset.AcquisitionCost - asset.ResidualValue;
+            var impairmentTotal = await fixedAssetRepository.GetTotalEventAmountAsync(
+                book.Id, asset.Id, FixedAssetEventType.ImpairmentPosted, ct);
+            var depreciableBase = asset.AcquisitionCost - asset.ResidualValue - impairmentTotal;
             if (alreadyDepreciated + period.DepreciationAmount.Amount > depreciableBase)
-                throw new DomainException("Posting this period would exceed the asset's depreciable base.");
+                throw new DomainException("Posting this period would exceed the remaining depreciable base.");
 
             await unitOfWork.EnsureAccountingDateIsOpenAsync(book.Id, accountingDate, ct);
             await unitOfWork.EnsureCanPostJournalEntriesAsync(
