@@ -385,7 +385,8 @@ internal static class FixedAssetEndpoints
             request.ResidualValue, request.UsefulLifeMonths, request.Currency!,
             request.CostAccountId, request.AccumulatedDepreciationAccountId,
             request.DepreciationExpenseAccountId, request.Description, request.Location,
-            request.Custodian, request.DisposalGainLossAccountId), cancellationToken);
+            request.Custodian, request.DisposalGainLossAccountId,
+            request.AccumulatedImpairmentAccountId, request.ImpairmentExpenseAccountId), cancellationToken);
 
         return Results.Created($"/api/financial-books/{financialBookId}/fixed-assets/{id}",
             new CreateFixedAssetResponse(id));
@@ -408,7 +409,9 @@ internal sealed record CreateFixedAssetRequest(
     string? Description = null,
     string? Location = null,
     string? Custodian = null,
-    Guid? DisposalGainLossAccountId = null);
+    Guid? DisposalGainLossAccountId = null,
+    Guid? AccumulatedImpairmentAccountId = null,
+    Guid? ImpairmentExpenseAccountId = null);
 
 internal sealed record CreateFixedAssetResponse(Guid FixedAssetId);
 
