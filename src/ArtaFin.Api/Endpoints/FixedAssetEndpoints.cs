@@ -174,9 +174,6 @@ internal static class FixedAssetEndpoints
     {
         var events = await sender.Send(
             new ListFixedAssetEventsQuery(financialBookId, fixedAssetId), cancellationToken);
-        if (events is null)
-            return Results.NotFound();
-
         return Results.Ok(events.Select(item => new FixedAssetEventResponse(
             item.Id, item.EventType.ToString(), item.AccountingDate, item.Amount, item.Currency,
             item.JournalEntryId, item.PerformedByUserId, item.OccurredAt, item.CorrectsEventId)).ToArray());
