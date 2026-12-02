@@ -26,6 +26,7 @@ public sealed class AddFixedAssetDepreciationPolicies : Migration
             constraints: table =>
             {
                 table.PrimaryKey("PK_FixedAssetDepreciationPolicies", x => x.Id);
+                table.UniqueConstraint("AK_FixedAssetDepreciationPolicies_Book_Id", x => new { x.FinancialBookId, x.Id });
                 table.ForeignKey(
                     name: "FK_FixedAssetDepreciationPolicies_FinancialBooks_FinancialBookId",
                     column: x => x.FinancialBookId,
