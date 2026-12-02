@@ -111,10 +111,11 @@ public sealed class FixedAssetDepreciationPolicyApiTests
         public Task<FixedAssetDepreciationPolicy> Handle(CreateFixedAssetDepreciationPolicyCommand request, CancellationToken cancellationToken)
         {
             LastCommand = request;
-            CreatedPolicy = FixedAssetDepreciationPolicy.Create(
+            var policy = FixedAssetDepreciationPolicy.Create(
                 Guid.NewGuid(), request.FinancialBookId, 1, request.EffectiveFrom,
                 request.StartConvention, request.Rounding);
-            return Task.FromResult(CreatedPolicy);
+            CreatedPolicy = policy;
+            return Task.FromResult(policy);
         }
     }
 
