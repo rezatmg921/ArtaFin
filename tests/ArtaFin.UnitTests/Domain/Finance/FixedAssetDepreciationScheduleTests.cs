@@ -67,7 +67,7 @@ public sealed class FixedAssetDepreciationScheduleTests
     [Fact]
     public void Calculate_UsesExplicitMidpointRoundingPolicy()
     {
-        var asset = CreateCapitalizedAsset(cost: 10m, life: 6);
+        var asset = CreateCapitalizedAsset(cost: 9.99m, life: 6);
         var toEven = FixedAssetDepreciationSchedule.Calculate(
             asset, CreatePolicy(rounding: MidpointRounding.ToEven));
         var away = FixedAssetDepreciationSchedule.Calculate(
@@ -75,8 +75,8 @@ public sealed class FixedAssetDepreciationScheduleTests
 
         Assert.Equal(1.66m, toEven[0].DepreciationAmount.Amount);
         Assert.Equal(1.67m, away[0].DepreciationAmount.Amount);
-        Assert.Equal(10m, toEven.Sum(x => x.DepreciationAmount.Amount));
-        Assert.Equal(10m, away.Sum(x => x.DepreciationAmount.Amount));
+        Assert.Equal(9.99m, toEven.Sum(x => x.DepreciationAmount.Amount));
+        Assert.Equal(9.99m, away.Sum(x => x.DepreciationAmount.Amount));
     }
 
     [Fact]
