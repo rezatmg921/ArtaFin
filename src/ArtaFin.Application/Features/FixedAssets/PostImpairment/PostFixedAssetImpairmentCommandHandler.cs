@@ -110,8 +110,12 @@ public sealed class PostFixedAssetImpairmentCommandHandler(
                 book.Id, asset.Id, ct);
             var latestImpairment = await fixedAssetRepository.GetTotalEventAmountAsync(
                 book.Id, asset.Id, FixedAssetEventType.ImpairmentPosted, ct);
-            if (latestDepreciation + latestImpairment + impairmentLoss > depreciableBase)
-                throw new DomainException("The impairment would exceed the remaining depreciable base.");
+            var recalculatedLoss = FixedAssetImpairmentCalculator.CalculateLoss(
+                asset.AcquisitionCost, asset.ResidualValue, latestDepreciation,
+                latestImpairment, command.RecoverableAmount);
+            if (recalculatedLoss != impairmentLoss)
+                throw new DomainException(
+                    "The asset carrying amount changed during impairment posting. Retry the assessment.");
 
             await unitOfWork.EnsureAccountingDateIsOpenAsync(book.Id, accountingDate, ct);
             await unitOfWork.EnsureCanPostJournalEntriesAsync(
