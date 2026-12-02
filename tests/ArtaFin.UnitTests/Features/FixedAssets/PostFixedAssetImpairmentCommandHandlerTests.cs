@@ -14,6 +14,8 @@ public sealed class PostFixedAssetImpairmentCommandHandlerTests
     private static readonly Guid AssetId = Guid.NewGuid();
     private static readonly Guid ExpenseAccountId = Guid.NewGuid();
     private static readonly Guid AccumulatedAccountId = Guid.NewGuid();
+    private static readonly Guid ImpairmentExpenseAccountId = Guid.NewGuid();
+    private static readonly Guid AccumulatedImpairmentAccountId = Guid.NewGuid();
     private static readonly DateTimeOffset Now =
         new(2026, 12, 2, 12, 0, 0, TimeSpan.Zero);
     private static readonly DateOnly AccountingDate = new(2026, 11, 30);
@@ -32,10 +34,10 @@ public sealed class PostFixedAssetImpairmentCommandHandlerTests
         Assert.Equal(entry.Id, journalEntryId);
         Assert.Equal(AccountingDate, entry.AccountingDate);
         Assert.Equal(2, entry.Lines.Count);
-        Assert.Equal(ExpenseAccountId, entry.Lines[0].AccountId);
+        Assert.Equal(ImpairmentExpenseAccountId, entry.Lines[0].AccountId);
         Assert.Equal(PostingSide.Debit, entry.Lines[0].Side);
         Assert.Equal(20m, entry.Lines[0].Amount.Amount);
-        Assert.Equal(AccumulatedAccountId, entry.Lines[1].AccountId);
+        Assert.Equal(AccumulatedImpairmentAccountId, entry.Lines[1].AccountId);
         Assert.Equal(PostingSide.Credit, entry.Lines[1].Side);
         Assert.Equal(20m, entry.Lines[1].Amount.Amount);
 
@@ -119,12 +121,18 @@ public sealed class PostFixedAssetImpairmentCommandHandlerTests
                 normalBalance: AccountNormalBalance.Credit);
             var expenseAccount = Account.Create(ExpenseAccountId, BookId, "6100",
                 "Depreciation expense", AccountType.Expense, Now);
+            var impairmentReserveAccount = Account.Create(AccumulatedImpairmentAccountId, BookId, "1595",
+                "Accumulated impairment", AccountType.Asset, Now,
+                normalBalance: AccountNormalBalance.Credit);
+            var impairmentExpenseAccount = Account.Create(ImpairmentExpenseAccountId, BookId, "6190",
+                "Impairment expense", AccountType.Expense, Now);
             _accountRepository = new FakeAccountRepository(
-                [accumulatedAccount, expenseAccount]);
+                [accumulatedAccount, expenseAccount, impairmentReserveAccount, impairmentExpenseAccount]);
             Asset = FixedAsset.Create(AssetId, BookId, "FA-001", "Equipment",
                 "Equipment", new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 1),
                 100m, 10m, 36, "USD", costAccount.Id, AccumulatedAccountId,
-                ExpenseAccountId, Now);
+                ExpenseAccountId, Now, accumulatedImpairmentAccountId: AccumulatedImpairmentAccountId,
+                impairmentExpenseAccountId: ImpairmentExpenseAccountId);
             Asset.Capitalize(Guid.NewGuid(), Now);
             AssetRepository.Asset = Asset;
         }
