@@ -41,18 +41,19 @@ public sealed class FixedAssetImpairmentCalculatorTests
     }
 
     [Theory]
-    [InlineData(60m, 90m, 80m, 15m, 15m)]
-    [InlineData(60m, 95m, 75m, 15m, 15m)]
-    [InlineData(60m, 100m, 100m, 15m, 15m)]
-    [InlineData(60m, 70m, 100m, 15m, 10m)]
+    [InlineData("60", "90", "80", "15", "15")]
+    [InlineData("60", "95", "75", "15", "15")]
+    [InlineData("60", "100", "100", "15", "15")]
+    [InlineData("60", "70", "100", "15", "10")]
     public void CalculateReversalAmount_AppliesBothIas36Caps(
-        decimal carrying, decimal recoverable, decimal withoutImpairment,
-        decimal remainingImpairment, decimal expected)
+        string carrying, string recoverable, string withoutImpairment,
+        string remainingImpairment, string expected)
     {
         var amount = FixedAssetImpairmentCalculator.CalculateReversalAmount(
-            carrying, recoverable, withoutImpairment, remainingImpairment);
+            decimal.Parse(carrying), decimal.Parse(recoverable),
+            decimal.Parse(withoutImpairment), decimal.Parse(remainingImpairment));
 
-        Assert.Equal(expected, amount);
+        Assert.Equal(decimal.Parse(expected), amount);
     }
 
     [Fact]
