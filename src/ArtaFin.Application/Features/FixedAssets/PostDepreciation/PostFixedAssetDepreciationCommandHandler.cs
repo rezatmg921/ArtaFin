@@ -85,17 +85,13 @@ public sealed class PostFixedAssetDepreciationCommandHandler(
         var alreadyImpaired = await fixedAssetRepository.GetTotalEventAmountThroughDateAsync(
             book.Id, asset.Id, FixedAssetEventType.ImpairmentPosted, priorPeriodEnd, cancellationToken);
         var remainingPeriods = schedule.Count(item => item.Period >= command.PeriodStart);
-        var remainingDepreciableAmount =
-            asset.AcquisitionCost - asset.ResidualValue - alreadyDepreciated - alreadyImpaired;
-        if (remainingDepreciableAmount < 0m)
-            throw new DomainException("Posted depreciation and impairment exceed the asset's depreciable base.");
         var currency = Currency.FromCode(asset.Currency);
-        var currentPeriodAmount = remainingPeriods == 1
-            ? remainingDepreciableAmount
-            : decimal.Round(remainingDepreciableAmount / remainingPeriods, currency.MinorUnit, policy.Rounding);
+        var nextDepreciationAmount = FixedAssetImpairmentCalculator.CalculateNextDepreciationAmount(
+            asset.AcquisitionCost, asset.ResidualValue, alreadyDepreciated,
+            alreadyImpaired, remainingPeriods, currency, policy.Rounding);
         var period = scheduledPeriod with
         {
-            DepreciationAmount = new Money(currentPeriodAmount, currency)
+            DepreciationAmount = nextDepreciationAmount
         };
         if (period.DepreciationAmount.Amount <= 0m)
             throw new DomainException("The depreciation amount for this period rounds to zero; no journal entry is required.");
