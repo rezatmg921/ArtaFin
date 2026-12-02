@@ -142,8 +142,16 @@ public sealed class PostFixedAssetDepreciationCommandHandler(
 
             var alreadyDepreciated = await runRepository.GetTotalPostedAmountAsync(
                 book.Id, asset.Id, ct);
-            var impairmentTotal = await fixedAssetRepository.GetTotalEventAmountAsync(
-                book.Id, asset.Id, FixedAssetEventType.ImpairmentPosted, ct);
+            var impairmentTotal = await fixedAssetRepository.GetTotalEventAmountThroughDateAsync(
+                book.Id, asset.Id, FixedAssetEventType.ImpairmentPosted,
+                command.PeriodStart.AddDays(-1), ct);
+            var recalculatedAmount = FixedAssetImpairmentCalculator.CalculateNextDepreciationAmount(
+                asset.AcquisitionCost, asset.ResidualValue, alreadyDepreciated,
+                impairmentTotal, schedule.Count(item => item.Period >= command.PeriodStart),
+                currency, policy.Rounding);
+            if (recalculatedAmount.Amount != period.DepreciationAmount.Amount)
+                throw new DomainException(
+                    "The asset depreciation basis changed while posting. Retry the depreciation run.");
             var depreciableBase = asset.AcquisitionCost - asset.ResidualValue - impairmentTotal;
             if (alreadyDepreciated + period.DepreciationAmount.Amount > depreciableBase)
                 throw new DomainException("Posting this period would exceed the remaining depreciable base.");
