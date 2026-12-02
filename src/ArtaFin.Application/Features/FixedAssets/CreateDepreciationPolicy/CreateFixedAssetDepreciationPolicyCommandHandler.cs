@@ -24,7 +24,6 @@ public sealed class CreateFixedAssetDepreciationPolicyCommandHandler(
         if (book is null || !book.IsOwnedBy(currentUser.UserId))
             throw new InvalidOperationException("Only the financial-book owner can manage depreciation policies.");
 
-        var now = timeProvider.GetUtcNow();
         FixedAssetDepreciationPolicy? created = null;
 
         await unitOfWork.ExecuteInTransactionAsync(async ct =>
