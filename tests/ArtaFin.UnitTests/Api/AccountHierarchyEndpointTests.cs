@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using ArtaFin.Api.Security;
 using ArtaFin.Application.Features.Accounts.GetAccountHierarchy;
+using ArtaFin.Application.Features.Accounts.GetAccountHierarchyChanges;
 using MediatR;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
@@ -74,6 +75,52 @@ public sealed class AccountHierarchyEndpointTests
         Assert.Empty(childNode.GetProperty("children").EnumerateArray());
     }
 
+
+    [Fact]
+    public async Task GetHierarchyHistory_WithoutAuthentication_ReturnsUnauthorized()
+    {
+        await using var factory = new AccountHierarchyApiFactory();
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync(
+            $"/api/financial-books/{BookId}/accounts/{ChildId}/hierarchy-history");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetHierarchyHistory_WithoutReadPermission_ReturnsForbidden()
+    {
+        await using var factory = new AccountHierarchyApiFactory();
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("Authorization", "Test");
+
+        var response = await client.GetAsync(
+            $"/api/financial-books/{BookId}/accounts/{ChildId}/hierarchy-history");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetHierarchyHistory_WithReadPermission_ReturnsAuditRecords()
+    {
+        await using var factory = new AccountHierarchyApiFactory();
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("Authorization", "Test");
+        client.DefaultRequestHeaders.Add("X-Test-Permission", "Accounts.Read");
+
+        var response = await client.GetAsync(
+            $"/api/financial-books/{BookId}/accounts/{ChildId}/hierarchy-history");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var change = Assert.Single(document.RootElement.EnumerateArray());
+        Assert.Equal(ChildId, change.GetProperty("accountId").GetGuid());
+        Assert.Equal(RootId, change.GetProperty("previousParentAccountId").GetGuid());
+        Assert.True(change.GetProperty("newParentAccountId").ValueKind == JsonValueKind.Null);
+        Assert.Equal("Detach account", change.GetProperty("reason").GetString());
+    }
+
     private sealed class AccountHierarchyApiFactory : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -109,6 +156,9 @@ public sealed class AccountHierarchyEndpointTests
                 services.AddTransient<IRequestHandler<
                     GetAccountHierarchyQuery,
                     IReadOnlyList<AccountHierarchyNode>>, StubGetAccountHierarchyHandler>();
+                services.AddTransient<IRequestHandler<
+                    GetAccountHierarchyChangesQuery,
+                    IReadOnlyList<AccountHierarchyChangeResponse>?>, StubGetAccountHierarchyChangesHandler>();
             });
         }
     }
@@ -190,6 +240,29 @@ public sealed class AccountHierarchyEndpointTests
             user.Claims.Any(claim =>
                 string.Equals(claim.Type, "permission", StringComparison.Ordinal) &&
                 string.Equals(claim.Value, permissionCode, StringComparison.Ordinal));
+    }
+
+
+    private sealed class StubGetAccountHierarchyChangesHandler
+        : IRequestHandler<GetAccountHierarchyChangesQuery, IReadOnlyList<AccountHierarchyChangeResponse>?>
+    {
+        public Task<IReadOnlyList<AccountHierarchyChangeResponse>?> Handle(
+            GetAccountHierarchyChangesQuery request,
+            CancellationToken cancellationToken)
+        {
+            IReadOnlyList<AccountHierarchyChangeResponse> result =
+            [
+                new AccountHierarchyChangeResponse(
+                    Guid.Parse("44444444-4444-4444-4444-444444444444"),
+                    ChildId,
+                    RootId,
+                    null,
+                    Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),
+                    new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero),
+                    "Detach account")
+            ];
+            return Task.FromResult<IReadOnlyList<AccountHierarchyChangeResponse>?>(result);
+        }
     }
 
     private sealed class StubGetAccountHierarchyHandler
