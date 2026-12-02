@@ -106,13 +106,30 @@ public sealed class FinancialBookMemberTests
     [InlineData(FinancialBookRole.Accountant, true)]
     [InlineData(FinancialBookRole.Auditor, false)]
     [InlineData(FinancialBookRole.Viewer, false)]
-    public void CanCreateAccountsAt_RequiresActiveAccountantMembership(
+    public void CanManageAccountHierarchyAt_RequiresActiveAccountantMembership(
         FinancialBookRole role, bool expected)
     {
         var member = FinancialBookMember.Grant(
             Guid.NewGuid(), BookId, UserId, role, GrantedAt);
 
-        Assert.Equal(expected, member.CanCreateAccountsAt(GrantedAt));
+        Assert.Equal(expected, member.CanManageAccountHierarchyAt(GrantedAt));
+    }
+
+    [Fact]
+    public void CanManageAccountHierarchyAt_ReturnsFalseBeforeGrantTime()
+    {
+        var member = CreateMember();
+
+        Assert.False(member.CanManageAccountHierarchyAt(GrantedAt.AddTicks(-1)));
+    }
+
+    [Fact]
+    public void CanManageAccountHierarchyAt_ReturnsFalseAfterRevocation()
+    {
+        var member = CreateMember();
+        member.Revoke(GrantedAt.AddHours(1));
+
+        Assert.False(member.CanManageAccountHierarchyAt(GrantedAt.AddHours(1)));
     }
 
     [Theory]
@@ -129,12 +146,12 @@ public sealed class FinancialBookMemberTests
     }
 
     [Fact]
-    public void CanCreateAccountsAt_ReturnsFalseAfterRevocation()
+    public void CanManageAccountHierarchyAt_ReturnsFalseAfterRevocation()
     {
         var member = CreateMember();
         member.Revoke(GrantedAt.AddHours(1));
 
-        Assert.False(member.CanCreateAccountsAt(GrantedAt.AddHours(1)));
+        Assert.False(member.CanManageAccountHierarchyAt(GrantedAt.AddHours(1)));
     }
 
     [Fact]
