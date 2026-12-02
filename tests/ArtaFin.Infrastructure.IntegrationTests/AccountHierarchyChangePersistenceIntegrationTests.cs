@@ -1,3 +1,4 @@
+using ArtaFin.Application.Features.Accounts.DeleteAccount;
 using ArtaFin.Domain.Common;
 using ArtaFin.Domain.Finance;
 using ArtaFin.Infrastructure.Persistence;
