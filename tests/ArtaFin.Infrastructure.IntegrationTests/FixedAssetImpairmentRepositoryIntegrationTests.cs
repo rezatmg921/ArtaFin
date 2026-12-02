@@ -44,9 +44,11 @@ public sealed class FixedAssetImpairmentRepositoryIntegrationTests : IAsyncLifet
         var capitalizationEntryId = Guid.NewGuid();
         var firstImpairmentEntryId = Guid.NewGuid();
         var secondImpairmentEntryId = Guid.NewGuid();
+        var reversalEntryId = Guid.NewGuid();
         var depreciationEntryId = Guid.NewGuid();
         var firstImpairmentDate = new DateOnly(2026, 10, 15);
         var secondImpairmentDate = new DateOnly(2026, 11, 15);
+        var reversalDate = new DateOnly(2026, 11, 25);
 
         var book = FinancialBook.Create(bookId, ownerId, "Impairment repository test", "USD", now);
         var costAccount = Account.Create(costAccountId, bookId, "1500", "Equipment",
@@ -85,6 +87,13 @@ public sealed class FixedAssetImpairmentRepositoryIntegrationTests : IAsyncLifet
                 new JournalLine(accumulatedImpairmentAccountId, PostingSide.Credit, new Money(25m, "USD"))
             ],
             accountingDate: secondImpairmentDate);
+        var reversalEntry = JournalEntry.Post(reversalEntryId, bookId, now,
+            "Partial impairment reversal",
+            [
+                new JournalLine(accumulatedImpairmentAccountId, PostingSide.Debit, new Money(10m, "USD")),
+                new JournalLine(impairmentExpenseAccountId, PostingSide.Credit, new Money(10m, "USD"))
+            ],
+            accountingDate: reversalDate);
         var depreciationEntry = JournalEntry.Post(depreciationEntryId, bookId, now,
             "Depreciation",
             [
@@ -107,6 +116,9 @@ public sealed class FixedAssetImpairmentRepositoryIntegrationTests : IAsyncLifet
         var secondImpairment = FixedAssetEvent.Create(Guid.NewGuid(), asset,
             FixedAssetEventType.ImpairmentPosted, secondImpairmentDate, 25m,
             secondImpairmentEntryId, ownerId, now);
+        var reversal = FixedAssetEvent.Create(Guid.NewGuid(), asset,
+            FixedAssetEventType.ImpairmentReversed, reversalDate, 10m,
+            reversalEntryId, ownerId, now);
         var depreciation = FixedAssetEvent.Create(Guid.NewGuid(), asset,
             FixedAssetEventType.DepreciationPosted, new DateOnly(2026, 11, 20), 5m,
             depreciationEntryId, ownerId, now);
@@ -117,9 +129,9 @@ public sealed class FixedAssetImpairmentRepositoryIntegrationTests : IAsyncLifet
             setup.Accounts.AddRange(costAccount, accumulatedAccount, expenseAccount,
                 impairmentExpenseAccount, accumulatedImpairmentAccount, cashAccount);
             setup.JournalEntries.AddRange(capitalizationEntry, firstImpairmentEntry,
-                secondImpairmentEntry, depreciationEntry);
+                secondImpairmentEntry, reversalEntry, depreciationEntry);
             setup.FixedAssets.Add(asset);
-            setup.FixedAssetEvents.AddRange(firstImpairment, secondImpairment, depreciation);
+            setup.FixedAssetEvents.AddRange(firstImpairment, secondImpairment, reversal, depreciation);
             await setup.SaveChangesAsync();
         }
 
@@ -149,6 +161,11 @@ public sealed class FixedAssetImpairmentRepositoryIntegrationTests : IAsyncLifet
         var allEventsThroughNovember = await repository.GetTotalEventAmountThroughDateAsync(
             bookId, assetId, FixedAssetEventType.ImpairmentPosted,
             new DateOnly(2026, 11, 30), CancellationToken.None);
+        var totalReversals = await repository.GetTotalEventAmountAsync(
+            bookId, assetId, FixedAssetEventType.ImpairmentReversed, CancellationToken.None);
+        var reversalsThroughNovember = await repository.GetTotalEventAmountThroughDateAsync(
+            bookId, assetId, FixedAssetEventType.ImpairmentReversed,
+            new DateOnly(2026, 11, 30), CancellationToken.None);
 
         Assert.NotNull(firstEvent);
         Assert.Equal(15m, firstEvent.Amount);
@@ -156,6 +173,8 @@ public sealed class FixedAssetImpairmentRepositoryIntegrationTests : IAsyncLifet
         Assert.Equal(40m, totalImpairment);
         Assert.Equal(15m, impairmentThroughOctober);
         Assert.Equal(40m, allEventsThroughNovember);
+        Assert.Equal(10m, totalReversals);
+        Assert.Equal(10m, reversalsThroughNovember);
 
         var persistedAsset = await repository.GetByIdAsync(bookId, assetId, CancellationToken.None);
         Assert.NotNull(persistedAsset);
