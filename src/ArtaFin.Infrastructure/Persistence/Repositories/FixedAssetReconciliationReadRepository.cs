@@ -53,7 +53,7 @@ internal sealed class FixedAssetReconciliationReadRepository(ArtaFinDbContext db
             return new FixedAssetReconciliationAssetData(
                 item.Asset.Id, item.Asset.AssetNumber, item.Asset.Name, item.Asset.Currency,
                 item.Asset.Status, item.Capitalized.AccountingDate, disposalDate,
-                item.Asset.AcquisitionCost, item.Asset.CostAccountId,
+                item.Asset.AcquisitionCost, item.Asset.ResidualValue, item.Asset.CostAccountId,
                 item.Asset.AccumulatedDepreciationAccountId,
                 runs.Sum(run => run.Amount),
                 runs.Length == 0 ? null : runs.Max(run => run.AccountingDate));
