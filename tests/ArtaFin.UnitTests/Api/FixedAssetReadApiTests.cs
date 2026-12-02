@@ -126,7 +126,7 @@ public sealed class FixedAssetReadApiTests
                 services.UseTestPermissionAuthorization();
                 services.RemoveAll<IRequestHandler<ListFixedAssetsQuery, FixedAssetPage>>();
                 services.RemoveAll<IRequestHandler<GetFixedAssetQuery, FixedAsset?>>();
-                services.RemoveAll<IRequestHandler<ListFixedAssetEventsQuery, IReadOnlyList<FixedAssetEvent>?>>();
+                services.RemoveAll<IRequestHandler<ListFixedAssetEventsQuery, IReadOnlyList<FixedAssetEvent>>>();
                 services.AddSingleton<IRequestHandler<ListFixedAssetsQuery, FixedAssetPage>>(ListHandler);
                 services.AddSingleton<IRequestHandler<GetFixedAssetQuery, FixedAsset?>>(GetHandler);
                 services.AddSingleton<IRequestHandler<ListFixedAssetEventsQuery, IReadOnlyList<FixedAssetEvent>?>>(EventsHandler);
@@ -157,11 +157,11 @@ public sealed class FixedAssetReadApiTests
     private sealed class StubEventsHandler : IRequestHandler<ListFixedAssetEventsQuery, IReadOnlyList<FixedAssetEvent>?>
     {
         public ListFixedAssetEventsQuery? LastQuery { get; private set; }
-        public Task<IReadOnlyList<FixedAssetEvent>?> Handle(
+        public Task<IReadOnlyList<FixedAssetEvent>> Handle(
             ListFixedAssetEventsQuery request, CancellationToken cancellationToken)
         {
             LastQuery = request;
-            return Task.FromResult<IReadOnlyList<FixedAssetEvent>?>([]);
+            return Task.FromResult<IReadOnlyList<FixedAssetEvent>>([]);
         }
     }
 
