@@ -942,25 +942,6 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                         .HasForeignKey("CorrectsEventId").OnDelete(DeleteBehavior.Restrict);
                 });
 
-            modelBuilder.Entity("ArtaFin.Domain.Finance.FixedAssetDepreciationPolicy", b =>
-                {
-                    b.HasOne("ArtaFin.Domain.Finance.FinancialBook", null).WithMany()
-                        .HasForeignKey("FinancialBookId").OnDelete(DeleteBehavior.Restrict).IsRequired();
-                });
-
-            modelBuilder.Entity("ArtaFin.Domain.Finance.FixedAssetDepreciationRun", b =>
-                {
-                    b.HasOne("ArtaFin.Domain.Finance.FixedAsset", null).WithMany()
-                        .HasForeignKey("FinancialBookId", "FixedAssetId")
-                        .HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired();
-                    b.HasOne("ArtaFin.Domain.Finance.FixedAssetDepreciationPolicy", null).WithMany()
-                        .HasForeignKey("FinancialBookId", "PolicyId")
-                        .HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired();
-                    b.HasOne("ArtaFin.Domain.Finance.JournalEntry", null).WithMany()
-                        .HasForeignKey("FinancialBookId", "JournalEntryId")
-                        .HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired();
-                });
-
             modelBuilder.Entity("ArtaFin.Domain.Finance.JournalEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1710,6 +1691,25 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                         });
 
                     b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("ArtaFin.Domain.Finance.FixedAssetDepreciationPolicy", b =>
+                {
+                    b.HasOne("ArtaFin.Domain.Finance.FinancialBook", null).WithMany()
+                        .HasForeignKey("FinancialBookId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                });
+
+            modelBuilder.Entity("ArtaFin.Domain.Finance.FixedAssetDepreciationRun", b =>
+                {
+                    b.HasOne("ArtaFin.Domain.Finance.FixedAsset", null).WithMany()
+                        .HasForeignKey("FinancialBookId", "FixedAssetId")
+                        .HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                    b.HasOne("ArtaFin.Domain.Finance.FixedAssetDepreciationPolicy", null).WithMany()
+                        .HasForeignKey("FinancialBookId", "PolicyId")
+                        .HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                    b.HasOne("ArtaFin.Domain.Finance.JournalEntry", null).WithMany()
+                        .HasForeignKey("FinancialBookId", "JournalEntryId")
+                        .HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired();
                 });
 
             modelBuilder.Entity("ArtaFin.Domain.Finance.EquityMovementCorrection", b =>
