@@ -76,6 +76,31 @@ public sealed class FixedAssetRegisterApiTests
     }
 
     [Fact]
+    public async Task UpdateDraft_WithMissingName_ReturnsValidationProblem()
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateAuthenticatedClient();
+
+        using var response = await client.PutAsJsonAsync(
+            $"/api/financial-books/{Guid.NewGuid()}/fixed-assets/{Guid.NewGuid()}",
+            new { name = "", assetClass = "Machinery" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Reconciliation_WithDefaultAsOfDate_ReturnsValidationProblem()
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateAuthenticatedClient();
+
+        using var response = await client.GetAsync(
+            $"/api/financial-books/{Guid.NewGuid()}/fixed-assets/reconciliation?asOfDate=0001-01-01");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task ListAssets_WithInvalidPageSize_ReturnsValidationProblem()
     {
         using var factory = new ApiFactory();
