@@ -64,19 +64,9 @@ public sealed class PostFixedAssetImpairmentCommandHandler(
             book.Id, asset.Id, cancellationToken);
         var postedImpairment = await fixedAssetRepository.GetTotalEventAmountAsync(
             book.Id, asset.Id, FixedAssetEventType.ImpairmentPosted, cancellationToken);
-        var depreciableBase = asset.AcquisitionCost - asset.ResidualValue;
-        if (postedDepreciation + postedImpairment > depreciableBase)
-            throw new DomainException("Posted depreciation and impairment exceed the depreciable base.");
-
-        var carryingAmount = asset.AcquisitionCost - postedDepreciation - postedImpairment;
-        if (command.RecoverableAmount < asset.ResidualValue ||
-            command.RecoverableAmount >= carryingAmount)
-            throw new DomainException(
-                "Recoverable amount must be below carrying amount and cannot be below the asset's residual value.");
-
-        var impairmentLoss = carryingAmount - command.RecoverableAmount;
-        if (impairmentLoss <= 0m)
-            throw new DomainException("No impairment loss exists for the supplied recoverable amount.");
+        var impairmentLoss = FixedAssetImpairmentCalculator.CalculateLoss(
+            asset.AcquisitionCost, asset.ResidualValue, postedDepreciation,
+            postedImpairment, command.RecoverableAmount);
 
         var expenseAccount = await accountRepository.GetByIdAsync(
             book.Id, asset.DepreciationExpenseAccountId, cancellationToken);
