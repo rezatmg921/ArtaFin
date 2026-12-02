@@ -16,7 +16,7 @@ public sealed class FixedAssetConfiguration : IEntityTypeConfiguration<FixedAsse
             table.HasCheckConstraint("CK_FixedAssets_UsefulLifeMonths_Valid", "[UsefulLifeMonths] BETWEEN 1 AND 12000");
             table.HasCheckConstraint("CK_FixedAssets_Status_Valid", "[Status] IN (1, 2, 3, 4)");
             table.HasCheckConstraint("CK_FixedAssets_Accounts_Distinct",
-                "[CostAccountId] <> [AccumulatedDepreciationAccountId] AND [CostAccountId] <> [DepreciationExpenseAccountId] AND [AccumulatedDepreciationAccountId] <> [DepreciationExpenseAccountId] AND ([DisposalGainLossAccountId] IS NULL OR ([DisposalGainLossAccountId] <> [CostAccountId] AND [DisposalGainLossAccountId] <> [AccumulatedDepreciationAccountId] AND [DisposalGainLossAccountId] <> [DepreciationExpenseAccountId]))");
+                "[CostAccountId] <> [AccumulatedDepreciationAccountId] AND [CostAccountId] <> [DepreciationExpenseAccountId] AND [AccumulatedDepreciationAccountId] <> [DepreciationExpenseAccountId] AND ([AccumulatedImpairmentAccountId] IS NULL OR ([AccumulatedImpairmentAccountId] <> [CostAccountId] AND [AccumulatedImpairmentAccountId] <> [AccumulatedDepreciationAccountId] AND [AccumulatedImpairmentAccountId] <> [DepreciationExpenseAccountId])) AND ([ImpairmentExpenseAccountId] IS NULL OR ([ImpairmentExpenseAccountId] <> [CostAccountId] AND [ImpairmentExpenseAccountId] <> [AccumulatedDepreciationAccountId] AND [ImpairmentExpenseAccountId] <> [DepreciationExpenseAccountId] AND [ImpairmentExpenseAccountId] <> [AccumulatedImpairmentAccountId])) AND ([DisposalGainLossAccountId] IS NULL OR ([DisposalGainLossAccountId] <> [CostAccountId] AND [DisposalGainLossAccountId] <> [AccumulatedDepreciationAccountId] AND [DisposalGainLossAccountId] <> [DepreciationExpenseAccountId] AND [DisposalGainLossAccountId] <> [AccumulatedImpairmentAccountId] AND [DisposalGainLossAccountId] <> [ImpairmentExpenseAccountId]))");
         });
 
         builder.HasKey(asset => asset.Id);
@@ -50,6 +50,12 @@ public sealed class FixedAssetConfiguration : IEntityTypeConfiguration<FixedAsse
             .HasPrincipalKey(account => new { account.FinancialBookId, account.Id }).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Account>().WithMany()
             .HasForeignKey(asset => new { asset.FinancialBookId, asset.DepreciationExpenseAccountId })
+            .HasPrincipalKey(account => new { account.FinancialBookId, account.Id }).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Account>().WithMany()
+            .HasForeignKey(asset => new { asset.FinancialBookId, asset.AccumulatedImpairmentAccountId })
+            .HasPrincipalKey(account => new { account.FinancialBookId, account.Id }).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Account>().WithMany()
+            .HasForeignKey(asset => new { asset.FinancialBookId, asset.ImpairmentExpenseAccountId })
             .HasPrincipalKey(account => new { account.FinancialBookId, account.Id }).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Account>().WithMany()
             .HasForeignKey(asset => new { asset.FinancialBookId, asset.DisposalGainLossAccountId })
