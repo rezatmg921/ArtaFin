@@ -1,6 +1,6 @@
 # ADR-0010: Fixed-Asset Register and Depreciation
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-01
 - Decision owners: ArtaFin maintainers
 
