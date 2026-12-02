@@ -351,6 +351,16 @@ public sealed class ArtaFinDbContext(
         if (Database.CurrentTransaction is null)
             throw new InvalidOperationException("Account balance validation must run inside a posting transaction.");
 
+        // Posting and hierarchy changes must coordinate before either workflow
+        // acquires account-row locks. Posting takes a transaction-scoped shared
+        // lock; hierarchy changes take the matching exclusive lock. This prevents
+        // a serializable hierarchy read from deadlocking with a posting lock
+        // conversion while the journal entry's account foreign keys are checked.
+        var hierarchyResource = $"ArtaFin:AccountHierarchy:{financialBookId:N}";
+        await Database.ExecuteSqlInterpolatedAsync(
+            $"DECLARE @result int; EXEC @result = sys.sp_getapplock @Resource = {hierarchyResource}, @LockMode = 'Shared', @LockOwner = 'Transaction', @LockTimeout = 10000; IF @result < 0 THROW 51003, 'Unable to acquire account-hierarchy posting lock.', 1;",
+            cancellationToken);
+
         var proposedLines = lines
             .GroupBy(line => line.AccountId)
             .OrderBy(group => group.Key)
