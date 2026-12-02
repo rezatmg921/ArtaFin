@@ -43,6 +43,14 @@ public sealed class PostFixedAssetDepreciationCommandHandler(
         var asset = await fixedAssetRepository.GetForUpdateAsync(book.Id, command.FixedAssetId, cancellationToken);
         if (asset is null)
             return null;
+
+        // A retry of the final period must still return its original journal entry
+        // after the asset has transitioned to FullyDepreciated.
+        var previouslyPosted = await runRepository.GetByPeriodAsync(
+            book.Id, asset.Id, command.PeriodStart, cancellationToken);
+        if (previouslyPosted is not null)
+            return previouslyPosted.JournalEntryId;
+
         if (asset.Status != FixedAssetStatus.Active)
             throw new DomainException("Only an active fixed asset can be depreciated.");
         if (!StringComparer.Ordinal.Equals(asset.Currency, book.BaseCurrency.Code))
