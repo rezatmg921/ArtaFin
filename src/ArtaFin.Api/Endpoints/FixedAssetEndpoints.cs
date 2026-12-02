@@ -493,5 +493,6 @@ internal sealed record DisposeFixedAssetRequest(
 
 internal sealed record FixedAssetDisposedResponse(Guid FixedAssetId, Guid JournalEntryId);
 
-public sealed record ConfigureFixedAssetImpairmentAccountsRequest(Guid AccumulatedImpairmentAccountId, Guid ImpairmentExpenseAccountId);\npublic sealed record PostFixedAssetImpairmentRequest(decimal RecoverableAmount, DateOnly? AccountingDate = null);
+public sealed record ConfigureFixedAssetImpairmentAccountsRequest(Guid AccumulatedImpairmentAccountId, Guid ImpairmentExpenseAccountId);
+public sealed record PostFixedAssetImpairmentRequest(decimal RecoverableAmount, DateOnly? AccountingDate = null);
 public sealed record FixedAssetImpairmentPostedResponse(Guid FixedAssetId, decimal RecoverableAmount, Guid JournalEntryId);
