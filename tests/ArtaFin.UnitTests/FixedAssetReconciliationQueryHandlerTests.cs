@@ -179,6 +179,30 @@ public sealed class FixedAssetReconciliationQueryHandlerTests
     }
 
     [Fact]
+    public async Task Handle_MarksAssetFullyDepreciatedWhenDepreciationAndImpairmentExhaustBasis()
+    {
+        var ownerId = Guid.NewGuid();
+        var bookId = Guid.NewGuid();
+        var costAccountId = Guid.NewGuid();
+        var accumulatedAccountId = Guid.NewGuid();
+        var impairmentAccountId = Guid.NewGuid();
+        var book = FinancialBook.Create(bookId, ownerId, "Fixed assets", "USD",
+            new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        var data = new FixedAssetReconciliationData(
+            [Asset(Guid.NewGuid(), "FA-IMP-02", costAccountId, accumulatedAccountId,
+                100_000m, 10_000m, null, null, postedDepreciation: 75_000m,
+                accumulatedImpairmentAccountId: impairmentAccountId, postedImpairment: 15_000m)],
+            []);
+
+        var result = await Handler(book, ownerId, data).Handle(
+            new FixedAssetReconciliationQuery(bookId, new DateOnly(2026, 12, 1)),
+            CancellationToken.None);
+
+        Assert.Equal(FixedAssetStatus.FullyDepreciated.ToString(), Assert.Single(result.Assets).Status);
+        Assert.Equal(10_000m, result.NetBookValue);
+    }
+
+    [Fact]
     public async Task Handle_RejectsAccessToAnotherOwnersBook()
     {
         var book = FinancialBook.Create(Guid.NewGuid(), Guid.NewGuid(), "Private book", "USD",
