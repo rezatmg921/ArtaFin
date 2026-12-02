@@ -151,7 +151,7 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                         .HasFilter("[EventType] = 5");
                     b.ToTable("FixedAssetEvents", null, t =>
                     {
-                        t.HasCheckConstraint("CK_FixedAssetEvents_Type_Valid", "[EventType] IN (1, 2, 3, 4, 5, 6)");
+                        t.HasCheckConstraint("CK_FixedAssetEvents_Type_Valid", "[EventType] IN (1, 2, 3, 4, 5, 6, 7)");
                         t.HasCheckConstraint("CK_FixedAssetEvents_Amount_Positive", "[Amount] > 0");
                     });
                 });
