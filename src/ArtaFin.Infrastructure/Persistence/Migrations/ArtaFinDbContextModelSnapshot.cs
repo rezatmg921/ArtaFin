@@ -142,6 +142,9 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                     b.HasIndex("FinancialBookId", "JournalEntryId");
                     b.HasIndex("FinancialBookId", "FixedAssetId", "AccountingDate").HasDatabaseName("IX_FixedAssetEvents_Book_Asset_AccountingDate");
                     b.HasIndex("JournalEntryId", "FixedAssetId").IsUnique().HasDatabaseName("UX_FixedAssetEvents_JournalEntry_Asset");
+                    b.HasIndex("FinancialBookId", "FixedAssetId").IsUnique()
+                        .HasDatabaseName("UX_FixedAssetEvents_Book_Asset_Disposal")
+                        .HasFilter("[EventType] = 5");
                     b.ToTable("FixedAssetEvents", null, t =>
                     {
                         t.HasCheckConstraint("CK_FixedAssetEvents_Type_Valid", "[EventType] IN (1, 2, 3, 4, 5, 6)");
