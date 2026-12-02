@@ -1,6 +1,7 @@
 using ArtaFin.Application.Abstractions.Persistence;
 using ArtaFin.Application.Abstractions.Security;
 using ArtaFin.Domain.Finance;
+using ArtaFin.Application.Features.JournalEntries.CreateJournalEntry;
 using MediatR;
 
 namespace ArtaFin.Application.Features.FixedAssets.CreateDepreciationPolicy;
@@ -22,7 +23,7 @@ public sealed class CreateFixedAssetDepreciationPolicyCommandHandler(
 
         var book = await financialBookRepository.GetByIdAsync(command.FinancialBookId, cancellationToken);
         if (book is null || !book.IsOwnedBy(currentUser.UserId))
-            throw new InvalidOperationException("Only the financial-book owner can manage depreciation policies.");
+            throw new JournalEntryAccessDeniedException();
 
         FixedAssetDepreciationPolicy? created = null;
 
