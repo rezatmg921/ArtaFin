@@ -14,6 +14,7 @@ public sealed class ConfigureFixedAssetImpairmentAccountsCommandHandlerTests
     private static readonly Guid AssetId = Guid.NewGuid();
     private static readonly Guid ReserveId = Guid.NewGuid();
     private static readonly Guid ExpenseId = Guid.NewGuid();
+    private static readonly Guid OtherExpenseId = Guid.NewGuid();
     private static readonly DateTimeOffset Now = new(2026, 12, 2, 12, 0, 0, TimeSpan.Zero);
 
     [Fact]
@@ -40,7 +41,7 @@ public sealed class ConfigureFixedAssetImpairmentAccountsCommandHandlerTests
         fixture.Assets.ImpairmentTotal = 25m;
 
         await Assert.ThrowsAsync<DomainException>(() => fixture.CreateHandler().HandleAsync(
-            new ConfigureFixedAssetImpairmentAccountsCommand(BookId, AssetId, Guid.NewGuid(), Guid.NewGuid()),
+            new ConfigureFixedAssetImpairmentAccountsCommand(BookId, AssetId, ReserveId, OtherExpenseId),
             CancellationToken.None));
 
         Assert.Null(fixture.Asset.AccumulatedImpairmentAccountId);
@@ -69,7 +70,8 @@ public sealed class ConfigureFixedAssetImpairmentAccountsCommandHandlerTests
                 AccountType.Asset, Now, normalBalance: AccountNormalBalance.Credit);
             var depreciationExpense = Account.Create(Guid.NewGuid(), BookId, "6100", "Depreciation expense",
                 AccountType.Expense, Now);
-            _accounts = new FakeAccountRepository(_reserve, _expense);
+            var otherExpense = Account.Create(OtherExpenseId, BookId, "6191", "Other impairment expense", AccountType.Expense, Now);
+            _accounts = new FakeAccountRepository(_reserve, _expense, otherExpense);
             Asset = FixedAsset.Create(AssetId, BookId, "FA-MAP-001", "Equipment", "Machinery",
                 new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 1),
                 100m, 10m, 36, "USD", cost.Id, accumulated.Id, depreciationExpense.Id, Now);
