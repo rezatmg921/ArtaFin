@@ -85,7 +85,7 @@ public sealed class PostFixedAssetDepreciationCommandHandler(
         var alreadyImpaired = await GetNetImpairmentThroughDateAsync(
             book.Id, asset.Id, priorPeriodEnd, cancellationToken);
         await EnsureNoSubsequentAssetActivityAsync(
-            book.Id, asset.Id, priorPeriodEnd, alreadyDepreciated, cancellationToken);
+            book.Id, asset.Id, periodEnd, alreadyDepreciated, cancellationToken);
         var remainingPeriods = schedule.Count(item => item.Period >= command.PeriodStart);
         var currency = Currency.FromCode(asset.Currency);
         var nextDepreciationAmount = FixedAssetImpairmentCalculator.CalculateNextDepreciationAmount(
@@ -147,7 +147,7 @@ public sealed class PostFixedAssetDepreciationCommandHandler(
             var impairmentTotal = await GetNetImpairmentThroughDateAsync(
                 book.Id, asset.Id, priorPeriodEnd, ct);
             await EnsureNoSubsequentAssetActivityAsync(
-                book.Id, asset.Id, priorPeriodEnd, alreadyDepreciated, ct);
+                book.Id, asset.Id, periodEnd, alreadyDepreciated, ct);
             var recalculatedAmount = FixedAssetImpairmentCalculator.CalculateNextDepreciationAmount(
                 asset.AcquisitionCost, asset.ResidualValue, alreadyDepreciated,
                 impairmentTotal, schedule.Count(item => item.Period >= command.PeriodStart),
