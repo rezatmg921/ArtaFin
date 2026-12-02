@@ -172,6 +172,13 @@ if (isParentCorrectionApplyCommand)
     Console.WriteLine("==============================");
     Console.WriteLine($"دفتر مالی: {applied.FinancialBookId}");
     Console.WriteLine($"تعداد اصلاحات اعمال‌شده: {applied.CorrectionsApplied}");
+    Console.WriteLine($"تعداد حساب‌های ردشده به دلیل داشتن سند ثبت‌شده: {applied.SkippedAccountCodes.Count}");
+    if (applied.SkippedAccountCodes.Count > 0)
+    {
+        Console.WriteLine("حساب‌های ردشده (برای حفظ سوابق تاریخی تغییر والد داده نشدند):");
+        foreach (var accountCode in applied.SkippedAccountCodes)
+            Console.WriteLine($"  {accountCode}");
+    }
     Console.WriteLine("برای اطمینان، فرمان account-hierarchy audit را اجرا کنید.");
     return 0;
 }
