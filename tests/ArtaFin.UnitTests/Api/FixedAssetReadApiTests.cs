@@ -36,7 +36,7 @@ public sealed class FixedAssetReadApiTests
         Assert.NotNull(payload);
         var item = Assert.Single(payload);
         Assert.Equal("Capitalized", item.EventType);
-        Assert.Equal(factory.Asset.CapitalizationJournalEntryId, item.JournalEntryId);
+        Assert.Equal(factory.Asset.CapitalizationJournalEntryId!.Value, item.JournalEntryId);
         Assert.Equal(factory.Asset.Id, factory.EventsHandler.LastQuery!.FixedAssetId);
     }
 
