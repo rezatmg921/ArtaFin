@@ -85,6 +85,22 @@ public sealed class PostFixedAssetImpairmentCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_BackdatedAssessmentIgnoresDepreciationPostedAfterAccountingDate()
+    {
+        var fixture = new Fixture();
+        fixture.DepreciationRepository.TotalAmounts.Enqueue(50m);
+        fixture.DepreciationRepository.TotalAmounts.Enqueue(50m);
+        fixture.DepreciationRepository.ThroughDateAmounts.Enqueue(20m);
+        fixture.DepreciationRepository.ThroughDateAmounts.Enqueue(20m);
+
+        await fixture.CreateHandler().Handle(
+            new PostFixedAssetImpairmentCommand(BookId, AssetId, 60m, new DateOnly(2026, 10, 31)),
+            CancellationToken.None);
+
+        Assert.Equal(20m, fixture.JournalRepository.AddedEntry!.Lines[0].Amount.Amount);
+    }
+
+    [Fact]
     public async Task Handle_WhenCarryingAmountChangesBeforeCommit_RejectsStaleAssessment()
     {
         var fixture = new Fixture();
@@ -244,12 +260,16 @@ public sealed class PostFixedAssetImpairmentCommandHandlerTests
     private sealed class FakeDepreciationRunRepository : IFixedAssetDepreciationRunRepository
     {
         public Queue<decimal> TotalAmounts { get; } = new();
+        public Queue<decimal> ThroughDateAmounts { get; } = new();
 
         public Task<FixedAssetDepreciationRun?> GetByPeriodAsync(Guid financialBookId, Guid fixedAssetId, DateOnly periodStart, CancellationToken cancellationToken) =>
             Task.FromResult<FixedAssetDepreciationRun?>(null);
 
         public Task<decimal> GetTotalPostedAmountAsync(Guid financialBookId, Guid fixedAssetId, CancellationToken cancellationToken) =>
             Task.FromResult(TotalAmounts.Count > 0 ? TotalAmounts.Dequeue() : 20m);
+
+        public Task<decimal> GetTotalPostedAmountThroughDateAsync(Guid financialBookId, Guid fixedAssetId, DateOnly throughDate, CancellationToken cancellationToken) =>
+            Task.FromResult(ThroughDateAmounts.Count > 0 ? ThroughDateAmounts.Dequeue() : 20m);
 
         public Task AddAsync(FixedAssetDepreciationRun run, CancellationToken cancellationToken) =>
             Task.CompletedTask;
