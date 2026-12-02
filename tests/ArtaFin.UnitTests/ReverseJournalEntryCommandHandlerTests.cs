@@ -56,6 +56,26 @@ public sealed class ReverseJournalEntryCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_WhenJournalEntryIsLinkedToFixedAssetEvent_RejectsWithoutWriting()
+    {
+        var original = CreateOriginal();
+        var journalRepository = new FakeJournalEntryRepository(original)
+        {
+            IsLinkedToFixedAssetEvent = true
+        };
+        var unitOfWork = new FakeUnitOfWork();
+        var handler = CreateHandler(OwnerId, journalRepository, unitOfWork);
+
+        await Assert.ThrowsAsync<JournalEntryLinkedToFixedAssetException>(() =>
+            handler.Handle(
+                new ReverseJournalEntryCommand(BookId, original.Id, "Reverse fixed asset posting"),
+                CancellationToken.None));
+
+        Assert.Null(journalRepository.AddedEntry);
+        Assert.Equal(0, unitOfWork.SaveChangesCalls);
+    }
+
+    [Fact]
     public async Task Handle_WhenUserIsNotOwnerOrAuthorizedMember_RejectsWithoutWriting()
     {
         var original = CreateOriginal();
@@ -160,6 +180,7 @@ public sealed class ReverseJournalEntryCommandHandlerTests
     private sealed class FakeJournalEntryRepository(JournalEntry original) : IJournalEntryRepository
     {
         public bool HasReversal { get; init; }
+        public bool IsLinkedToFixedAssetEvent { get; init; }
         public JournalEntry? AddedEntry { get; private set; }
 
         public Task<JournalEntry?> GetByIdAsync(Guid financialBookId, Guid journalEntryId, CancellationToken cancellationToken) =>
@@ -170,6 +191,10 @@ public sealed class ReverseJournalEntryCommandHandlerTests
 
         public Task<bool> HasReversalAsync(Guid financialBookId, Guid originalJournalEntryId, CancellationToken cancellationToken) =>
             Task.FromResult(HasReversal);
+
+        public Task<bool> IsLinkedToFixedAssetEventAsync(
+            Guid financialBookId, Guid journalEntryId, CancellationToken cancellationToken) =>
+            Task.FromResult(IsLinkedToFixedAssetEvent);
 
         public Task AddAsync(JournalEntry entry, CancellationToken cancellationToken)
         {
