@@ -9,8 +9,7 @@ public sealed class CreateFixedAssetDepreciationPolicyCommandHandler(
     ICurrentUser currentUser,
     IFinancialBookRepository financialBookRepository,
     IFixedAssetDepreciationPolicyRepository policyRepository,
-    IUnitOfWork unitOfWork,
-    TimeProvider timeProvider)
+    IUnitOfWork unitOfWork)
     : IRequestHandler<CreateFixedAssetDepreciationPolicyCommand, FixedAssetDepreciationPolicy>
 {
     public async Task<FixedAssetDepreciationPolicy> Handle(
