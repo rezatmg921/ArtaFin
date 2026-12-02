@@ -43,6 +43,16 @@ internal sealed class FixedAssetRepository(ArtaFinDbContext dbContext) : IFixedA
                            item.EventType == eventType)
             .SumAsync(item => item.Amount, cancellationToken);
 
+    public Task<decimal> GetTotalEventAmountThroughDateAsync(
+        Guid financialBookId, Guid fixedAssetId, FixedAssetEventType eventType,
+        DateOnly throughDate, CancellationToken cancellationToken) =>
+        dbContext.FixedAssetEvents.AsNoTracking()
+            .Where(item => item.FinancialBookId == financialBookId &&
+                           item.FixedAssetId == fixedAssetId &&
+                           item.EventType == eventType &&
+                           item.AccountingDate <= throughDate)
+            .SumAsync(item => item.Amount, cancellationToken);
+
     public Task<FixedAsset?> GetByIdAsync(Guid financialBookId, Guid assetId, CancellationToken cancellationToken) =>
         dbContext.FixedAssets.AsNoTracking().SingleOrDefaultAsync(
             asset => asset.FinancialBookId == financialBookId && asset.Id == assetId, cancellationToken);
