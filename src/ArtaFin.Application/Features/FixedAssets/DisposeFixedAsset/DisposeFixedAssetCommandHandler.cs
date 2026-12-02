@@ -68,12 +68,12 @@ public sealed class DisposeFixedAssetCommandHandler(
         if (accumulatedAccount.Type != AccountType.Asset || accumulatedAccount.NormalBalance != AccountNormalBalance.Credit)
             throw new DomainException("The accumulated-depreciation account must be a credit-normal Asset account.");
 
-        var postedDepreciation = await depreciationRunRepository.GetTotalPostedAmountAsync(
-            book.Id, asset.Id, cancellationToken);
-        var postedImpairment = await fixedAssetRepository.GetTotalEventAmountAsync(
-            book.Id, asset.Id, FixedAssetEventType.ImpairmentPosted, cancellationToken);
-        var reversedImpairment = await fixedAssetRepository.GetTotalEventAmountAsync(
-            book.Id, asset.Id, FixedAssetEventType.ImpairmentReversed, cancellationToken);
+        var postedDepreciation = await depreciationRunRepository.GetTotalPostedAmountThroughDateAsync(
+            book.Id, asset.Id, accountingDate, cancellationToken);
+        var postedImpairment = await fixedAssetRepository.GetTotalEventAmountThroughDateAsync(
+            book.Id, asset.Id, FixedAssetEventType.ImpairmentPosted, accountingDate, cancellationToken);
+        var reversedImpairment = await fixedAssetRepository.GetTotalEventAmountThroughDateAsync(
+            book.Id, asset.Id, FixedAssetEventType.ImpairmentReversed, accountingDate, cancellationToken);
         postedImpairment -= reversedImpairment;
         if (postedImpairment < 0m)
             throw new DomainException("Posted impairment reversals exceed recognized impairment.");
@@ -170,6 +170,17 @@ public sealed class DisposeFixedAssetCommandHandler(
                 postedJournalEntryId = duplicate.JournalEntryId;
                 return;
             }
+
+            var latestDepreciation = await depreciationRunRepository.GetTotalPostedAmountThroughDateAsync(
+                book.Id, asset.Id, accountingDate, ct);
+            var latestImpairment = await fixedAssetRepository.GetTotalEventAmountThroughDateAsync(
+                book.Id, asset.Id, FixedAssetEventType.ImpairmentPosted, accountingDate, ct);
+            var latestReversals = await fixedAssetRepository.GetTotalEventAmountThroughDateAsync(
+                book.Id, asset.Id, FixedAssetEventType.ImpairmentReversed, accountingDate, ct);
+            if (latestDepreciation != postedDepreciation ||
+                latestImpairment - latestReversals != postedImpairment)
+                throw new DomainException(
+                    "The asset carrying amount changed while disposing the asset. Retry the disposal.");
 
             await unitOfWork.EnsureAccountingDateIsOpenAsync(book.Id, accountingDate, ct);
             await unitOfWork.EnsureCanPostJournalEntriesAsync(
