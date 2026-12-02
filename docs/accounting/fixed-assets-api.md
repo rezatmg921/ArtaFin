@@ -56,6 +56,12 @@ Returns a page of register items and `hasMore`.
 
 Returns the asset detail, including account mappings, status, and capitalization reference; returns `404` when not found or inaccessible.
 
+### Lifecycle event history
+
+`GET /api/financial-books/{financialBookId}/fixed-assets/{fixedAssetId}/events`
+
+Returns the immutable lifecycle audit trail in accounting-date order, including event type, amount, journal-entry reference, actor, and correction link. Requires `Accounts.Read`.
+
 ### Edit draft metadata
 
 `PUT /api/financial-books/{financialBookId}/fixed-assets/{fixedAssetId}`
