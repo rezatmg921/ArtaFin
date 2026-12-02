@@ -60,6 +60,28 @@ public sealed class StandardChartParentCorrectionServiceTests
     }
 
     [Fact]
+    public async Task PlanAsync_FlagsProposalThatWouldCreateCycle()
+    {
+        var bookId = Guid.NewGuid();
+        var proposedParent = CreateAccount(bookId, "1100");
+        var child = CreateAccount(bookId, "1101");
+
+        // Existing relationship makes the catalog's proposed edge 1101 -> 1100 cyclic.
+        proposedParent.ChangeParent(child, [child.Id]);
+
+        var service = new StandardChartParentCorrectionService(
+            new FakeFinancialBookRepository(bookId),
+            new FakeAccountRepository(proposedParent, child));
+
+        var plan = await service.PlanAsync(bookId);
+
+        Assert.Contains(plan.ValidationIssues, issue =>
+            issue.AccountCode == "1101" &&
+            issue.Code == "ProposedParentWouldCreateCycle");
+        Assert.False(plan.IsValid);
+    }
+
+    [Fact]
     public async Task PlanAsync_RejectsUnknownFinancialBook()
     {
         var service = new StandardChartParentCorrectionService(
