@@ -77,6 +77,15 @@ public sealed class PostFixedAssetDepreciationCommandHandler(
         if (scheduledPeriod is null)
             throw new DomainException("The requested period is outside the fixed asset depreciation schedule.");
 
+        foreach (var priorPeriod in schedule.Where(item => item.Period < command.PeriodStart))
+        {
+            var priorRun = await runRepository.GetByPeriodAsync(
+                book.Id, asset.Id, priorPeriod.Period, cancellationToken);
+            if (priorRun is null)
+                throw new DomainException(
+                    "Depreciation periods must be posted in chronological order. Post every earlier scheduled period first.");
+        }
+
         // Impairment is allocated prospectively over the remaining scheduled periods.
         // Previously posted depreciation and impairment events remain immutable.
         var priorPeriodEnd = command.PeriodStart.AddDays(-1);
