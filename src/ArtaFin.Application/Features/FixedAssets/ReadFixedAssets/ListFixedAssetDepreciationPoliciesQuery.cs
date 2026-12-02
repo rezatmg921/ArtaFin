@@ -1,6 +1,7 @@
 using ArtaFin.Application.Abstractions.Persistence;
 using ArtaFin.Application.Abstractions.Security;
 using ArtaFin.Domain.Finance;
+using ArtaFin.Application.Features.Accounts.CreateAccount;
 using MediatR;
 
 namespace ArtaFin.Application.Features.FixedAssets.ReadFixedAssets;
