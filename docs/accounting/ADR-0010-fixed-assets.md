@@ -57,7 +57,7 @@ This ensures period close and asset posting serialize on the same book-level loc
 
 ### 5. Impairment is posted and allocated prospectively
 
-The initial impairment workflow uses the asset's existing accumulated-depreciation contra-asset account to present accumulated depreciation and impairment together. The impairment loss is posted to the asset's configured depreciation expense account; deployments should therefore configure that account as the appropriate combined depreciation/impairment expense control until dedicated impairment account mappings are introduced.
+Impairment uses dedicated, optional account mappings on each fixed asset: a debit-normal Expense account for impairment losses and a credit-normal contra-asset account for accumulated impairment. Both mappings must be configured together before an impairment can be posted. They must be distinct from the cost, depreciation, and each other. The schema keeps these mappings nullable for existing assets; assets without them remain usable for depreciation and disposal, but cannot receive a new impairment posting until configured.
 
 For an impairment assessment:
 - carrying amount = acquisition cost less posted depreciation and prior impairment events;
@@ -66,7 +66,7 @@ For an impairment assessment:
 - the impairment event and balanced journal entry commit atomically under the financial-book period lock;
 - one impairment event per asset per accounting date is idempotent;
 - future depreciation is recalculated prospectively over the remaining scheduled periods; previously posted runs remain unchanged;
-- disposal and reconciliation include impairment events in the accumulated contra-asset balance.
+- disposal clears accumulated depreciation and accumulated impairment through their respective contra-asset accounts; reconciliation reports both balances separately. Historical impairment postings created before this mapping change remain reconciled through the legacy combined account when no dedicated impairment account is configured.
 
 A reversal of impairment and revaluation remain separate workflows and are not implied by this initial posting capability.
 
