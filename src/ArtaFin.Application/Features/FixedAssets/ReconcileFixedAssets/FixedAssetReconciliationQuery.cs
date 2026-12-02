@@ -62,7 +62,7 @@ public sealed class FixedAssetReconciliationQueryHandler(
             return new FixedAssetReconciliationAssetRow(
                 asset.AssetId, asset.AssetNumber, asset.Name,
                 disposed ? FixedAssetStatus.Disposed.ToString() :
-                    depreciation >= asset.AcquisitionCost - asset.ResidualValue
+                    depreciation + impairment >= depreciableBase
                         ? FixedAssetStatus.FullyDepreciated.ToString()
                         : FixedAssetStatus.Active.ToString(),
                 asset.CapitalizationDate, asset.DisposalDate, cost, accumulated,
