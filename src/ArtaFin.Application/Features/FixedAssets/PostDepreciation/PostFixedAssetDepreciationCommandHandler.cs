@@ -58,9 +58,12 @@ public sealed class PostFixedAssetDepreciationCommandHandler(
 
         var currentAccountingDate = book.GetAccountingDate(now);
         var accountingDate = command.AccountingDate ?? currentAccountingDate;
-        if (accountingDate < command.PeriodStart || accountingDate > currentAccountingDate)
+        var periodEnd = command.PeriodStart.AddMonths(1).AddDays(-1);
+        if (accountingDate < command.PeriodStart ||
+            accountingDate > periodEnd ||
+            accountingDate > currentAccountingDate)
             throw new ArgumentException(
-                "Depreciation accounting date must be on or after the period start and cannot be in the future.",
+                "Depreciation accounting date must fall within the requested month and cannot be in the future.",
                 nameof(command.AccountingDate));
 
         var scheduleStart = new DateOnly(asset.InServiceDate.Year, asset.InServiceDate.Month, 1);
