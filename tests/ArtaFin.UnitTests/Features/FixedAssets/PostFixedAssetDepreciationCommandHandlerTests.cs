@@ -64,15 +64,16 @@ public sealed class PostFixedAssetDepreciationCommandHandlerTests
         fixture.Assets.ImpairmentThroughDate = 90m;
         fixture.Assets.ReversalTotal = 80m;
         fixture.Assets.ReversalThroughDate = 80m;
+        fixture.Assets.ReversalEffectiveDate = new DateOnly(2026, 3, 15);
 
         var result = await fixture.CreateHandler().Handle(
-            new PostFixedAssetDepreciationCommand(BookId, AssetId, new DateOnly(2026, 3, 1),
-                new DateOnly(2026, 3, 31)),
+            new PostFixedAssetDepreciationCommand(BookId, AssetId, new DateOnly(2026, 4, 1),
+                new DateOnly(2026, 4, 30)),
             CancellationToken.None);
 
         Assert.NotNull(result);
-        Assert.Equal(2.35m, fixture.Journal.Added!.Lines[0].Amount.Amount);
-        Assert.Equal(2.35m, fixture.Runs.AddedRun!.Amount);
+        Assert.Equal(2.42m, fixture.Journal.Added!.Lines[0].Amount.Amount);
+        Assert.Equal(2.42m, fixture.Runs.AddedRun!.Amount);
         Assert.Equal(1, fixture.UnitOfWork.SaveCalls);
     }
 
@@ -210,6 +211,7 @@ public sealed class PostFixedAssetDepreciationCommandHandlerTests
         public decimal ImpairmentThroughDate { get; set; }
         public decimal ReversalTotal { get; set; }
         public decimal ReversalThroughDate { get; set; }
+        public DateOnly ReversalEffectiveDate { get; set; } = DateOnly.MaxValue;
         public Task<bool> ExistsByAssetNumberAsync(Guid bookId, string number, CancellationToken ct) => Task.FromResult(false);
         public Task AddAsync(FixedAsset asset, CancellationToken ct) => Task.CompletedTask;
         public Task AddEventAsync(FixedAssetEvent value, CancellationToken ct) { AddedEvent = value; return Task.CompletedTask; }
@@ -220,7 +222,7 @@ public sealed class PostFixedAssetDepreciationCommandHandlerTests
                 type == FixedAssetEventType.ImpairmentReversed ? ReversalTotal : 0m);
         public Task<decimal> GetTotalEventAmountThroughDateAsync(Guid bookId, Guid assetId, FixedAssetEventType type, DateOnly date, CancellationToken ct) =>
             Task.FromResult(type == FixedAssetEventType.ImpairmentPosted ? ImpairmentThroughDate :
-                type == FixedAssetEventType.ImpairmentReversed ? ReversalThroughDate : 0m);
+                type == FixedAssetEventType.ImpairmentReversed && date >= ReversalEffectiveDate ? ReversalThroughDate : 0m);
         public Task<FixedAsset?> GetByIdAsync(Guid bookId, Guid id, CancellationToken ct) => Task.FromResult<FixedAsset?>(Asset);
         public Task<FixedAsset?> GetForUpdateAsync(Guid bookId, Guid id, CancellationToken ct) => Task.FromResult<FixedAsset?>(Asset);
         public Task<IReadOnlyList<FixedAsset>> ListAsync(Guid bookId, FixedAssetStatus? status, int skip, int take, CancellationToken ct) => Task.FromResult<IReadOnlyList<FixedAsset>>([]);
