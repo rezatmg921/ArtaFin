@@ -41,7 +41,6 @@ public static class FixedAssetImpairmentCalculator
         Currency currency,
         MidpointRounding rounding)
     {
-        ArgumentNullException.ThrowIfNull(currency);
         if (remainingPeriods <= 0)
             throw new ArgumentOutOfRangeException(nameof(remainingPeriods));
         if (postedDepreciation < 0m || impairmentEffectiveBeforePeriod < 0m)
