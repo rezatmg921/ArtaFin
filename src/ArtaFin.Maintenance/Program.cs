@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text;
 using ArtaFin.Application;
 using ArtaFin.Application.Features.FinancialBooks.CreateFinancialBook;
@@ -8,7 +9,11 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
-// Keep Persian account names readable in terminals that support UTF-8.
+// Configure both the .NET streams and the native Windows console code page.
+// The latter matters when this CLI is launched from a Windows console host.
+if (OperatingSystem.IsWindows())
+    WindowsConsoleEncoding.EnableUtf8();
+
 Console.InputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 Console.OutputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
@@ -217,4 +222,24 @@ static void PrintUsage()
     Console.WriteLine("  account-hierarchy plan-parent-corrections --book-id <GUID>");
     Console.WriteLine("  account-hierarchy audit --all");
     Console.WriteLine("  account-hierarchy audit --book-id <GUID>");
+}
+
+
+internal static class WindowsConsoleEncoding
+{
+    private const uint Utf8CodePage = 65001;
+
+    public static void EnableUtf8()
+    {
+        _ = SetConsoleCP(Utf8CodePage);
+        _ = SetConsoleOutputCP(Utf8CodePage);
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetConsoleCP(uint codePage);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetConsoleOutputCP(uint codePage);
 }
