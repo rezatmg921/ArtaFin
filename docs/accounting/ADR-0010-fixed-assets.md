@@ -68,7 +68,9 @@ For an impairment assessment:
 - future depreciation is recalculated prospectively over the remaining scheduled periods; previously posted runs remain unchanged;
 - disposal clears accumulated depreciation and accumulated impairment through their respective contra-asset accounts; reconciliation reports both balances separately. Historical impairment postings created before this mapping change remain reconciled through the legacy combined account when no dedicated impairment account is configured.
 
-A reversal of impairment and revaluation remain separate workflows and are not implied by this initial posting capability.
+Impairment reversal is supported as a separate, append-only workflow at
+`POST /api/financial-books/{financialBookId}/fixed-assets/{fixedAssetId}/impairment-reversal`.
+The reversal debits the accumulated-impairment contra-asset account and credits the impairment-expense account. The amount is limited to the lowest of (a) the recoverable-amount headroom over current carrying amount, (b) the carrying amount that would have existed had no impairment been recognized less current carrying amount, and (c) the remaining recognized impairment balance. The no-impairment carrying amount is reconstructed from the asset's original straight-line schedule and policy version; depreciation runs and impairment/reversal events are evaluated as of the reversal accounting date. Subsequent depreciation uses net impairment (impairment losses less reversals) prospectively. Disposal and reconciliation also use that net balance. Revaluation remains a separate workflow.
 
 ### 6. Preserve audit history
 
