@@ -1,4 +1,5 @@
 using ArtaFin.Application.Abstractions.Persistence;
+using ArtaFin.Application.Features.Accounts.AuditAccountHierarchy;
 
 namespace ArtaFin.Application.Features.FinancialBooks.CreateFinancialBook;
 
