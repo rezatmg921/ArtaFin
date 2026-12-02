@@ -17,6 +17,10 @@ if (OperatingSystem.IsWindows())
 Console.InputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 Console.OutputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
+// Package Manager Console captures child-process output through redirected streams.
+// Write the full UTF-8 report to disk in that case, and leave only an ASCII path on the host stream.
+using var reportOutput = MaintenanceReportOutput.Begin();
+
 var command = args.Length > 0 ? args[0] : "help";
 var operation = args.Length > 1 ? args[1] : string.Empty;
 var allBooks = args.Any(argument =>
@@ -242,4 +246,60 @@ internal static class WindowsConsoleEncoding
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetConsoleOutputCP(uint codePage);
+}
+
+
+internal sealed class MaintenanceReportOutput : IDisposable
+{
+    private readonly TextWriter? _originalOut;
+    private readonly TextWriter? _originalError;
+    private readonly StreamWriter? _reportWriter;
+    private readonly string? _reportPath;
+
+    private MaintenanceReportOutput()
+    {
+        if (!Console.IsOutputRedirected && !Console.IsErrorRedirected)
+            return;
+
+        _originalOut = Console.Out;
+        _originalError = Console.Error;
+
+        var directory = Path.Combine(
+            Environment.CurrentDirectory,
+            "artifacts",
+            "maintenance-reports");
+        Directory.CreateDirectory(directory);
+
+        _reportPath = Path.GetFullPath(Path.Combine(
+            directory,
+            $"maintenance-{DateTimeOffset.Now:yyyyMMdd-HHmmss-fff}.txt"));
+
+        _reportWriter = new StreamWriter(
+            new FileStream(_reportPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read),
+            new UTF8Encoding(encoderShouldEmitUTF8Identifier: false))
+        {
+            AutoFlush = true
+        };
+
+        Console.SetOut(_reportWriter);
+        Console.SetError(_reportWriter);
+    }
+
+    public static MaintenanceReportOutput Begin() => new();
+
+    public void Dispose()
+    {
+        if (_reportWriter is null)
+            return;
+
+        _reportWriter.Flush();
+        Console.SetOut(_originalOut!);
+        Console.SetError(_originalError!);
+        _reportWriter.Dispose();
+
+        // Keep this notification ASCII-only because redirected hosts such as PMC
+        // may decode the child process output using a legacy code page.
+        _originalOut!.WriteLine($"Persian report saved as UTF-8: {_reportPath}");
+        _originalOut.Flush();
+    }
 }
