@@ -5,6 +5,7 @@ using ArtaFin.Application.Features.FixedAssets.UpdateFixedAsset;
 using ArtaFin.Application.Features.FixedAssets.CreateDepreciationPolicy;
 using ArtaFin.Application.Features.FixedAssets.PostDepreciation;
 using ArtaFin.Application.Features.FixedAssets.DisposeFixedAsset;
+using ArtaFin.Application.Features.FixedAssets.ReconcileFixedAssets;
 using MediatR;
 using ArtaFin.Domain.Finance;
 
@@ -14,6 +15,15 @@ internal static class FixedAssetEndpoints
 {
     public static IEndpointRouteBuilder MapFixedAssetEndpoints(this IEndpointRouteBuilder endpoints)
     {
+        endpoints.MapGet("/api/financial-books/{financialBookId:guid}/fixed-assets/reconciliation", ReconcileAsync)
+            .WithName("GetFixedAssetReconciliation")
+            .WithTags("Fixed Assets")
+            .RequireAuthorization("Permission:Accounts.Read")
+            .Produces<FixedAssetReconciliationReport>()
+            .ProducesValidationProblem()
+            .Produces(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         endpoints.MapGet("/api/financial-books/{financialBookId:guid}/fixed-assets", ListAsync)
             .WithName("ListFixedAssets")
             .WithTags("Fixed Assets")
@@ -201,6 +211,18 @@ internal static class FixedAssetEndpoints
             request.Description, request.Location, request.Custodian), cancellationToken);
 
         return updated ? Results.NoContent() : Results.NotFound();
+    }
+
+    private static async Task<IResult> ReconcileAsync(
+        Guid financialBookId,
+        DateOnly asOfDate,
+        ISender sender,
+        CancellationToken cancellationToken)
+    {
+        if (asOfDate == default)
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["asOfDate"] = ["A valid as-of date is required."] });
+        var report = await sender.Send(new FixedAssetReconciliationQuery(financialBookId, asOfDate), cancellationToken);
+        return Results.Ok(report);
     }
 
     private static async Task<IResult> ListAsync(
