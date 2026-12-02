@@ -132,7 +132,7 @@ public sealed class FixedAssetReadApiTests
                 services.RemoveAll<IRequestHandler<ListFixedAssetEventsQuery, IReadOnlyList<FixedAssetEvent>>>();
                 services.AddSingleton<IRequestHandler<ListFixedAssetsQuery, FixedAssetPage>>(ListHandler);
                 services.AddSingleton<IRequestHandler<GetFixedAssetQuery, FixedAsset?>>(GetHandler);
-                services.AddSingleton<IRequestHandler<ListFixedAssetEventsQuery, IReadOnlyList<FixedAssetEvent>?>>(EventsHandler);
+                services.AddSingleton<IRequestHandler<ListFixedAssetEventsQuery, IReadOnlyList<FixedAssetEvent>>(EventsHandler);
             });
         }
 
@@ -157,14 +157,17 @@ public sealed class FixedAssetReadApiTests
         }
     }
 
-    private sealed class StubEventsHandler : IRequestHandler<ListFixedAssetEventsQuery, IReadOnlyList<FixedAssetEvent>?>
+    private sealed class StubEventsHandler(FixedAsset asset) : IRequestHandler<ListFixedAssetEventsQuery, IReadOnlyList<FixedAssetEvent>>
     {
         public ListFixedAssetEventsQuery? LastQuery { get; private set; }
         public Task<IReadOnlyList<FixedAssetEvent>> Handle(
             ListFixedAssetEventsQuery request, CancellationToken cancellationToken)
         {
             LastQuery = request;
-            return Task.FromResult<IReadOnlyList<FixedAssetEvent>>([]);
+            var item = FixedAssetEvent.Create(Guid.NewGuid(), asset, FixedAssetEventType.Capitalized,
+                new DateOnly(2026, 1, 1), asset.AcquisitionCost, asset.CapitalizationJournalEntryId!.Value,
+                Guid.NewGuid(), new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+            return Task.FromResult<IReadOnlyList<FixedAssetEvent>>([item]);
         }
     }
 
