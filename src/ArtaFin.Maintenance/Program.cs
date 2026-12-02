@@ -9,6 +9,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 // Keep Persian account names readable in terminals that support UTF-8.
+Console.InputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 Console.OutputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
 var command = args.Length > 0 ? args[0] : "help";
@@ -117,7 +118,7 @@ if (isParentCorrectionPlanCommand)
 
     foreach (var item in plan.Suggestions)
     {
-        var currentParent = item.CurrentParentCode ?? 
+        var currentParent = item.CurrentParentCode ??
             (item.CurrentParentAccountId is null ? "بدون والد" : $"والد ناموجود ({item.CurrentParentAccountId})");
         Console.WriteLine(
             $"  دفتر: {item.FinancialBookId} | حساب: {item.AccountCode} - {item.AccountName}");
