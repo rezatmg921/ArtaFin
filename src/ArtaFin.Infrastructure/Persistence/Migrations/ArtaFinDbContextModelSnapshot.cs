@@ -149,6 +149,27 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                     });
                 });
 
+            modelBuilder.Entity("ArtaFin.Domain.Finance.FixedAssetDepreciationPolicy", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uniqueidentifier");
+                    b.Property<DateOnly>("EffectiveFrom").HasColumnType("date");
+                    b.Property<Guid>("FinancialBookId").HasColumnType("uniqueidentifier");
+                    b.Property<int>("Rounding").HasColumnType("int");
+                    b.Property<byte>("StartConvention").HasColumnType("tinyint");
+                    b.Property<int>("Version").HasColumnType("int");
+                    b.HasKey("Id");
+                    b.HasIndex("FinancialBookId", "EffectiveFrom", "Version")
+                        .HasDatabaseName("IX_FixedAssetDepreciationPolicies_Book_EffectiveFrom");
+                    b.HasIndex("FinancialBookId", "Version").IsUnique()
+                        .HasDatabaseName("UX_FixedAssetDepreciationPolicies_Book_Version");
+                    b.ToTable("FixedAssetDepreciationPolicies", null, t =>
+                    {
+                        t.HasCheckConstraint("CK_FixedAssetDepreciationPolicies_Version_Positive", "[Version] > 0");
+                        t.HasCheckConstraint("CK_FixedAssetDepreciationPolicies_StartConvention_Valid", "[StartConvention] IN (1, 2)");
+                        t.HasCheckConstraint("CK_FixedAssetDepreciationPolicies_Rounding_Valid", "[Rounding] BETWEEN 0 AND 4");
+                    });
+                });
+
             modelBuilder.Entity("ArtaFin.Domain.Finance.Account", b =>
                 {
                     b.Property<Guid>("Id")
@@ -888,6 +909,12 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                         .HasForeignKey("FinancialBookId", "FixedAssetId").HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired();
                     b.HasOne("ArtaFin.Domain.Finance.FixedAssetEvent", null).WithMany()
                         .HasForeignKey("CorrectsEventId").OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("ArtaFin.Domain.Finance.FixedAssetDepreciationPolicy", b =>
+                {
+                    b.HasOne("ArtaFin.Domain.Finance.FinancialBook", null).WithMany()
+                        .HasForeignKey("FinancialBookId").OnDelete(DeleteBehavior.Restrict).IsRequired();
                 });
 
             modelBuilder.Entity("ArtaFin.Domain.Finance.JournalEntry", b =>
