@@ -83,6 +83,31 @@ public sealed class FixedAssetTests
             impairmentExpenseAccountId: ImpairmentExpenseAccountId));
     }
 
+
+    [Fact]
+    public void ConfigureImpairmentAccounts_AllowsExistingCapitalizedAssetWithoutImpairment()
+    {
+        var asset = CreateAsset();
+        asset.Capitalize(Guid.NewGuid(), Now.AddMinutes(1));
+
+        asset.ConfigureImpairmentAccounts(ImpairmentReserveAccountId, ImpairmentExpenseAccountId);
+
+        Assert.Equal(ImpairmentReserveAccountId, asset.AccumulatedImpairmentAccountId);
+        Assert.Equal(ImpairmentExpenseAccountId, asset.ImpairmentExpenseAccountId);
+        Assert.Equal(FixedAssetStatus.Active, asset.Status);
+    }
+
+    [Fact]
+    public void ConfigureImpairmentAccounts_RejectsDisposedAsset()
+    {
+        var asset = CreateAsset();
+        asset.Capitalize(Guid.NewGuid(), Now.AddMinutes(1));
+        asset.MarkDisposed();
+
+        Assert.Throws<DomainException>(() =>
+            asset.ConfigureImpairmentAccounts(ImpairmentReserveAccountId, ImpairmentExpenseAccountId));
+    }
+
     [Fact]
     public void UpdateDraftMetadata_ChangesOnlyDraftMetadata()
     {
