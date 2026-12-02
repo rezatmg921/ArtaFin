@@ -3,6 +3,7 @@ using ArtaFin.Application.Features.FixedAssets.CapitalizeFixedAsset;
 using ArtaFin.Application.Features.FixedAssets.ReadFixedAssets;
 using ArtaFin.Application.Features.FixedAssets.UpdateFixedAsset;
 using ArtaFin.Application.Features.FixedAssets.CreateDepreciationPolicy;
+using ArtaFin.Application.Features.FixedAssets.PostDepreciation;
 using MediatR;
 using ArtaFin.Domain.Finance;
 
@@ -60,6 +61,17 @@ internal static class FixedAssetEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
+        endpoints.MapPost("/api/financial-books/{financialBookId:guid}/fixed-assets/{fixedAssetId:guid}/depreciation-runs", PostDepreciationAsync)
+            .WithName("PostFixedAssetDepreciation")
+            .WithTags("Fixed Assets")
+            .RequireAuthorization("Permission:Transactions.Create")
+            .Produces<FixedAssetDepreciationPostedResponse>()
+            .ProducesValidationProblem()
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
         endpoints.MapPost("/api/financial-books/{financialBookId:guid}/fixed-assets", CreateAsync)
             .WithName("CreateFixedAsset")
             .WithTags("Fixed Assets")
@@ -101,6 +113,28 @@ internal static class FixedAssetEndpoints
             new FixedAssetDepreciationPolicyResponse(
                 policy.Id, policy.FinancialBookId, policy.Version, policy.EffectiveFrom,
                 policy.StartConvention.ToString(), policy.Rounding.ToString()));
+    }
+
+    private static async Task<IResult> PostDepreciationAsync(
+        Guid financialBookId,
+        Guid fixedAssetId,
+        PostFixedAssetDepreciationRequest request,
+        ISender sender,
+        CancellationToken cancellationToken)
+    {
+        if (request.PeriodStart == default || request.PeriodStart.Day != 1)
+            return Results.ValidationProblem(new Dictionary<string, string[]> {
+                ["periodStart"] = ["Period start must be the first day of a month."]
+            });
+
+        var journalEntryId = await sender.Send(new PostFixedAssetDepreciationCommand(
+            financialBookId, fixedAssetId, request.PeriodStart, request.AccountingDate),
+            cancellationToken);
+        if (!journalEntryId.HasValue)
+            return Results.NotFound();
+
+        return Results.Ok(new FixedAssetDepreciationPostedResponse(
+            fixedAssetId, request.PeriodStart, journalEntryId.Value));
     }
 
     private static async Task<IResult> UpdateDraftAsync(
@@ -317,3 +351,9 @@ internal sealed record CreateFixedAssetDepreciationPolicyRequest(
 internal sealed record FixedAssetDepreciationPolicyResponse(
     Guid Id, Guid FinancialBookId, int Version, DateOnly EffectiveFrom,
     string StartConvention, string Rounding);
+
+internal sealed record PostFixedAssetDepreciationRequest(
+    DateOnly PeriodStart, DateOnly? AccountingDate = null);
+
+internal sealed record FixedAssetDepreciationPostedResponse(
+    Guid FixedAssetId, DateOnly PeriodStart, Guid JournalEntryId);
