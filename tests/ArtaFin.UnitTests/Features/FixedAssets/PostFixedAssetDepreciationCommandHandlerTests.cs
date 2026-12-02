@@ -94,6 +94,8 @@ public sealed class PostFixedAssetDepreciationCommandHandlerTests
         Assert.Null(fixture.Runs.AddedRun);
         Assert.Null(fixture.Assets.AddedEvent);
         Assert.Equal(0, fixture.UnitOfWork.SaveCalls);
+        Assert.Equal(1, fixture.UnitOfWork.TransactionCalls);
+        Assert.Equal(1, fixture.UnitOfWork.PeriodLockCalls);
     }
 
     [Fact]
