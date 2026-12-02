@@ -62,8 +62,7 @@ public sealed class PostFixedAssetImpairmentCommandHandler(
 
         var postedDepreciation = await depreciationRunRepository.GetTotalPostedAmountAsync(
             book.Id, asset.Id, cancellationToken);
-        var postedImpairment = await fixedAssetRepository.GetTotalEventAmountAsync(
-            book.Id, asset.Id, FixedAssetEventType.ImpairmentPosted, cancellationToken);
+        var postedImpairment = await GetNetImpairmentAsync(book.Id, asset.Id, cancellationToken);
         var impairmentLoss = FixedAssetImpairmentCalculator.CalculateLoss(
             asset.AcquisitionCost, asset.ResidualValue, postedDepreciation,
             postedImpairment, command.RecoverableAmount);
@@ -112,8 +111,7 @@ public sealed class PostFixedAssetImpairmentCommandHandler(
 
             var latestDepreciation = await depreciationRunRepository.GetTotalPostedAmountAsync(
                 book.Id, asset.Id, ct);
-            var latestImpairment = await fixedAssetRepository.GetTotalEventAmountAsync(
-                book.Id, asset.Id, FixedAssetEventType.ImpairmentPosted, ct);
+            var latestImpairment = await GetNetImpairmentAsync(book.Id, asset.Id, ct);
             var recalculatedLoss = FixedAssetImpairmentCalculator.CalculateLoss(
                 asset.AcquisitionCost, asset.ResidualValue, latestDepreciation,
                 latestImpairment, command.RecoverableAmount);
@@ -133,5 +131,18 @@ public sealed class PostFixedAssetImpairmentCommandHandler(
         }, cancellationToken);
 
         return postedJournalEntryId;
+    }
+
+    private async Task<decimal> GetNetImpairmentAsync(
+        Guid financialBookId, Guid fixedAssetId, CancellationToken cancellationToken)
+    {
+        var posted = await fixedAssetRepository.GetTotalEventAmountAsync(
+            financialBookId, fixedAssetId, FixedAssetEventType.ImpairmentPosted, cancellationToken);
+        var reversed = await fixedAssetRepository.GetTotalEventAmountAsync(
+            financialBookId, fixedAssetId, FixedAssetEventType.ImpairmentReversed, cancellationToken);
+        var net = posted - reversed;
+        if (net < 0m)
+            throw new DomainException("Posted impairment reversals exceed recognized impairment.");
+        return net;
     }
 }
