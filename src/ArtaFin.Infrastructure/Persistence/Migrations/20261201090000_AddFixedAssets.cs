@@ -121,8 +121,6 @@ public sealed class AddFixedAssets : Migration
             new[] { "FinancialBookId", "FixedAssetId", "AccountingDate" });
         migrationBuilder.CreateIndex("UX_FixedAssetEvents_JournalEntry_Asset", "FixedAssetEvents",
             new[] { "JournalEntryId", "FixedAssetId" }, unique: true);
-        migrationBuilder.CreateIndex("UX_FixedAssetEvents_Book_Asset_Disposal", "FixedAssetEvents",
-            new[] { "FinancialBookId", "FixedAssetId" }, unique: true, filter: "[EventType] = 5");
     }
 
     protected override void Down(MigrationBuilder migrationBuilder)
