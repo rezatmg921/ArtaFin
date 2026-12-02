@@ -154,7 +154,7 @@ public sealed class FixedAssetPostingApiTests
                 services.UseTestPermissionAuthorization();
                 services.RemoveAll<IRequestHandler<PostFixedAssetDepreciationCommand, Guid?>>();
                 services.RemoveAll<IRequestHandler<DisposeFixedAssetCommand, Guid?>>();
-                services.RemoveAll<IRequestHandler<ListFixedAssetDepreciationRunsQuery, IReadOnlyList<FixedAssetDepreciationRun>>>();
+                services.RemoveAll<IRequestHandler<ListFixedAssetDepreciationRunsQuery, IReadOnlyList<FixedAssetDepreciationRun>?>>();
                 services.AddSingleton<IRequestHandler<PostFixedAssetDepreciationCommand, Guid?>>(Depreciation);
                 services.AddSingleton<IRequestHandler<DisposeFixedAssetCommand, Guid?>>(Disposal);
                 services.AddSingleton<IRequestHandler<ListFixedAssetDepreciationRunsQuery, IReadOnlyList<FixedAssetDepreciationRun>>>(RunList);
@@ -196,7 +196,7 @@ public sealed class FixedAssetPostingApiTests
     private sealed class StubRunListHandler : IRequestHandler<ListFixedAssetDepreciationRunsQuery, IReadOnlyList<FixedAssetDepreciationRun>>
     {
         public ListFixedAssetDepreciationRunsQuery? LastQuery { get; private set; }
-        public Task<IReadOnlyList<FixedAssetDepreciationRun>> Handle(
+        public Task<IReadOnlyList<FixedAssetDepreciationRun>?> Handle(
             ListFixedAssetDepreciationRunsQuery request, CancellationToken cancellationToken)
         {
             LastQuery = request;
