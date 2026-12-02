@@ -73,11 +73,11 @@ public sealed class DisposeFixedAssetCommandHandler(
         var postedImpairment = await fixedAssetRepository.GetTotalEventAmountAsync(
             book.Id, asset.Id, FixedAssetEventType.ImpairmentPosted, cancellationToken);
         Account? impairmentReserveAccount = null;
-        if (postedImpairment > 0m)
+        var hasDedicatedImpairmentAccount = asset.AccumulatedImpairmentAccountId.HasValue;
+        if (postedImpairment > 0m && hasDedicatedImpairmentAccount)
         {
-            if (asset.AccumulatedImpairmentAccountId is not Guid impairmentReserveId)
-                throw new DomainException("A dedicated accumulated-impairment account must be configured before disposing an impaired asset.");
-            impairmentReserveAccount = await GetRequiredAccount(book.Id, impairmentReserveId, cancellationToken);
+            impairmentReserveAccount = await GetRequiredAccount(
+                book.Id, asset.AccumulatedImpairmentAccountId!.Value, cancellationToken);
             if (impairmentReserveAccount.Type != AccountType.Asset ||
                 impairmentReserveAccount.NormalBalance != AccountNormalBalance.Credit)
                 throw new DomainException("The accumulated-impairment account must be a credit-normal Asset account.");
@@ -122,10 +122,13 @@ public sealed class DisposeFixedAssetCommandHandler(
         }
 
         var lines = new List<JournalLine>();
-        if (postedDepreciation > 0m)
+        var legacyCombinedContraBalance = hasDedicatedImpairmentAccount
+            ? postedDepreciation
+            : postedDepreciation + postedImpairment;
+        if (legacyCombinedContraBalance > 0m)
             lines.Add(new JournalLine(accumulatedAccount.Id, PostingSide.Debit,
-                new Money(postedDepreciation, asset.Currency)));
-        if (postedImpairment > 0m)
+                new Money(legacyCombinedContraBalance, asset.Currency)));
+        if (postedImpairment > 0m && hasDedicatedImpairmentAccount)
             lines.Add(new JournalLine(impairmentReserveAccount!.Id, PostingSide.Debit,
                 new Money(postedImpairment, asset.Currency)));
         if (command.ProceedsAmount > 0m)
