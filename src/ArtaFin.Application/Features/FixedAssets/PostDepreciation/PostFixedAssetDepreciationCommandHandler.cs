@@ -82,8 +82,8 @@ public sealed class PostFixedAssetDepreciationCommandHandler(
         var alreadyDepreciated = await runRepository.GetTotalPostedAmountAsync(
             book.Id, asset.Id, cancellationToken);
         var priorPeriodEnd = command.PeriodStart.AddDays(-1);
-        var alreadyImpaired = await fixedAssetRepository.GetTotalEventAmountThroughDateAsync(
-            book.Id, asset.Id, FixedAssetEventType.ImpairmentPosted, priorPeriodEnd, cancellationToken);
+        var alreadyImpaired = await GetNetImpairmentThroughDateAsync(
+            book.Id, asset.Id, priorPeriodEnd, cancellationToken);
         var remainingPeriods = schedule.Count(item => item.Period >= command.PeriodStart);
         var currency = Currency.FromCode(asset.Currency);
         var nextDepreciationAmount = FixedAssetImpairmentCalculator.CalculateNextDepreciationAmount(
@@ -142,9 +142,8 @@ public sealed class PostFixedAssetDepreciationCommandHandler(
 
             var alreadyDepreciated = await runRepository.GetTotalPostedAmountAsync(
                 book.Id, asset.Id, ct);
-            var impairmentTotal = await fixedAssetRepository.GetTotalEventAmountThroughDateAsync(
-                book.Id, asset.Id, FixedAssetEventType.ImpairmentPosted,
-                command.PeriodStart.AddDays(-1), ct);
+            var impairmentTotal = await GetNetImpairmentThroughDateAsync(
+                book.Id, asset.Id, command.PeriodStart.AddDays(-1), ct);
             var recalculatedAmount = FixedAssetImpairmentCalculator.CalculateNextDepreciationAmount(
                 asset.AcquisitionCost, asset.ResidualValue, alreadyDepreciated,
                 impairmentTotal, schedule.Count(item => item.Period >= command.PeriodStart),
@@ -173,5 +172,18 @@ public sealed class PostFixedAssetDepreciationCommandHandler(
         }, cancellationToken);
 
         return postedJournalEntryId;
+    }
+
+    private async Task<decimal> GetNetImpairmentThroughDateAsync(
+        Guid financialBookId, Guid fixedAssetId, DateOnly throughDate, CancellationToken cancellationToken)
+    {
+        var posted = await fixedAssetRepository.GetTotalEventAmountThroughDateAsync(
+            financialBookId, fixedAssetId, FixedAssetEventType.ImpairmentPosted, throughDate, cancellationToken);
+        var reversed = await fixedAssetRepository.GetTotalEventAmountThroughDateAsync(
+            financialBookId, fixedAssetId, FixedAssetEventType.ImpairmentReversed, throughDate, cancellationToken);
+        var net = posted - reversed;
+        if (net < 0m)
+            throw new DomainException("Posted impairment reversals exceed recognized impairment.");
+        return net;
     }
 }
