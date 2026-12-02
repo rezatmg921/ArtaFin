@@ -52,7 +52,7 @@ public sealed class FixedAssetReconciliationQueryHandler(
         {
             var disposed = asset.DisposalDate.HasValue;
             var depreciation = Math.Min(asset.PostedDepreciation,
-                Math.Max(0m, asset.AcquisitionCost));
+                Math.Max(0m, asset.AcquisitionCost - asset.ResidualValue));
             var cost = disposed ? 0m : asset.AcquisitionCost;
             var accumulated = disposed ? 0m : depreciation;
             return new FixedAssetReconciliationAssetRow(
@@ -74,7 +74,7 @@ public sealed class FixedAssetReconciliationQueryHandler(
         foreach (var accountId in accumulatedAccountIds)
         {
             var subledger = data.Assets.Where(asset => asset.AccumulatedDepreciationAccountId == accountId && !asset.DisposalDate.HasValue)
-                .Sum(asset => Math.Min(asset.PostedDepreciation, asset.AcquisitionCost));
+                .Sum(asset => Math.Min(asset.PostedDepreciation, asset.AcquisitionCost - asset.ResidualValue));
             AddAccountRow(accountId, "AccumulatedDepreciation", subledger, AccountNormalBalance.Credit);
         }
 
