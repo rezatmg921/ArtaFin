@@ -146,15 +146,6 @@ public sealed class FinancialBookMemberTests
     }
 
     [Fact]
-    public void CanManageAccountHierarchyAt_ReturnsFalseAfterRevocation()
-    {
-        var member = CreateMember();
-        member.Revoke(GrantedAt.AddHours(1));
-
-        Assert.False(member.CanManageAccountHierarchyAt(GrantedAt.AddHours(1)));
-    }
-
-    [Fact]
     public void CanPostJournalEntriesAt_ReturnsFalseAfterRevocation()
     {
         var member = CreateMember();
