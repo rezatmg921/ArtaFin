@@ -388,13 +388,13 @@ internal static class FixedAssetEndpoints
 
     private static async Task<IResult> ReconcileAsync(
         Guid financialBookId,
-        DateOnly asOfDate,
+        DateOnly? asOfDate,
         ISender sender,
         CancellationToken cancellationToken)
     {
-        if (asOfDate == default)
+        if (!asOfDate.HasValue || asOfDate.Value == default)
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["asOfDate"] = ["A valid as-of date is required."] });
-        var report = await sender.Send(new FixedAssetReconciliationQuery(financialBookId, asOfDate), cancellationToken);
+        var report = await sender.Send(new FixedAssetReconciliationQuery(financialBookId, asOfDate.Value), cancellationToken);
         return Results.Ok(report);
     }
 
