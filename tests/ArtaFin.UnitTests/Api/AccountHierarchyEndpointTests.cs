@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using ArtaFin.Api.Security;
 using ArtaFin.Application.Features.Accounts.GetAccountHierarchy;
+using ArtaFin.Application.Features.Accounts.ChangeAccountParent;
 using ArtaFin.Application.Features.Accounts.GetAccountHierarchyChanges;
 using MediatR;
 using Microsoft.AspNetCore.Authentication;
@@ -121,6 +122,60 @@ public sealed class AccountHierarchyEndpointTests
         Assert.Equal("Detach account", change.GetProperty("reason").GetString());
     }
 
+
+    [Fact]
+    public async Task ChangeParent_WithoutAuthentication_ReturnsUnauthorized()
+    {
+        await using var factory = new AccountHierarchyApiFactory();
+        using var client = factory.CreateClient();
+        var response = await client.PutAsJsonAsync(
+            $"/api/financial-books/{BookId}/accounts/{ChildId}/parent",
+            new { parentAccountId = RootId, reason = "Reorganize accounts" });
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ChangeParent_WithoutUpdatePermission_ReturnsForbidden()
+    {
+        await using var factory = new AccountHierarchyApiFactory();
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("Authorization", "Test");
+        var response = await client.PutAsJsonAsync(
+            $"/api/financial-books/{BookId}/accounts/{ChildId}/parent",
+            new { parentAccountId = RootId, reason = "Reorganize accounts" });
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("00000000-0000-0000-0000-000000000000", "Valid reason")]
+    [InlineData("22222222-2222-2222-2222-222222222222", " ")]
+    public async Task ChangeParent_WithInvalidRequest_ReturnsBadRequest(string parentId, string reason)
+    {
+        await using var factory = new AccountHierarchyApiFactory();
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("Authorization", "Test");
+        client.DefaultRequestHeaders.Add("X-Test-Permission", "Accounts.Update");
+        var response = await client.PutAsJsonAsync(
+            $"/api/financial-books/{BookId}/accounts/{ChildId}/parent",
+            new { parentAccountId = Guid.Parse(parentId), reason });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.NotEmpty(document.RootElement.GetProperty("errors").EnumerateObject());
+    }
+
+    [Fact]
+    public async Task ChangeParent_WithUpdatePermission_ReturnsNoContent()
+    {
+        await using var factory = new AccountHierarchyApiFactory();
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("Authorization", "Test");
+        client.DefaultRequestHeaders.Add("X-Test-Permission", "Accounts.Update");
+        var response = await client.PutAsJsonAsync(
+            $"/api/financial-books/{BookId}/accounts/{ChildId}/parent",
+            new { parentAccountId = RootId, reason = "Reorganize accounts" });
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+    }
+
     private sealed class AccountHierarchyApiFactory : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -156,6 +211,7 @@ public sealed class AccountHierarchyEndpointTests
                 services.AddTransient<IRequestHandler<
                     GetAccountHierarchyQuery,
                     IReadOnlyList<AccountHierarchyNode>>, StubGetAccountHierarchyHandler>();
+                services.AddTransient<IRequestHandler<ChangeAccountParentCommand, bool>, StubChangeAccountParentHandler>();
                 services.AddTransient<IRequestHandler<
                     GetAccountHierarchyChangesQuery,
                     IReadOnlyList<AccountHierarchyChangeResponse>?>, StubGetAccountHierarchyChangesHandler>();
@@ -242,6 +298,13 @@ public sealed class AccountHierarchyEndpointTests
                 string.Equals(claim.Value, permissionCode, StringComparison.Ordinal));
     }
 
+
+    private sealed class StubChangeAccountParentHandler
+        : IRequestHandler<ChangeAccountParentCommand, bool>
+    {
+        public Task<bool> Handle(ChangeAccountParentCommand request, CancellationToken cancellationToken) =>
+            Task.FromResult(true);
+    }
 
     private sealed class StubGetAccountHierarchyChangesHandler
         : IRequestHandler<GetAccountHierarchyChangesQuery, IReadOnlyList<AccountHierarchyChangeResponse>?>
