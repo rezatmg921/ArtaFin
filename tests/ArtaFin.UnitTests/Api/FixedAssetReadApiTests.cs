@@ -34,7 +34,9 @@ public sealed class FixedAssetReadApiTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var payload = await response.Content.ReadFromJsonAsync<EventResponse[]>();
         Assert.NotNull(payload);
-        Assert.Empty(payload);
+        var item = Assert.Single(payload);
+        Assert.Equal("Capitalized", item.EventType);
+        Assert.Equal(factory.Asset.CapitalizationJournalEntryId, item.JournalEntryId);
         Assert.Equal(factory.Asset.Id, factory.EventsHandler.LastQuery!.FixedAssetId);
     }
 
@@ -100,12 +102,13 @@ public sealed class FixedAssetReadApiTests
         public bool ReturnNullForGet { get; set; }
         public StubListHandler ListHandler { get; }
         public StubGetHandler GetHandler { get; }
-        public StubEventsHandler EventsHandler { get; } = new();
+        public StubEventsHandler EventsHandler { get; }
 
         public ApiFactory()
         {
             ListHandler = new StubListHandler(Asset);
             GetHandler = new StubGetHandler(Asset, () => ReturnNullForGet);
+            EventsHandler = new StubEventsHandler(Asset);
         }
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
