@@ -170,6 +170,33 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                     });
                 });
 
+            modelBuilder.Entity("ArtaFin.Domain.Finance.FixedAssetDepreciationRun", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uniqueidentifier");
+                    b.Property<decimal>("Amount").HasPrecision(18, 2).HasColumnType("decimal(18,2)");
+                    b.Property<DateOnly>("AccountingDate").HasColumnType("date");
+                    b.Property<string>("Currency").IsRequired().IsFixedLength().IsUnicode(false).HasMaxLength(3).HasColumnType("char(3)");
+                    b.Property<Guid>("FinancialBookId").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("FixedAssetId").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("JournalEntryId").HasColumnType("uniqueidentifier");
+                    b.Property<DateOnly>("PeriodStart").HasColumnType("date");
+                    b.Property<Guid>("PerformedByUserId").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("PolicyId").HasColumnType("uniqueidentifier");
+                    b.Property<int>("PolicyVersion").HasColumnType("int");
+                    b.Property<DateTimeOffset>("PostedAt").HasColumnType("datetimeoffset(7)");
+                    b.HasKey("Id");
+                    b.HasIndex("PolicyId");
+                    b.HasIndex("FinancialBookId", "FixedAssetId", "PeriodStart").IsUnique()
+                        .HasDatabaseName("UX_FixedAssetDepreciationRuns_Book_Asset_Period");
+                    b.HasIndex("JournalEntryId", "FixedAssetId").IsUnique()
+                        .HasDatabaseName("UX_FixedAssetDepreciationRuns_JournalEntry_Asset");
+                    b.ToTable("FixedAssetDepreciationRuns", null, t =>
+                    {
+                        t.HasCheckConstraint("CK_FixedAssetDepreciationRuns_Amount_Positive", "[Amount] > 0");
+                        t.HasCheckConstraint("CK_FixedAssetDepreciationRuns_PolicyVersion_Positive", "[PolicyVersion] > 0");
+                    });
+                });
+
             modelBuilder.Entity("ArtaFin.Domain.Finance.Account", b =>
                 {
                     b.Property<Guid>("Id")
@@ -915,6 +942,18 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                 {
                     b.HasOne("ArtaFin.Domain.Finance.FinancialBook", null).WithMany()
                         .HasForeignKey("FinancialBookId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                });
+
+            modelBuilder.Entity("ArtaFin.Domain.Finance.FixedAssetDepreciationRun", b =>
+                {
+                    b.HasOne("ArtaFin.Domain.Finance.FixedAsset", null).WithMany()
+                        .HasForeignKey("FinancialBookId", "FixedAssetId")
+                        .HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                    b.HasOne("ArtaFin.Domain.Finance.FixedAssetDepreciationPolicy", null).WithMany()
+                        .HasForeignKey("PolicyId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                    b.HasOne("ArtaFin.Domain.Finance.JournalEntry", null).WithMany()
+                        .HasForeignKey("FinancialBookId", "JournalEntryId")
+                        .HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired();
                 });
 
             modelBuilder.Entity("ArtaFin.Domain.Finance.JournalEntry", b =>
