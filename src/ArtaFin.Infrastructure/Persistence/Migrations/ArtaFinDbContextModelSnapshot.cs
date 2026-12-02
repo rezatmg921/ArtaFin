@@ -95,6 +95,8 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("CostAccountId").HasColumnType("uniqueidentifier");
                     b.Property<string>("Description").HasMaxLength(500).HasColumnType("nvarchar(500)");
                     b.Property<Guid?>("DisposalGainLossAccountId").HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("AccumulatedImpairmentAccountId").HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("ImpairmentExpenseAccountId").HasColumnType("uniqueidentifier");
                     b.Property<Guid>("DepreciationExpenseAccountId").HasColumnType("uniqueidentifier");
                     b.Property<Guid>("AccumulatedDepreciationAccountId").HasColumnType("uniqueidentifier");
                     b.Property<Guid>("FinancialBookId").HasColumnType("uniqueidentifier");
@@ -111,6 +113,8 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                     b.HasIndex("FinancialBookId", "AccumulatedDepreciationAccountId");
                     b.HasIndex("FinancialBookId", "DepreciationExpenseAccountId");
                     b.HasIndex("FinancialBookId", "DisposalGainLossAccountId");
+                    b.HasIndex("FinancialBookId", "AccumulatedImpairmentAccountId");
+                    b.HasIndex("FinancialBookId", "ImpairmentExpenseAccountId");
                     b.HasIndex("FinancialBookId", "Status", "InServiceDate").HasDatabaseName("IX_FixedAssets_Book_Status_InServiceDate");
                     b.HasIndex("FinancialBookId", "AssetNumber").IsUnique().HasDatabaseName("UX_FixedAssets_Book_AssetNumber");
                     b.ToTable("FixedAssets", null, t =>
@@ -120,7 +124,7 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                         t.HasCheckConstraint("CK_FixedAssets_ResidualValue_Valid", "[ResidualValue] >= 0 AND [ResidualValue] <= [AcquisitionCost]");
                         t.HasCheckConstraint("CK_FixedAssets_UsefulLifeMonths_Valid", "[UsefulLifeMonths] BETWEEN 1 AND 12000");
                         t.HasCheckConstraint("CK_FixedAssets_Status_Valid", "[Status] IN (1, 2, 3, 4)");
-                        t.HasCheckConstraint("CK_FixedAssets_Accounts_Distinct", "[CostAccountId] <> [AccumulatedDepreciationAccountId] AND [CostAccountId] <> [DepreciationExpenseAccountId] AND [AccumulatedDepreciationAccountId] <> [DepreciationExpenseAccountId] AND ([DisposalGainLossAccountId] IS NULL OR ([DisposalGainLossAccountId] <> [CostAccountId] AND [DisposalGainLossAccountId] <> [AccumulatedDepreciationAccountId] AND [DisposalGainLossAccountId] <> [DepreciationExpenseAccountId]))");
+                        t.HasCheckConstraint("CK_FixedAssets_Accounts_Distinct", "[CostAccountId] <> [AccumulatedDepreciationAccountId] AND [CostAccountId] <> [DepreciationExpenseAccountId] AND [AccumulatedDepreciationAccountId] <> [DepreciationExpenseAccountId] AND ([AccumulatedImpairmentAccountId] IS NULL OR ([AccumulatedImpairmentAccountId] <> [CostAccountId] AND [AccumulatedImpairmentAccountId] <> [AccumulatedDepreciationAccountId] AND [AccumulatedImpairmentAccountId] <> [DepreciationExpenseAccountId])) AND ([ImpairmentExpenseAccountId] IS NULL OR ([ImpairmentExpenseAccountId] <> [CostAccountId] AND [ImpairmentExpenseAccountId] <> [AccumulatedDepreciationAccountId] AND [ImpairmentExpenseAccountId] <> [DepreciationExpenseAccountId] AND [ImpairmentExpenseAccountId] <> [AccumulatedImpairmentAccountId])) AND ([DisposalGainLossAccountId] IS NULL OR ([DisposalGainLossAccountId] <> [CostAccountId] AND [DisposalGainLossAccountId] <> [AccumulatedDepreciationAccountId] AND [DisposalGainLossAccountId] <> [DepreciationExpenseAccountId] AND [DisposalGainLossAccountId] <> [AccumulatedImpairmentAccountId] AND [DisposalGainLossAccountId] <> [ImpairmentExpenseAccountId]))");
                     });
                 });
 
@@ -933,6 +937,10 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                         .HasForeignKey("FinancialBookId", "AccumulatedDepreciationAccountId").HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired();
                     b.HasOne("ArtaFin.Domain.Finance.Account", null).WithMany()
                         .HasForeignKey("FinancialBookId", "DepreciationExpenseAccountId").HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                    b.HasOne("ArtaFin.Domain.Finance.Account", null).WithMany()
+                        .HasForeignKey("FinancialBookId", "AccumulatedImpairmentAccountId").HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict);
+                    b.HasOne("ArtaFin.Domain.Finance.Account", null).WithMany()
+                        .HasForeignKey("FinancialBookId", "ImpairmentExpenseAccountId").HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict);
                     b.HasOne("ArtaFin.Domain.Finance.Account", null).WithMany()
                         .HasForeignKey("FinancialBookId", "DisposalGainLossAccountId").HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict);
                 });
