@@ -1,3 +1,4 @@
+using ArtaFin.Domain.Common;
 using ArtaFin.Domain.Finance;
 using ArtaFin.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -507,6 +508,47 @@ public sealed class AccountHierarchyChangePersistenceIntegrationTests : IAsyncLi
         await using var verify = new ArtaFinDbContext(_options);
         Assert.Equal(1, await verify.AccountHierarchyChanges.CountAsync(
             change => change.Id == changeId));
+    }
+
+
+    [Fact]
+    public async Task ChangeParent_RejectsSelfCrossBookDifferentTypeAndCyclicAncestry()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var bookId = Guid.NewGuid();
+        var otherBookId = Guid.NewGuid();
+        var ownerId = Guid.NewGuid();
+        var childId = Guid.NewGuid();
+        var sameBookParentId = Guid.NewGuid();
+        var otherBookParentId = Guid.NewGuid();
+        var liabilityParentId = Guid.NewGuid();
+
+        await using (var setup = new ArtaFinDbContext(_options))
+        {
+            setup.FinancialBooks.AddRange(
+                FinancialBook.Create(bookId, ownerId, "Hierarchy validation", "USD", now),
+                FinancialBook.Create(otherBookId, Guid.NewGuid(), "Other hierarchy validation", "USD", now));
+            setup.Accounts.AddRange(
+                Account.Create(childId, bookId, "1000", "Child", AccountType.Asset, now),
+                Account.Create(sameBookParentId, bookId, "1100", "Parent", AccountType.Asset, now),
+                Account.Create(otherBookParentId, otherBookId, "1200", "Other book parent", AccountType.Asset, now),
+                Account.Create(liabilityParentId, bookId, "2000", "Liability parent", AccountType.Liability, now));
+            await setup.SaveChangesAsync();
+        }
+
+        await using var read = new ArtaFinDbContext(_options);
+        var child = await read.Accounts.SingleAsync(account => account.Id == childId);
+        var sameBookParent = await read.Accounts.SingleAsync(account => account.Id == sameBookParentId);
+        var otherBookParent = await read.Accounts.SingleAsync(account => account.Id == otherBookParentId);
+        var liabilityParent = await read.Accounts.SingleAsync(account => account.Id == liabilityParentId);
+
+        Assert.Throws<DomainException>(() => child.ChangeParent(child, [child.Id]));
+        Assert.Throws<DomainException>(() => child.ChangeParent(otherBookParent, [otherBookParent.Id]));
+        Assert.Throws<DomainException>(() => child.ChangeParent(liabilityParent, [liabilityParent.Id]));
+        Assert.Throws<DomainException>(() => child.ChangeParent(sameBookParent, [sameBookParent.Id, child.Id]));
+        Assert.Throws<DomainException>(() => child.ChangeParent(sameBookParent, []));
+
+        Assert.Null(child.ParentAccountId);
     }
 
     public async Task DisposeAsync()
