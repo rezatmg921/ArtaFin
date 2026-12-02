@@ -72,6 +72,12 @@ All posting workflows use the financial-book period lock and validate that the a
 
 Body: `{ "creditAccountId": "...", "accountingDate": "2026-01-01" }`; `accountingDate` is optional. Returns `201 Created` with the journal-entry reference.
 
+### Depreciation policy history
+
+`GET /api/financial-books/{financialBookId}/fixed-assets/depreciation-policies`
+
+Returns immutable policy versions ordered newest first. Requires `Accounts.Read`.
+
 ### Depreciation policy
 
 `POST /api/financial-books/{financialBookId}/fixed-assets/depreciation-policies`
@@ -79,6 +85,12 @@ Body: `{ "creditAccountId": "...", "accountingDate": "2026-01-01" }`; `accountin
 Body: `{ "effectiveFrom": "2026-01-01", "startConvention": "InServiceMonth", "rounding": "ToEven" }`.
 
 The effective date must be the first day of a month. Policies are immutable, book-scoped, versioned, and effective-dated. Returns `201 Created`.
+
+### Depreciation run history
+
+`GET /api/financial-books/{financialBookId}/fixed-assets/{fixedAssetId}/depreciation-runs`
+
+Returns the asset's posted depreciation runs in chronological period order, including amount, policy version, accounting date, and journal-entry reference. Requires `Accounts.Read`.
 
 ### Post depreciation
 
