@@ -1,6 +1,7 @@
 using ArtaFin.Application.Abstractions.Persistence;
 using ArtaFin.Application.Abstractions.Security;
 using ArtaFin.Application.Features.Accounts.ChangeAccountParent;
+using ArtaFin.Application.Features.Accounts.CreateAccount;
 using ArtaFin.Domain.Common;
 using ArtaFin.Domain.Finance;
 using Xunit;
