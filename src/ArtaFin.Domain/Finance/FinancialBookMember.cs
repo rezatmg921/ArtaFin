@@ -47,7 +47,7 @@ public sealed class FinancialBookMember : Entity
     public bool IsActiveAt(DateTimeOffset at) =>
         GrantedAt <= at && (RevokedAt is null || RevokedAt > at);
 
-    public bool CanCreateAccountsAt(DateTimeOffset at) =>
+    public bool CanManageAccountHierarchyAt(DateTimeOffset at) =>
         IsActiveAt(at) && Role == FinancialBookRole.Accountant;
 
     public bool CanPostJournalEntriesAt(DateTimeOffset at) =>
