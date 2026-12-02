@@ -70,18 +70,19 @@ public sealed class PostFixedAssetImpairmentCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_WhenRecoverableAmountIsBelowResidualValue_RejectsWithoutPosting()
+    public async Task Handle_WhenRecoverableAmountIsBelowResidualValue_PostsIas36Impairment()
     {
         var fixture = new Fixture();
-        var handler = fixture.CreateHandler();
-
-        await Assert.ThrowsAsync<DomainException>(() => handler.Handle(
+        var result = await fixture.CreateHandler().Handle(
             new PostFixedAssetImpairmentCommand(BookId, AssetId, 9m, AccountingDate),
-            CancellationToken.None));
+            CancellationToken.None);
 
-        Assert.Null(fixture.JournalRepository.AddedEntry);
-        Assert.Null(fixture.AssetRepository.AddedEvent);
-        Assert.Equal(0, fixture.UnitOfWork.SaveChangesCalls);
+        var entry = Assert.IsType<JournalEntry>(fixture.JournalRepository.AddedEntry);
+        Assert.Equal(entry.Id, result);
+        Assert.Equal(71m, entry.Lines[0].Amount.Amount);
+        Assert.Equal(71m, entry.Lines[1].Amount.Amount);
+        Assert.Equal(71m, fixture.AssetRepository.AddedEvent!.Amount);
+        Assert.Equal(1, fixture.UnitOfWork.SaveChangesCalls);
     }
 
     [Fact]
