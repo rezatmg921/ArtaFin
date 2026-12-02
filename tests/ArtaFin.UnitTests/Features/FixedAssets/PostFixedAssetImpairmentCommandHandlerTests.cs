@@ -104,8 +104,8 @@ public sealed class PostFixedAssetImpairmentCommandHandlerTests
     public async Task Handle_WhenCarryingAmountChangesBeforeCommit_RejectsStaleAssessment()
     {
         var fixture = new Fixture();
-        fixture.DepreciationRepository.TotalAmounts.Enqueue(20m);
-        fixture.DepreciationRepository.TotalAmounts.Enqueue(25m);
+        fixture.DepreciationRepository.ThroughDateAmounts.Enqueue(20m);
+        fixture.DepreciationRepository.ThroughDateAmounts.Enqueue(25m);
         var handler = fixture.CreateHandler();
 
         await Assert.ThrowsAsync<DomainException>(() => handler.Handle(
