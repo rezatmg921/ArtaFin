@@ -45,6 +45,21 @@ public sealed class CreateFixedAssetCommandHandler(
         if (expense.Type != AccountType.Expense || expense.NormalBalance != AccountNormalBalance.Debit)
             throw new FixedAssetAccountInvalidException("Depreciation-expense account must be a debit-normal Expense account.");
 
+        if (command.AccumulatedImpairmentAccountId.HasValue != command.ImpairmentExpenseAccountId.HasValue)
+            throw new FixedAssetAccountInvalidException("Accumulated-impairment and impairment-expense accounts must be configured together.");
+        if (command.AccumulatedImpairmentAccountId is Guid impairmentReserveId)
+        {
+            var impairmentReserve = await GetRequiredAccount(impairmentReserveId, book.Id, cancellationToken);
+            if (impairmentReserve.Type != AccountType.Asset || impairmentReserve.NormalBalance != AccountNormalBalance.Credit)
+                throw new FixedAssetAccountInvalidException("Accumulated-impairment account must be a credit-normal contra-asset account.");
+        }
+        if (command.ImpairmentExpenseAccountId is Guid impairmentExpenseId)
+        {
+            var impairmentExpense = await GetRequiredAccount(impairmentExpenseId, book.Id, cancellationToken);
+            if (impairmentExpense.Type != AccountType.Expense || impairmentExpense.NormalBalance != AccountNormalBalance.Debit)
+                throw new FixedAssetAccountInvalidException("Impairment-expense account must be a debit-normal Expense account.");
+        }
+
         if (command.DisposalGainLossAccountId is Guid disposalId)
         {
             var disposal = await GetRequiredAccount(disposalId, book.Id, cancellationToken);
@@ -63,7 +78,8 @@ public sealed class CreateFixedAssetCommandHandler(
             command.ResidualValue, command.UsefulLifeMonths, currency.Code,
             command.CostAccountId, command.AccumulatedDepreciationAccountId,
             command.DepreciationExpenseAccountId, now, command.Description,
-            command.Location, command.Custodian, command.DisposalGainLossAccountId);
+            command.Location, command.Custodian, command.DisposalGainLossAccountId,
+            command.AccumulatedImpairmentAccountId, command.ImpairmentExpenseAccountId);
 
         await fixedAssetRepository.AddAsync(asset, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
