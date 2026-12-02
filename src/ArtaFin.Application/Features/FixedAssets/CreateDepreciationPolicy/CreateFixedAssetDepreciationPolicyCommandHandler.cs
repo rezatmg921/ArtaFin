@@ -35,6 +35,15 @@ public sealed class CreateFixedAssetDepreciationPolicyCommandHandler(
             // The book-scoped lock serializes version allocation and prevents two
             // concurrent requests from creating the same next policy version.
             var latestVersion = await policyRepository.GetLatestVersionAsync(book.Id, ct);
+            if (latestVersion > 0)
+            {
+                var latestPolicy = await policyRepository.GetByVersionAsync(book.Id, latestVersion, ct);
+                if (latestPolicy is null || command.EffectiveFrom <= latestPolicy.EffectiveFrom)
+                    throw new ArgumentException(
+                        "A new depreciation policy must have an effective date later than the previous version.",
+                        nameof(command.EffectiveFrom));
+            }
+
             created = FixedAssetDepreciationPolicy.Create(
                 Guid.NewGuid(), book.Id, checked(latestVersion + 1), command.EffectiveFrom,
                 command.StartConvention, command.Rounding);
