@@ -85,19 +85,19 @@ public sealed class PostFixedAssetImpairmentCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_BackdatedAssessmentIgnoresDepreciationPostedAfterAccountingDate()
+    public async Task Handle_BackdatedAssessmentAfterLaterDepreciation_RejectsWithoutPosting()
     {
         var fixture = new Fixture();
         fixture.DepreciationRepository.TotalAmounts.Enqueue(50m);
-        fixture.DepreciationRepository.TotalAmounts.Enqueue(50m);
-        fixture.DepreciationRepository.ThroughDateAmounts.Enqueue(20m);
         fixture.DepreciationRepository.ThroughDateAmounts.Enqueue(20m);
 
-        await fixture.CreateHandler().Handle(
+        await Assert.ThrowsAsync<DomainException>(() => fixture.CreateHandler().Handle(
             new PostFixedAssetImpairmentCommand(BookId, AssetId, 60m, new DateOnly(2026, 10, 31)),
-            CancellationToken.None);
+            CancellationToken.None));
 
-        Assert.Equal(20m, fixture.JournalRepository.AddedEntry!.Lines[0].Amount.Amount);
+        Assert.Null(fixture.JournalRepository.AddedEntry);
+        Assert.Null(fixture.AssetRepository.AddedEvent);
+        Assert.Equal(0, fixture.UnitOfWork.SaveChangesCalls);
     }
 
     [Fact]
