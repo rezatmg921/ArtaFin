@@ -61,10 +61,16 @@ public static class FixedAssetImpairmentCalculator
         Currency currency,
         MidpointRounding rounding)
     {
+        if (acquisitionCost <= 0m)
+            throw new ArgumentOutOfRangeException(nameof(acquisitionCost));
+        if (residualValue < 0m || residualValue > acquisitionCost)
+            throw new ArgumentOutOfRangeException(nameof(residualValue));
         if (remainingPeriods <= 0)
             throw new ArgumentOutOfRangeException(nameof(remainingPeriods));
-        if (postedDepreciation < 0m || impairmentEffectiveBeforePeriod < 0m)
+        if (postedDepreciation < 0m)
             throw new ArgumentOutOfRangeException(nameof(postedDepreciation));
+        if (impairmentEffectiveBeforePeriod < 0m)
+            throw new ArgumentOutOfRangeException(nameof(impairmentEffectiveBeforePeriod));
 
         var remaining = acquisitionCost - residualValue -
             postedDepreciation - impairmentEffectiveBeforePeriod;
