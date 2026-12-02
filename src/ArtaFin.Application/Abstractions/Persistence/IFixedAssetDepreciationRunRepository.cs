@@ -8,5 +8,8 @@ public interface IFixedAssetDepreciationRunRepository
         Guid financialBookId, Guid fixedAssetId, DateOnly periodStart, CancellationToken cancellationToken);
     Task<decimal> GetTotalPostedAmountAsync(
         Guid financialBookId, Guid fixedAssetId, CancellationToken cancellationToken);
+    Task<decimal> GetTotalPostedAmountThroughDateAsync(
+        Guid financialBookId, Guid fixedAssetId, DateOnly throughDate, CancellationToken cancellationToken) =>
+        GetTotalPostedAmountAsync(financialBookId, fixedAssetId, cancellationToken);
     Task AddAsync(FixedAssetDepreciationRun run, CancellationToken cancellationToken);
 }
