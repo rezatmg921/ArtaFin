@@ -13,12 +13,14 @@ public sealed record FixedAssetReconciliationReport(
     Guid FinancialBookId, DateOnly AsOfDate, string Currency,
     decimal TotalCost, decimal TotalAccumulatedDepreciation, decimal NetBookValue,
     IReadOnlyList<FixedAssetReconciliationAssetRow> Assets,
-    IReadOnlyList<FixedAssetReconciliationAccountRow> Accounts);
+    IReadOnlyList<FixedAssetReconciliationAccountRow> Accounts,
+    decimal TotalAccumulatedImpairment = 0m);
 
 public sealed record FixedAssetReconciliationAssetRow(
     Guid FixedAssetId, string AssetNumber, string Name, string Status,
     DateOnly CapitalizationDate, DateOnly? DisposalDate, decimal AcquisitionCost,
-    decimal AccumulatedDepreciation, decimal NetBookValue, DateOnly? LastDepreciationDate);
+    decimal AccumulatedDepreciation, decimal NetBookValue, DateOnly? LastDepreciationDate,
+    decimal AccumulatedImpairment = 0m);
 
 public sealed record FixedAssetReconciliationAccountRow(
     Guid AccountId, string AccountCode, string AccountName, string AccountRole,
@@ -51,10 +53,12 @@ public sealed class FixedAssetReconciliationQueryHandler(
         var assets = data.Assets.Select(asset =>
         {
             var disposed = asset.DisposalDate.HasValue;
-            var depreciation = Math.Min(asset.PostedDepreciation,
-                Math.Max(0m, asset.AcquisitionCost - asset.ResidualValue));
+            var depreciableBase = Math.Max(0m, asset.AcquisitionCost - asset.ResidualValue);
+            var depreciation = Math.Min(asset.PostedDepreciation, depreciableBase);
+            var impairment = Math.Min(asset.PostedImpairment, Math.Max(0m, depreciableBase - depreciation));
             var cost = disposed ? 0m : asset.AcquisitionCost;
             var accumulated = disposed ? 0m : depreciation;
+            var accumulatedImpairment = disposed ? 0m : impairment;
             return new FixedAssetReconciliationAssetRow(
                 asset.AssetId, asset.AssetNumber, asset.Name,
                 disposed ? FixedAssetStatus.Disposed.ToString() :
@@ -62,12 +66,14 @@ public sealed class FixedAssetReconciliationQueryHandler(
                         ? FixedAssetStatus.FullyDepreciated.ToString()
                         : FixedAssetStatus.Active.ToString(),
                 asset.CapitalizationDate, asset.DisposalDate, cost, accumulated,
-                cost - accumulated, asset.LastDepreciationDate);
+                cost - accumulated - accumulatedImpairment, asset.LastDepreciationDate,
+                accumulatedImpairment);
         }).ToArray();
 
         var accountRows = new List<FixedAssetReconciliationAccountRow>();
         var costAccountIds = data.Assets.Select(asset => asset.CostAccountId).Distinct();
         var accumulatedAccountIds = data.Assets.Select(asset => asset.AccumulatedDepreciationAccountId).Distinct();
+        var impairmentAccountIds = data.Assets.Select(asset => asset.AccumulatedImpairmentAccountId ?? asset.AccumulatedDepreciationAccountId).Distinct();
         foreach (var accountId in costAccountIds)
         {
             var subledger = data.Assets.Where(asset => asset.CostAccountId == accountId && !asset.DisposalDate.HasValue)
@@ -80,12 +86,23 @@ public sealed class FixedAssetReconciliationQueryHandler(
                 .Sum(asset => Math.Min(asset.PostedDepreciation, asset.AcquisitionCost - asset.ResidualValue));
             AddAccountRow(accountId, "AccumulatedDepreciation", subledger, AccountNormalBalance.Credit);
         }
+        foreach (var accountId in impairmentAccountIds)
+        {
+            var subledger = data.Assets.Where(asset =>
+                    (asset.AccumulatedImpairmentAccountId ?? asset.AccumulatedDepreciationAccountId) == accountId &&
+                    !asset.DisposalDate.HasValue)
+                .Sum(asset => Math.Min(asset.PostedImpairment,
+                    Math.Max(0m, asset.AcquisitionCost - asset.ResidualValue - asset.PostedDepreciation)));
+            if (subledger > 0m)
+                AddAccountRow(accountId, "AccumulatedImpairment", subledger, AccountNormalBalance.Credit);
+        }
 
         return new FixedAssetReconciliationReport(
             book.Id, query.AsOfDate, book.BaseCurrency.Code,
             assets.Sum(asset => asset.AcquisitionCost),
             assets.Sum(asset => asset.AccumulatedDepreciation),
-            assets.Sum(asset => asset.NetBookValue), assets, accountRows);
+            assets.Sum(asset => asset.NetBookValue), assets, accountRows,
+            assets.Sum(asset => asset.AccumulatedImpairment));
 
         void AddAccountRow(Guid accountId, string role, decimal subledger, AccountNormalBalance expectedNormal)
         {
