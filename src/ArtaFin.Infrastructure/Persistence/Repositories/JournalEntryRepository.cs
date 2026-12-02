@@ -55,6 +55,13 @@ internal sealed class JournalEntryRepository(ArtaFinDbContext dbContext)
                                  payment.JournalEntryId == journalEntryId,
                 cancellationToken);
 
+    public Task<bool> IsLinkedToFixedAssetEventAsync(
+        Guid financialBookId, Guid journalEntryId, CancellationToken cancellationToken) =>
+        dbContext.FixedAssetEvents.AsNoTracking()
+            .AnyAsync(assetEvent => assetEvent.FinancialBookId == financialBookId &&
+                                    assetEvent.JournalEntryId == journalEntryId,
+                cancellationToken);
+
     public async Task AddAsync(JournalEntry entry, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(entry);
