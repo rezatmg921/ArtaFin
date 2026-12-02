@@ -28,5 +28,11 @@ public interface IJournalEntryRepository
         CancellationToken cancellationToken) =>
         Task.FromResult(false);
 
+    Task<bool> IsLinkedToFixedAssetEventAsync(
+        Guid financialBookId,
+        Guid journalEntryId,
+        CancellationToken cancellationToken) =>
+        Task.FromResult(false);
+
     Task AddAsync(JournalEntry entry, CancellationToken cancellationToken);
 }
