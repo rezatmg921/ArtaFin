@@ -162,8 +162,10 @@ public sealed class AccountHierarchyChangePersistenceIntegrationTests : IAsyncLi
             setup.FinancialBooks.Add(FinancialBook.Create(
                 bookId, ownerId, "Concurrent hierarchy governance", "USD", now));
             setup.Accounts.AddRange(
-                Account.Create(childId, bookId, "1000", "Cash", AccountType.Asset, now),
-                Account.Create(parentId, bookId, "2000", "Other assets", AccountType.Asset, now));
+                Account.Create(childId, bookId, "1000", "Cash", AccountType.Asset, now,
+                    AccountBalancePolicy.AllowNegative),
+                Account.Create(parentId, bookId, "2000", "Other assets", AccountType.Asset, now,
+                    AccountBalancePolicy.AllowNegative));
             await setup.SaveChangesAsync();
         }
 
@@ -277,8 +279,10 @@ public sealed class AccountHierarchyChangePersistenceIntegrationTests : IAsyncLi
             setup.FinancialBooks.Add(FinancialBook.Create(
                 bookId, ownerId, "Hierarchy before posting", "USD", now));
             setup.Accounts.AddRange(
-                Account.Create(childId, bookId, "1000", "Cash", AccountType.Asset, now),
-                Account.Create(parentId, bookId, "1100", "Other assets", AccountType.Asset, now));
+                Account.Create(childId, bookId, "1000", "Cash", AccountType.Asset, now,
+                    AccountBalancePolicy.AllowNegative),
+                Account.Create(parentId, bookId, "1100", "Other assets", AccountType.Asset, now,
+                    AccountBalancePolicy.AllowNegative));
             await setup.SaveChangesAsync();
         }
 
