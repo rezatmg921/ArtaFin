@@ -158,6 +158,8 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                     b.Property<byte>("StartConvention").HasColumnType("tinyint");
                     b.Property<int>("Version").HasColumnType("int");
                     b.HasKey("Id");
+                    b.HasAlternateKey("FinancialBookId", "Id")
+                        .HasName("AK_FixedAssetDepreciationPolicies_Book_Id");
                     b.HasIndex("FinancialBookId", "EffectiveFrom", "Version")
                         .HasDatabaseName("IX_FixedAssetDepreciationPolicies_Book_EffectiveFrom");
                     b.HasIndex("FinancialBookId", "Version").IsUnique()
@@ -950,7 +952,8 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                         .HasForeignKey("FinancialBookId", "FixedAssetId")
                         .HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired();
                     b.HasOne("ArtaFin.Domain.Finance.FixedAssetDepreciationPolicy", null).WithMany()
-                        .HasForeignKey("PolicyId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                        .HasForeignKey("FinancialBookId", "PolicyId")
+                        .HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired();
                     b.HasOne("ArtaFin.Domain.Finance.JournalEntry", null).WithMany()
                         .HasForeignKey("FinancialBookId", "JournalEntryId")
                         .HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired();
