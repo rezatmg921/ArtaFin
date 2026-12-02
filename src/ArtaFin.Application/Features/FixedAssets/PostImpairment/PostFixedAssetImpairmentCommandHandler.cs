@@ -60,9 +60,10 @@ public sealed class PostFixedAssetImpairmentCommandHandler(
         if (existing is not null)
             return existing.JournalEntryId;
 
-        var postedDepreciation = await depreciationRunRepository.GetTotalPostedAmountAsync(
-            book.Id, asset.Id, cancellationToken);
-        var postedImpairment = await GetNetImpairmentAsync(book.Id, asset.Id, cancellationToken);
+        var postedDepreciation = await depreciationRunRepository.GetTotalPostedAmountThroughDateAsync(
+            book.Id, asset.Id, accountingDate, cancellationToken);
+        var postedImpairment = await GetNetImpairmentThroughDateAsync(
+            book.Id, asset.Id, accountingDate, cancellationToken);
         var impairmentLoss = FixedAssetImpairmentCalculator.CalculateLoss(
             asset.AcquisitionCost, asset.ResidualValue, postedDepreciation,
             postedImpairment, command.RecoverableAmount);
@@ -109,9 +110,10 @@ public sealed class PostFixedAssetImpairmentCommandHandler(
                 return;
             }
 
-            var latestDepreciation = await depreciationRunRepository.GetTotalPostedAmountAsync(
-                book.Id, asset.Id, ct);
-            var latestImpairment = await GetNetImpairmentAsync(book.Id, asset.Id, ct);
+            var latestDepreciation = await depreciationRunRepository.GetTotalPostedAmountThroughDateAsync(
+                book.Id, asset.Id, accountingDate, ct);
+            var latestImpairment = await GetNetImpairmentThroughDateAsync(
+                book.Id, asset.Id, accountingDate, ct);
             var recalculatedLoss = FixedAssetImpairmentCalculator.CalculateLoss(
                 asset.AcquisitionCost, asset.ResidualValue, latestDepreciation,
                 latestImpairment, command.RecoverableAmount);
@@ -133,13 +135,13 @@ public sealed class PostFixedAssetImpairmentCommandHandler(
         return postedJournalEntryId;
     }
 
-    private async Task<decimal> GetNetImpairmentAsync(
-        Guid financialBookId, Guid fixedAssetId, CancellationToken cancellationToken)
+    private async Task<decimal> GetNetImpairmentThroughDateAsync(
+        Guid financialBookId, Guid fixedAssetId, DateOnly throughDate, CancellationToken cancellationToken)
     {
-        var posted = await fixedAssetRepository.GetTotalEventAmountAsync(
-            financialBookId, fixedAssetId, FixedAssetEventType.ImpairmentPosted, cancellationToken);
-        var reversed = await fixedAssetRepository.GetTotalEventAmountAsync(
-            financialBookId, fixedAssetId, FixedAssetEventType.ImpairmentReversed, cancellationToken);
+        var posted = await fixedAssetRepository.GetTotalEventAmountThroughDateAsync(
+            financialBookId, fixedAssetId, FixedAssetEventType.ImpairmentPosted, throughDate, cancellationToken);
+        var reversed = await fixedAssetRepository.GetTotalEventAmountThroughDateAsync(
+            financialBookId, fixedAssetId, FixedAssetEventType.ImpairmentReversed, throughDate, cancellationToken);
         var net = posted - reversed;
         if (net < 0m)
             throw new DomainException("Posted impairment reversals exceed recognized impairment.");
