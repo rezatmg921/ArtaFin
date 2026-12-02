@@ -2,6 +2,7 @@ using ArtaFin.Application.Features.FixedAssets.CreateFixedAsset;
 using ArtaFin.Application.Features.FixedAssets.CapitalizeFixedAsset;
 using ArtaFin.Application.Features.FixedAssets.ReadFixedAssets;
 using ArtaFin.Application.Features.FixedAssets.UpdateFixedAsset;
+using ArtaFin.Application.Features.FixedAssets.CreateDepreciationPolicy;
 using MediatR;
 using ArtaFin.Domain.Finance;
 
@@ -49,6 +50,16 @@ internal static class FixedAssetEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
+        endpoints.MapPost("/api/financial-books/{financialBookId:guid}/fixed-assets/depreciation-policies", CreateDepreciationPolicyAsync)
+            .WithName("CreateFixedAssetDepreciationPolicy")
+            .WithTags("Fixed Assets")
+            .RequireAuthorization("Permission:Accounts.Update")
+            .Produces<FixedAssetDepreciationPolicyResponse>(StatusCodes.Status201Created)
+            .ProducesValidationProblem()
+            .Produces(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+
         endpoints.MapPost("/api/financial-books/{financialBookId:guid}/fixed-assets", CreateAsync)
             .WithName("CreateFixedAsset")
             .WithTags("Fixed Assets")
@@ -60,6 +71,36 @@ internal static class FixedAssetEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict);
 
         return endpoints;
+    }
+
+    private static async Task<IResult> CreateDepreciationPolicyAsync(
+        Guid financialBookId,
+        CreateFixedAssetDepreciationPolicyRequest request,
+        ISender sender,
+        CancellationToken cancellationToken)
+    {
+        if (request.EffectiveFrom == default)
+            return Results.ValidationProblem(new Dictionary<string, string[]> {
+                ["effectiveFrom"] = ["An effective date is required."]
+            });
+        if (!Enum.IsDefined(request.StartConvention))
+            return Results.ValidationProblem(new Dictionary<string, string[]> {
+                ["startConvention"] = ["Start convention must be InServiceMonth or FollowingMonth."]
+            });
+        if (!Enum.IsDefined(request.Rounding))
+            return Results.ValidationProblem(new Dictionary<string, string[]> {
+                ["rounding"] = ["Rounding must be a supported midpoint rounding mode."]
+            });
+
+        var policy = await sender.Send(new CreateFixedAssetDepreciationPolicyCommand(
+            financialBookId, request.EffectiveFrom, request.StartConvention, request.Rounding),
+            cancellationToken);
+
+        return Results.Created(
+            $"/api/financial-books/{financialBookId}/fixed-assets/depreciation-policies/{policy.Version}",
+            new FixedAssetDepreciationPolicyResponse(
+                policy.Id, policy.FinancialBookId, policy.Version, policy.EffectiveFrom,
+                policy.StartConvention.ToString(), policy.Rounding.ToString()));
     }
 
     private static async Task<IResult> UpdateDraftAsync(
@@ -267,3 +308,12 @@ internal sealed record UpdateFixedAssetDraftRequest(
 
 internal sealed record CapitalizeFixedAssetRequest(Guid CreditAccountId, DateOnly? AccountingDate = null);
 internal sealed record CapitalizeFixedAssetResponse(Guid FixedAssetId, Guid JournalEntryId);
+
+internal sealed record CreateFixedAssetDepreciationPolicyRequest(
+    DateOnly EffectiveFrom,
+    DepreciationStartConvention StartConvention,
+    MidpointRounding Rounding);
+
+internal sealed record FixedAssetDepreciationPolicyResponse(
+    Guid Id, Guid FinancialBookId, int Version, DateOnly EffectiveFrom,
+    string StartConvention, string Rounding);
