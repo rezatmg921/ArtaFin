@@ -1,6 +1,7 @@
 using ArtaFin.Application.Features.Accounts.CreateAccount;
 using ArtaFin.Application.Features.Accounts.AuditAccountHierarchy;
 using ArtaFin.Application.Features.FixedAssets.CreateFixedAsset;
+using ArtaFin.Application.Features.FixedAssets.ConfigureImpairmentAccounts;
 using ArtaFin.Application.Features.Contacts;
 using ArtaFin.Application.Features.Obligations;
 using ArtaFin.Application.Features.ObligationPayments;
@@ -34,6 +35,7 @@ public static class DependencyInjection
         services.AddScoped<CreateAccountCommandHandler>();
         services.AddScoped<AccountHierarchyAuditService>();
         services.AddScoped<CreateFixedAssetCommandHandler>();
+        services.AddScoped<ConfigureFixedAssetImpairmentAccountsCommandHandler>();
         services.AddScoped<ContactService>();
         services.AddScoped<FinancialObligationService>();
         services.AddScoped<FinancialObligationPaymentService>();
