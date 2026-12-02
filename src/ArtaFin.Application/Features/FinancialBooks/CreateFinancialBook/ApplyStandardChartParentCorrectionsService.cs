@@ -30,6 +30,7 @@ public sealed class ApplyStandardChartParentCorrectionsService(
             ?? throw new InvalidOperationException($"Financial book '{financialBookId}' was not found.");
 
         var applied = 0;
+        var skippedAccountCodes = new List<string>();
         await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
             await unitOfWork.AcquireAccountHierarchyLockAsync(financialBookId, ct);
@@ -53,7 +54,13 @@ public sealed class ApplyStandardChartParentCorrectionsService(
                     throw new InvalidOperationException($"Parent of account '{suggestion.AccountCode}' changed after planning. No corrections were applied.");
 
                 if (await accountRepository.HasPostedJournalEntriesAsync(financialBookId, child.Id, ct))
-                    throw new InvalidOperationException($"Account '{suggestion.AccountCode}' has posted journal entries and cannot be reparented.");
+                {
+                    // Preserve the domain rule: posted accounts cannot be reparented because
+                    // doing so could change the presentation of historical ledger activity.
+                    // Skip them while allowing independent, unused accounts to be corrected.
+                    skippedAccountCodes.Add(suggestion.AccountCode);
+                    continue;
+                }
 
                 if (!byId.TryGetValue(suggestion.ProposedParentAccountId, out var proposedParent))
                     throw new InvalidOperationException($"Proposed parent '{suggestion.ProposedParentCode}' was not found.");
@@ -86,8 +93,11 @@ public sealed class ApplyStandardChartParentCorrectionsService(
             await unitOfWork.SaveChangesAsync(ct);
         }, cancellationToken);
 
-        return new ApplyStandardChartParentCorrectionsResult(financialBookId, applied);
+        return new ApplyStandardChartParentCorrectionsResult(financialBookId, applied, skippedAccountCodes);
     }
 }
 
-public sealed record ApplyStandardChartParentCorrectionsResult(Guid FinancialBookId, int CorrectionsApplied);
+public sealed record ApplyStandardChartParentCorrectionsResult(
+    Guid FinancialBookId,
+    int CorrectionsApplied,
+    IReadOnlyList<string> SkippedAccountCodes);
