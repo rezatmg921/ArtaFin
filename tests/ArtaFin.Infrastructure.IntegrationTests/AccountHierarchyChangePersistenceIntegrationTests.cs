@@ -208,11 +208,13 @@ public sealed class AccountHierarchyChangePersistenceIntegrationTests : IAsyncLi
             await using var hierarchy = new ArtaFinDbContext(_options);
             await hierarchy.ExecuteInTransactionAsync(async cancellationToken =>
             {
-                await hierarchy.AcquireAccountHierarchyLockAsync(bookId, cancellationToken);
+                // Signal immediately before attempting the exclusive hierarchy lock.
+                // Posting already owns the matching shared application lock, so this
+                // acquisition must wait until the posting transaction commits.
                 hierarchyAttemptStarted.SetResult(true);
+                await hierarchy.AcquireAccountHierarchyLockAsync(bookId, cancellationToken);
 
-                // Under SERIALIZABLE, this read must wait for the posting transaction's
-                // UPDLOCK/HOLDLOCK on the same account row.
+                // Once the hierarchy lock is acquired, the posted journal entry is visible.
                 var child = await hierarchy.Accounts.SingleAsync(
                     account => account.FinancialBookId == bookId && account.Id == childId,
                     cancellationToken);
