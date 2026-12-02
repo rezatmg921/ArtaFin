@@ -72,6 +72,11 @@ public sealed class DisposeFixedAssetCommandHandler(
             book.Id, asset.Id, cancellationToken);
         var postedImpairment = await fixedAssetRepository.GetTotalEventAmountAsync(
             book.Id, asset.Id, FixedAssetEventType.ImpairmentPosted, cancellationToken);
+        var reversedImpairment = await fixedAssetRepository.GetTotalEventAmountAsync(
+            book.Id, asset.Id, FixedAssetEventType.ImpairmentReversed, cancellationToken);
+        postedImpairment -= reversedImpairment;
+        if (postedImpairment < 0m)
+            throw new DomainException("Posted impairment reversals exceed recognized impairment.");
         Account? impairmentReserveAccount = null;
         var hasDedicatedImpairmentAccount = asset.AccumulatedImpairmentAccountId.HasValue;
         if (postedImpairment > 0m && hasDedicatedImpairmentAccount)
