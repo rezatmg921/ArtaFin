@@ -141,6 +141,7 @@ public sealed class ArtaFinDbContext(
         EnsureFinancialObligationPaymentsAreImmutable();
         EnsureFinancialPeriodEventsAreImmutable();
         EnsureFixedAssetEventsAreImmutable();
+        EnsureFixedAssetDepreciationRecordsAreImmutable();
         EnsureAccountHierarchyChangesAreImmutable();
 
         try
@@ -484,6 +485,19 @@ public sealed class ArtaFinDbContext(
         {
             throw new InvalidOperationException(
                 "Fixed-asset audit events are append-only and cannot be modified or deleted.");
+        }
+    }
+
+    private void EnsureFixedAssetDepreciationRecordsAreImmutable()
+    {
+        ChangeTracker.DetectChanges();
+        if (ChangeTracker.Entries<FixedAssetDepreciationPolicy>()
+                .Any(entry => entry.State is EntityState.Modified or EntityState.Deleted) ||
+            ChangeTracker.Entries<FixedAssetDepreciationRun>()
+                .Any(entry => entry.State is EntityState.Modified or EntityState.Deleted))
+        {
+            throw new InvalidOperationException(
+                "Fixed-asset depreciation policies and runs are immutable and append-only.");
         }
     }
 
