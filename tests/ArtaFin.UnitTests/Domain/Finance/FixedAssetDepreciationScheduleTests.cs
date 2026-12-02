@@ -119,6 +119,15 @@ public sealed class FixedAssetDepreciationScheduleTests
     }
 
     [Fact]
+    public void CreatePolicy_RequiresEffectiveDateAtMonthStart()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            FixedAssetDepreciationPolicy.Create(
+                Guid.NewGuid(), BookId, 1, new DateOnly(2026, 1, 2),
+                DepreciationStartConvention.InServiceMonth, MidpointRounding.ToEven));
+    }
+
+    [Fact]
     public void CreatePolicy_RejectsNonPositiveVersion()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
