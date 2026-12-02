@@ -73,10 +73,6 @@ public sealed class FixedAssetDepreciationPolicyApiTests
     private sealed class ApiFactory : WebApplicationFactory<Program>
     {
         public StubHandler Handler { get; } = new();
-        public FixedAssetDepreciationPolicy Policy { get; } = FixedAssetDepreciationPolicy.Create(
-            Guid.NewGuid(), Guid.NewGuid(), 1, new DateOnly(2026, 1, 1),
-            DepreciationStartConvention.InServiceMonth, MidpointRounding.ToEven);
-
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.ConfigureAppConfiguration((_, configuration) =>
