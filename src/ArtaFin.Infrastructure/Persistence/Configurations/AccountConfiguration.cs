@@ -11,6 +11,7 @@ public sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
         builder.ToTable("Accounts", table =>
         {
             table.HasCheckConstraint("CK_Accounts_Type_Valid", "[Type] IN (1, 2, 3, 4, 5)");
+            table.HasCheckConstraint("CK_Accounts_Parent_NotSelf", "[ParentAccountId] IS NULL OR [ParentAccountId] <> [Id]");
             table.HasCheckConstraint("CK_Accounts_BalanceSheetClassification_Valid", "[BalanceSheetClassification] IN (0, 1, 2)");
             table.HasCheckConstraint("CK_Accounts_BalanceSheetClassification_EligibleType", "[BalanceSheetClassification] = 0 OR [Type] IN (1, 2)");
             table.HasCheckConstraint("CK_Accounts_NormalBalance_Valid", "[NormalBalance] IN (1, 2)");
@@ -31,6 +32,7 @@ public sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
             .HasName("AK_Accounts_FinancialBookId_Id");
 
         builder.Property(account => account.FinancialBookId).IsRequired();
+        builder.Property(account => account.ParentAccountId);
         builder.Property(account => account.Code).HasMaxLength(Account.MaxCodeLength).IsUnicode(false).IsRequired();
         builder.Property(account => account.Name).HasMaxLength(Account.MaxNameLength).IsRequired();
         builder.Property(account => account.Type).HasConversion<byte>().HasColumnType("tinyint").IsRequired();
@@ -56,6 +58,14 @@ public sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
             .WithMany()
             .HasForeignKey(account => account.FinancialBookId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<Account>().WithMany()
+            .HasForeignKey(account => new { account.FinancialBookId, account.ParentAccountId })
+            .HasPrincipalKey(account => new { account.FinancialBookId, account.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(account => new { account.FinancialBookId, account.ParentAccountId })
+            .HasDatabaseName("IX_Accounts_FinancialBookId_ParentAccountId");
 
         builder.HasIndex(account => new { account.FinancialBookId, account.Code })
             .IsUnique()

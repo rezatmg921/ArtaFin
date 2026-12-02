@@ -41,6 +41,7 @@ public sealed class ArtaFinDbContext(
     public DbSet<FixedAssetEvent> FixedAssetEvents => Set<FixedAssetEvent>();
     public DbSet<FinancialBookMember> FinancialBookMembers => Set<FinancialBookMember>();
     public DbSet<Account> Accounts => Set<Account>();
+    public DbSet<AccountHierarchyChange> AccountHierarchyChanges => Set<AccountHierarchyChange>();
     public DbSet<AccountCashFlowClassification> AccountCashFlowClassifications => Set<AccountCashFlowClassification>();
     public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
     public DbSet<CashFlowAllocationSet> CashFlowAllocationSets => Set<CashFlowAllocationSet>();
@@ -71,6 +72,7 @@ public sealed class ArtaFinDbContext(
         modelBuilder.Entity<FixedAssetEvent>();
         modelBuilder.Entity<FinancialBookMember>();
         modelBuilder.Entity<Account>();
+        modelBuilder.Entity<AccountHierarchyChange>();
         modelBuilder.Entity<AccountCashFlowClassification>();
         modelBuilder.Entity<JournalEntry>();
         modelBuilder.Entity<CashFlowAllocationSet>();
@@ -100,6 +102,7 @@ public sealed class ArtaFinDbContext(
         modelBuilder.ApplyConfiguration(new FixedAssetEventConfiguration());
         modelBuilder.ApplyConfiguration(new FinancialBookMemberConfiguration());
         modelBuilder.ApplyConfiguration(new AccountConfiguration());
+        modelBuilder.ApplyConfiguration(new AccountHierarchyChangeConfiguration());
         modelBuilder.ApplyConfiguration(new AccountCashFlowClassificationConfiguration());
         modelBuilder.ApplyConfiguration(new JournalEntryConfiguration());
         modelBuilder.ApplyConfiguration(new CashFlowAllocationSetConfiguration());
@@ -132,6 +135,7 @@ public sealed class ArtaFinDbContext(
         EnsureFinancialObligationPaymentsAreImmutable();
         EnsureFinancialPeriodEventsAreImmutable();
         EnsureFixedAssetEventsAreImmutable();
+        EnsureAccountHierarchyChangesAreImmutable();
 
         try
         {
@@ -148,6 +152,10 @@ public sealed class ArtaFinDbContext(
         catch (DbUpdateException exception) when (IsCashFlowClassificationUniqueViolation(exception))
         {
             throw new AccountPreconditionFailedException();
+        }
+        catch (DbUpdateException exception) when (IsAccountHierarchyParentForeignKeyViolation(exception))
+        {
+            throw new AccountHasChildAccountsException();
         }
         catch (DbUpdateException exception) when (IsAccountDeleteForeignKeyViolation(exception))
         {
@@ -180,6 +188,7 @@ public sealed class ArtaFinDbContext(
         EnsureFinancialObligationInstallmentsAreImmutable();
         EnsureFinancialObligationPaymentsAreImmutable();
         EnsureFinancialPeriodEventsAreImmutable();
+        EnsureAccountHierarchyChangesAreImmutable();
 
         try
         {
@@ -192,6 +201,10 @@ public sealed class ArtaFinDbContext(
         catch (DbUpdateException exception) when (IsJournalEntryReversalUniqueViolation(exception))
         {
             throw new JournalEntryAlreadyReversedException();
+        }
+        catch (DbUpdateException exception) when (IsAccountHierarchyParentForeignKeyViolation(exception))
+        {
+            throw new AccountHasChildAccountsException();
         }
         catch (DbUpdateException exception) when (IsAccountDeleteForeignKeyViolation(exception))
         {
@@ -206,6 +219,19 @@ public sealed class ArtaFinDbContext(
                 exception,
                 diagnostics);
         }
+    }
+
+    public async Task AcquireAccountHierarchyLockAsync(Guid financialBookId, CancellationToken cancellationToken)
+    {
+        if (financialBookId == Guid.Empty)
+            throw new ArgumentException("Financial book id cannot be empty.", nameof(financialBookId));
+        if (Database.CurrentTransaction is null)
+            throw new InvalidOperationException("An account-hierarchy lock requires an active transaction.");
+
+        var resource = $"ArtaFin:AccountHierarchy:{financialBookId:N}";
+        await Database.ExecuteSqlInterpolatedAsync(
+            $"DECLARE @result int; EXEC @result = sys.sp_getapplock @Resource = {resource}, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000; IF @result < 0 THROW 51002, 'Unable to acquire account-hierarchy lock.', 1;",
+            cancellationToken);
     }
 
     public async Task AcquireFinancialBookPeriodLockAsync(Guid financialBookId, CancellationToken cancellationToken)
@@ -325,6 +351,16 @@ public sealed class ArtaFinDbContext(
         if (Database.CurrentTransaction is null)
             throw new InvalidOperationException("Account balance validation must run inside a posting transaction.");
 
+        // Posting and hierarchy changes must coordinate before either workflow
+        // acquires account-row locks. Posting takes a transaction-scoped shared
+        // lock; hierarchy changes take the matching exclusive lock. This prevents
+        // a serializable hierarchy read from deadlocking with a posting lock
+        // conversion while the journal entry's account foreign keys are checked.
+        var hierarchyResource = $"ArtaFin:AccountHierarchy:{financialBookId:N}";
+        await Database.ExecuteSqlInterpolatedAsync(
+            $"DECLARE @result int; EXEC @result = sys.sp_getapplock @Resource = {hierarchyResource}, @LockMode = 'Shared', @LockOwner = 'Transaction', @LockTimeout = 10000; IF @result < 0 THROW 51003, 'Unable to acquire account-hierarchy posting lock.', 1;",
+            cancellationToken);
+
         var proposedLines = lines
             .GroupBy(line => line.AccountId)
             .OrderBy(group => group.Key)
@@ -421,6 +457,17 @@ public sealed class ArtaFinDbContext(
             exception,
             "EF Core optimistic concurrency conflict. Affected entries: {ConcurrencyEntries}",
             diagnostics);
+    }
+
+    private void EnsureAccountHierarchyChangesAreImmutable()
+    {
+        ChangeTracker.DetectChanges();
+        if (ChangeTracker.Entries<AccountHierarchyChange>()
+            .Any(entry => entry.State is EntityState.Modified or EntityState.Deleted))
+        {
+            throw new InvalidOperationException(
+                "Account hierarchy audit records are append-only and cannot be modified or deleted.");
+        }
     }
 
     private void EnsureFixedAssetEventsAreImmutable()
@@ -644,6 +691,32 @@ public sealed class ArtaFinDbContext(
             throw new InvalidOperationException(
                 "Posted journal entries and their lines cannot be modified or deleted.");
         }
+    }
+
+    private static bool IsAccountHierarchyParentForeignKeyViolation(DbUpdateException exception)
+    {
+        var isDeletingAccount = exception.Entries
+            .Any(entry => entry.Entity is Account && entry.State == EntityState.Deleted);
+
+        if (!isDeletingAccount)
+            return false;
+
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is not SqlException sqlException)
+                continue;
+
+            foreach (SqlError error in sqlException.Errors)
+            {
+                if (error.Number == 547 &&
+                    error.Message.Contains(
+                        "FK_Accounts_Accounts_FinancialBookId_ParentAccountId",
+                        StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+        }
+
+        return false;
     }
 
     private bool IsAccountDeleteForeignKeyViolation(DbUpdateException exception)

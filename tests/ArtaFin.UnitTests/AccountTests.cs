@@ -268,6 +268,81 @@ public sealed class AccountTests
             account.ConfigureBalanceSheetClassification((BalanceSheetClassification)99));
     }
 
+    [Fact]
+    public void ChangeParent_AssignsParentAndAllowsRemovingIt()
+    {
+        var parent = Account.Create(Guid.NewGuid(), BookId, "1100", "Current assets", AccountType.Asset, CreatedAt);
+        var child = CreateAccount();
+
+        child.ChangeParent(parent, new[] { parent.Id });
+
+        Assert.Equal(parent.Id, child.ParentAccountId);
+
+        child.ChangeParent(null);
+
+        Assert.Null(child.ParentAccountId);
+    }
+
+    [Fact]
+    public void ChangeParent_RejectsSelfParenting()
+    {
+        var account = CreateAccount();
+
+        Assert.Throws<DomainException>(() =>
+            account.ChangeParent(account, new[] { account.Id }));
+    }
+
+    [Fact]
+    public void ChangeParent_RejectsParentFromAnotherFinancialBook()
+    {
+        var parent = Account.Create(Guid.NewGuid(), Guid.NewGuid(), "1100", "Other book", AccountType.Asset, CreatedAt);
+        var child = CreateAccount();
+
+        Assert.Throws<DomainException>(() =>
+            child.ChangeParent(parent, new[] { parent.Id }));
+    }
+
+    [Fact]
+    public void ChangeParent_RejectsDifferentAccountTypes()
+    {
+        var parent = Account.Create(Guid.NewGuid(), BookId, "4000", "Income", AccountType.Income, CreatedAt);
+        var child = CreateAccount();
+
+        Assert.Throws<DomainException>(() =>
+            child.ChangeParent(parent, new[] { parent.Id }));
+    }
+
+    [Fact]
+    public void ChangeParent_RejectsCycleWhenChildIsInParentAncestry()
+    {
+        var parent = Account.Create(Guid.NewGuid(), BookId, "1100", "Parent", AccountType.Asset, CreatedAt);
+        var child = CreateAccount();
+
+        Assert.Throws<DomainException>(() =>
+            child.ChangeParent(parent, new[] { parent.Id, child.Id }));
+        Assert.Null(child.ParentAccountId);
+    }
+
+    [Fact]
+    public void ChangeParent_RequiresAncestryToContainSelectedParent()
+    {
+        var parent = Account.Create(Guid.NewGuid(), BookId, "1100", "Parent", AccountType.Asset, CreatedAt);
+        var unrelated = Guid.NewGuid();
+        var child = CreateAccount();
+
+        Assert.Throws<DomainException>(() =>
+            child.ChangeParent(parent, new[] { unrelated }));
+    }
+
+    [Fact]
+    public void ChangeParent_RejectsAncestorIdsWhenRemovingParent()
+    {
+        var child = CreateAccount();
+
+        Assert.Throws<DomainException>(() =>
+            child.ChangeParent(null, Array.Empty<Guid>()));
+    }
+
     private static Account CreateAccount() => Account.Create(
         Guid.NewGuid(), BookId, "1000", "Main Bank", AccountType.Asset, CreatedAt);
     [Fact]

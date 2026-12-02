@@ -1,7 +1,9 @@
 using ArtaFin.Application.Features.Accounts.CreateAccount;
 using ArtaFin.Application.Features.Accounts.ChangeAccountStatus;
+using ArtaFin.Application.Features.Accounts.ChangeAccountParent;
 using ArtaFin.Application.Features.Accounts.DeleteAccount;
 using ArtaFin.Application.Features.Accounts.GetAccount;
+using ArtaFin.Application.Features.Accounts.GetAccountHierarchyChanges;
 using ArtaFin.Application.Features.Accounts.UpdateAccount;
 using ArtaFin.Domain.Finance;
 using MediatR;
@@ -50,6 +52,28 @@ internal static class AccountEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status412PreconditionFailed)
             .ProducesProblem(StatusCodes.Status428PreconditionRequired);
+
+        endpoints.MapGet(
+                "/api/financial-books/{financialBookId:guid}/accounts/{accountId:guid}/hierarchy-history",
+                GetHierarchyHistoryAsync)
+            .WithName("GetAccountHierarchyHistory")
+            .WithTags("Accounts")
+            .RequireAuthorization("Permission:Accounts.Read")
+            .Produces<IReadOnlyList<AccountHierarchyChangeResponse>>()
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status404NotFound);
+
+        endpoints.MapPut(
+                "/api/financial-books/{financialBookId:guid}/accounts/{accountId:guid}/parent",
+                ChangeParentAsync)
+            .WithName("ChangeAccountParent")
+            .WithTags("Accounts")
+            .RequireAuthorization("Permission:Accounts.Update")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status404NotFound)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         endpoints.MapPost(
                 "/api/financial-books/{financialBookId:guid}/accounts/{accountId:guid}/deactivate",
@@ -538,6 +562,41 @@ internal static class AccountEndpoints
         return Results.NoContent();
     }
 
+    private static async Task<IResult> GetHierarchyHistoryAsync(
+        Guid financialBookId,
+        Guid accountId,
+        ISender sender,
+        CancellationToken cancellationToken)
+    {
+        var history = await sender.Send(
+            new GetAccountHierarchyChangesQuery(financialBookId, accountId),
+            cancellationToken);
+        return history is null ? Results.NotFound() : Results.Ok(history);
+    }
+
+    private static async Task<IResult> ChangeParentAsync(
+        Guid financialBookId,
+        Guid accountId,
+        ChangeAccountParentRequest request,
+        ISender sender,
+        CancellationToken cancellationToken)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (request.ParentAccountId == Guid.Empty)
+            errors["parentAccountId"] = ["Parent account id cannot be empty."];
+        if (string.IsNullOrWhiteSpace(request.Reason) ||
+            request.Reason.Trim().Length > AccountHierarchyChange.MaxReasonLength)
+            errors["reason"] = [$"A reason between 1 and {AccountHierarchyChange.MaxReasonLength} characters is required."];
+        if (errors.Count > 0)
+            return Results.ValidationProblem(errors);
+
+        var updated = await sender.Send(
+            new ChangeAccountParentCommand(financialBookId, accountId, request.ParentAccountId, request.Reason!),
+            cancellationToken);
+
+        return updated ? Results.NoContent() : Results.NotFound();
+    }
+
     private static void SetEtag(HttpContext httpContext, byte[] rowVersion)
     {
         httpContext.Response.Headers["ETag"] = string.Concat(
@@ -550,6 +609,7 @@ internal static class AccountEndpoints
         new(
             account.Id,
             account.FinancialBookId,
+            account.ParentAccountId,
             account.Code,
             account.Name,
             account.Type.ToString(),
@@ -582,10 +642,13 @@ internal sealed record UpdateAccountRequest(
     string? FinancingLiabilityType = null,
     string? BalanceSheetClassification = null);
 internal sealed record CreateAccountResponse(Guid Id);
+internal sealed record ChangeAccountParentRequest(Guid? ParentAccountId, string? Reason);
+
 
 internal sealed record AccountResponse(
     Guid Id,
     Guid FinancialBookId,
+    Guid? ParentAccountId,
     string Code,
     string Name,
     string Type,

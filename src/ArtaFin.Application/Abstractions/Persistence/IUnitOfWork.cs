@@ -22,6 +22,8 @@ public interface IUnitOfWork
 
     Task AcquireFinancialBookPeriodLockAsync(Guid financialBookId, CancellationToken cancellationToken) => Task.CompletedTask;
 
+    Task AcquireAccountHierarchyLockAsync(Guid financialBookId, CancellationToken cancellationToken) => Task.CompletedTask;
+
     Task EnsureAccountingDateIsOpenAsync(Guid financialBookId, DateOnly accountingDate, CancellationToken cancellationToken) => Task.CompletedTask;
 
     Task EnsureCanPostAsync(

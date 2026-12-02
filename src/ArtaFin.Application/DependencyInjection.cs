@@ -1,4 +1,5 @@
 using ArtaFin.Application.Features.Accounts.CreateAccount;
+using ArtaFin.Application.Features.Accounts.AuditAccountHierarchy;
 using ArtaFin.Application.Features.FixedAssets.CreateFixedAsset;
 using ArtaFin.Application.Features.Contacts;
 using ArtaFin.Application.Features.Obligations;
@@ -31,6 +32,7 @@ public static class DependencyInjection
             configuration.RegisterServicesFromAssembly(typeof(DependencyInjection).Assembly));
 
         services.AddScoped<CreateAccountCommandHandler>();
+        services.AddScoped<AccountHierarchyAuditService>();
         services.AddScoped<CreateFixedAssetCommandHandler>();
         services.AddScoped<ContactService>();
         services.AddScoped<FinancialObligationService>();
@@ -43,6 +45,8 @@ public static class DependencyInjection
         services.AddScoped<LeasePaymentScheduleService>();
         services.AddScoped<CreateFinancialBookCommandHandler>();
         services.AddScoped<SeedStandardAccountsForExistingBooksService>();
+        services.AddScoped<StandardChartParentCorrectionService>();
+        services.AddScoped<ApplyStandardChartParentCorrectionsService>();
         services.AddScoped<AuthenticationService>();
         services.AddScoped<RoleManagementService>();
         services.AddScoped<UserManagementService>();

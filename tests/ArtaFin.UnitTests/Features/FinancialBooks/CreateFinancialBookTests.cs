@@ -91,6 +91,12 @@ public sealed class CreateFinancialBookTests
             => Task.FromResult(AddedAccounts.Any(account =>
                 account.FinancialBookId == financialBookId && account.Code == normalizedCode));
 
+        public Task<IReadOnlyList<Account>> GetForHierarchyAsync(
+            Guid financialBookId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<Account>>(AddedAccounts
+                .Where(account => account.FinancialBookId == financialBookId)
+                .ToArray());
+
         public Task<bool> DeleteIfUnusedAsync(Account account, CancellationToken cancellationToken)
             => Task.FromResult(false);
 

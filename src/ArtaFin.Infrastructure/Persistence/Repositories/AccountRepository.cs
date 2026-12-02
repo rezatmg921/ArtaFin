@@ -55,6 +55,28 @@ internal sealed class AccountRepository(ArtaFinDbContext dbContext)
         return snapshot;
     }
 
+    public Task<Account?> GetByCodeAsync(
+        Guid financialBookId,
+        string normalizedCode,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(normalizedCode);
+
+        return dbContext.Accounts.AsNoTracking().SingleOrDefaultAsync(
+            account => account.FinancialBookId == financialBookId &&
+                       account.Code == normalizedCode,
+            cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<Account>> GetForHierarchyAsync(
+        Guid financialBookId,
+        CancellationToken cancellationToken) =>
+        await dbContext.Accounts
+            .AsNoTracking()
+            .Where(account => account.FinancialBookId == financialBookId)
+            .OrderBy(account => account.Id)
+            .ToListAsync(cancellationToken);
+
     public Task<bool> ExistsByCodeAsync(
         Guid financialBookId,
         string normalizedCode,
@@ -67,6 +89,34 @@ internal sealed class AccountRepository(ArtaFinDbContext dbContext)
                        account.Code == normalizedCode,
             cancellationToken);
     }
+
+    public Task<bool> HasPostedJournalEntriesAsync(
+        Guid financialBookId,
+        Guid accountId,
+        CancellationToken cancellationToken) =>
+        dbContext.JournalEntries.AnyAsync(
+            entry => entry.FinancialBookId == financialBookId &&
+                     entry.Lines.Any(line => line.AccountId == accountId),
+            cancellationToken);
+
+    public async Task AddHierarchyChangeAsync(
+        AccountHierarchyChange change,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        await dbContext.AccountHierarchyChanges.AddAsync(change, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<AccountHierarchyChange>> GetHierarchyChangesAsync(
+        Guid financialBookId,
+        Guid accountId,
+        CancellationToken cancellationToken) =>
+        await dbContext.AccountHierarchyChanges
+            .AsNoTracking()
+            .Where(change => change.FinancialBookId == financialBookId && change.AccountId == accountId)
+            .OrderByDescending(change => change.OccurredAt)
+            .ThenByDescending(change => change.Id)
+            .ToListAsync(cancellationToken);
 
     public async Task<bool> DeleteIfUnusedAsync(
         Account account,

@@ -77,6 +77,7 @@ public sealed class Account : AggregateRoot
     public const int MaxNameLength = 200;
 
     public Guid FinancialBookId { get; }
+    public Guid? ParentAccountId { get; private set; }
     public string Code { get; }
     public string Name { get; private set; }
     public AccountType Type { get; }
@@ -163,6 +164,36 @@ public sealed class Account : AggregateRoot
 
         return new Account(id, financialBookId, normalizedCode, normalizedName,
             type, effectiveNormalBalance, effectiveBalancePolicy, createdAt, balanceSheetClassification);
+    }
+
+    /// <summary>
+    /// Assigns this account to a parent in the same financial book and account type.
+    /// The supplied ancestry must contain the parent and all of its ancestors; the
+    /// application layer is responsible for loading that chain before calling this method.
+    /// </summary>
+    public void ChangeParent(Account? parent, IReadOnlyCollection<Guid>? parentAndAncestorIds = null)
+    {
+        if (parent is null)
+        {
+            if (parentAndAncestorIds is not null)
+                throw new DomainException("Ancestor ids cannot be supplied when removing an account parent.");
+
+            ParentAccountId = null;
+            return;
+        }
+
+        if (parent.Id == Id)
+            throw new DomainException("An account cannot be its own parent.");
+        if (parent.FinancialBookId != FinancialBookId)
+            throw new DomainException("Parent and child accounts must belong to the same financial book.");
+        if (parent.Type != Type)
+            throw new DomainException("Parent and child accounts must have the same account type.");
+        if (parentAndAncestorIds is null || !parentAndAncestorIds.Contains(parent.Id))
+            throw new DomainException("The parent account ancestry must include the selected parent.");
+        if (parentAndAncestorIds.Contains(Id))
+            throw new DomainException("Changing the parent would create an account hierarchy cycle.");
+
+        ParentAccountId = parent.Id;
     }
 
     public void Rename(string name)

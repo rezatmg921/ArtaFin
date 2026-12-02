@@ -62,6 +62,24 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                         t.HasCheckConstraint("CK_FinancialPeriodEvents_Type_Valid", "[EventType] IN (1, 2)"));
                 });
 
+            modelBuilder.Entity("ArtaFin.Domain.Finance.AccountHierarchyChange", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("AccountId").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("FinancialBookId").HasColumnType("uniqueidentifier");
+                    b.Property<Guid?>("NewParentAccountId").HasColumnType("uniqueidentifier");
+                    b.Property<DateTimeOffset>("OccurredAt").HasColumnType("datetimeoffset(7)");
+                    b.Property<Guid?>("PreviousParentAccountId").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("PerformedByUserId").HasColumnType("uniqueidentifier");
+                    b.Property<string>("Reason").IsRequired().HasMaxLength(500).HasColumnType("nvarchar(500)");
+                    b.HasKey("Id");
+                    b.HasIndex("FinancialBookId", "AccountId", "OccurredAt")
+                        .HasDatabaseName("IX_AccountHierarchyChanges_Book_Account_OccurredAt");
+                    b.ToTable("AccountHierarchyChanges", null, t =>
+                        t.HasCheckConstraint("CK_AccountHierarchyChanges_Parent_Changed",
+                            "([PreviousParentAccountId] IS NULL AND [NewParentAccountId] IS NOT NULL) OR ([PreviousParentAccountId] IS NOT NULL AND ([NewParentAccountId] IS NULL OR [PreviousParentAccountId] <> [NewParentAccountId]))"));
+                });
+
             modelBuilder.Entity("ArtaFin.Domain.Finance.FixedAsset", b =>
                 {
                     b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uniqueidentifier");
@@ -186,6 +204,9 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                     b.Property<byte>("NormalBalance")
                         .HasColumnType("tinyint");
 
+                    b.Property<Guid?>("ParentAccountId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -203,6 +224,9 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
 
                     b.HasAlternateKey("FinancialBookId", "Id")
                         .HasName("AK_Accounts_FinancialBookId_Id");
+
+                    b.HasIndex("FinancialBookId", "ParentAccountId")
+                        .HasDatabaseName("IX_Accounts_FinancialBookId_ParentAccountId");
 
                     b.HasIndex("FinancialBookId", "Code")
                         .IsUnique()
@@ -225,6 +249,8 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_Accounts_FinancingLiabilityType_Valid", "[FinancingLiabilityType] IN (0, 1, 2, 3)");
 
                             t.HasCheckConstraint("CK_Accounts_NormalBalance_Valid", "[NormalBalance] IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_Accounts_Parent_NotSelf", "[ParentAccountId] IS NULL OR [ParentAccountId] <> [Id]");
 
                             t.HasCheckConstraint("CK_Accounts_Status_Valid", "[Status] IN (1, 2)");
 
@@ -1424,6 +1450,12 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("ArtaFin.Domain.Finance.Account", b =>
                 {
+                    b.HasOne("ArtaFin.Domain.Finance.Account", null)
+                        .WithMany()
+                        .HasForeignKey("FinancialBookId", "ParentAccountId")
+                        .HasPrincipalKey("FinancialBookId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("ArtaFin.Domain.Finance.FinancialBook", null)
                         .WithMany()
                         .HasForeignKey("FinancialBookId")

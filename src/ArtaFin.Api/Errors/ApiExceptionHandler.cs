@@ -5,6 +5,7 @@ using ArtaFin.Application.Features.CashFlowAllocations;
 using ArtaFin.Application.Features.CashFlowNonCashDisclosures;
 using ArtaFin.Application.Features.LeaseAccounting;
 using ArtaFin.Application.Features.Accounts.DeleteAccount;
+using ArtaFin.Application.Features.Accounts.ChangeAccountParent;
 using ArtaFin.Application.Features.Accounts.GetAccountLedger;
 using ArtaFin.Application.Features.Accounts.UpdateAccount;
 using ArtaFin.Application.Features.FinancialBooks.InviteMember;
@@ -62,9 +63,14 @@ internal sealed class ApiExceptionHandler(
                     concurrency.DiagnosticDetails is null
                         ? "The resource was modified by another operation. Please reload and try again."
                         : $"The resource was modified by another operation. Diagnostics: {concurrency.DiagnosticDetails}"),
+            AccountHierarchyChangeNotAllowedException =>
+                (StatusCodes.Status409Conflict, "Account hierarchy change prohibited", exception.Message),
             AccountHasJournalEntriesException =>
                 (StatusCodes.Status409Conflict, "Account has accounting history",
                     "The account is referenced by journal entries. Deactivate it instead of deleting it."),
+            AccountHasChildAccountsException =>
+                (StatusCodes.Status409Conflict, "Account has child accounts",
+                    "Reassign or detach the child accounts before deleting this account."),
             AccountPreconditionFailedException =>
                 (StatusCodes.Status412PreconditionFailed, "Account version mismatch",
                     "The account has changed since it was last retrieved. Fetch the latest version and retry."),
