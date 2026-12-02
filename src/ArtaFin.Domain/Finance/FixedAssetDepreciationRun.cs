@@ -54,7 +54,7 @@ public sealed class FixedAssetDepreciationRun : Entity
             throw new ArgumentOutOfRangeException(nameof(period), "Depreciation amount must be positive.");
         if (period.PolicyId == Guid.Empty || period.PolicyVersion < 1)
             throw new ArgumentException("A valid depreciation policy reference is required.", nameof(period));
-        if (!StringComparer.Ordinal.Equals(period.DepreciationAmount.Currency.Code, asset.Currency))
+        if (!StringComparer.Ordinal.Equals(period.DepreciationAmount.Currency, asset.Currency))
             throw new DomainException("Depreciation amount currency does not match the fixed asset.");
 
         return new FixedAssetDepreciationRun(
