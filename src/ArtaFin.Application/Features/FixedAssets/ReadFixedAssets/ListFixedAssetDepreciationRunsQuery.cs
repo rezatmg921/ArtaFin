@@ -7,7 +7,7 @@ using MediatR;
 namespace ArtaFin.Application.Features.FixedAssets.ReadFixedAssets;
 
 public sealed record ListFixedAssetDepreciationRunsQuery(Guid FinancialBookId, Guid FixedAssetId)
-    : IRequest<IReadOnlyList<FixedAssetDepreciationRun>>;
+    : IRequest<IReadOnlyList<FixedAssetDepreciationRun>?>;
 
 public sealed class ListFixedAssetDepreciationRunsQueryHandler(
     ICurrentUser currentUser,
@@ -15,9 +15,9 @@ public sealed class ListFixedAssetDepreciationRunsQueryHandler(
     IFixedAssetRepository fixedAssetRepository,
     IFixedAssetDepreciationRunRepository runRepository,
     TimeProvider timeProvider)
-    : IRequestHandler<ListFixedAssetDepreciationRunsQuery, IReadOnlyList<FixedAssetDepreciationRun>>
+    : IRequestHandler<ListFixedAssetDepreciationRunsQuery, IReadOnlyList<FixedAssetDepreciationRun>?>
 {
-    public async Task<IReadOnlyList<FixedAssetDepreciationRun>> Handle(
+    public async Task<IReadOnlyList<FixedAssetDepreciationRun>?> Handle(
         ListFixedAssetDepreciationRunsQuery query,
         CancellationToken cancellationToken)
     {
@@ -40,7 +40,7 @@ public sealed class ListFixedAssetDepreciationRunsQueryHandler(
         var asset = await fixedAssetRepository.GetByIdAsync(
             book.Id, query.FixedAssetId, cancellationToken);
         if (asset is null)
-            return [];
+            return null;
 
         return await runRepository.ListAsync(book.Id, asset.Id, cancellationToken);
     }
