@@ -81,8 +81,14 @@ public sealed class FixedAssetReadApiTests
     {
         public FixedAsset Asset { get; } = CreateAsset();
         public bool ReturnNullForGet { get; set; }
-        public StubListHandler ListHandler { get; } = new();
-        public StubGetHandler GetHandler { get; } = new();
+        public StubListHandler ListHandler { get; }
+        public StubGetHandler GetHandler { get; }
+
+        public ApiFactory()
+        {
+            ListHandler = new StubListHandler(Asset);
+            GetHandler = new StubGetHandler(Asset, () => ReturnNullForGet);
+        }
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
@@ -128,23 +134,24 @@ public sealed class FixedAssetReadApiTests
         }
     }
 
-    private sealed class StubListHandler : IRequestHandler<ListFixedAssetsQuery, FixedAssetPage>
+    private sealed class StubListHandler(FixedAsset asset) : IRequestHandler<ListFixedAssetsQuery, FixedAssetPage>
     {
         public ListFixedAssetsQuery? LastQuery { get; private set; }
         public Task<FixedAssetPage> Handle(ListFixedAssetsQuery request, CancellationToken cancellationToken)
         {
             LastQuery = request;
-            return Task.FromResult(new FixedAssetPage([], false));
+            return Task.FromResult(new FixedAssetPage([asset], false));
         }
     }
 
-    private sealed class StubGetHandler : IRequestHandler<GetFixedAssetQuery, FixedAsset?>
+    private sealed class StubGetHandler(FixedAsset asset, Func<bool> returnNull)
+        : IRequestHandler<GetFixedAssetQuery, FixedAsset?>
     {
         public GetFixedAssetQuery? LastQuery { get; private set; }
         public Task<FixedAsset?> Handle(GetFixedAssetQuery request, CancellationToken cancellationToken)
         {
             LastQuery = request;
-            return Task.FromResult<FixedAsset?>(null);
+            return Task.FromResult<FixedAsset?>(returnNull() ? null : asset);
         }
     }
 
