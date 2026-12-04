@@ -102,6 +102,24 @@ public sealed class PostFixedAssetImpairmentCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_BackdatedAssessmentAfterLaterImpairmentReversal_RejectsWithoutPosting()
+    {
+        var fixture = new Fixture();
+        fixture.AssetRepository.TotalImpairmentAmount = 30m;
+        fixture.AssetRepository.ImpairmentAmountThroughDate = 30m;
+        fixture.AssetRepository.TotalReversalAmount = 10m;
+        fixture.AssetRepository.ReversalAmountThroughDate = 0m;
+
+        await Assert.ThrowsAsync<DomainException>(() => fixture.CreateHandler().Handle(
+            new PostFixedAssetImpairmentCommand(BookId, AssetId, 60m, AccountingDate),
+            CancellationToken.None));
+
+        Assert.Null(fixture.JournalRepository.AddedEntry);
+        Assert.Null(fixture.AssetRepository.AddedEvent);
+        Assert.Equal(0, fixture.UnitOfWork.SaveChangesCalls);
+    }
+
+    [Fact]
     public async Task Handle_WhenCarryingAmountChangesBeforeCommit_RejectsStaleAssessment()
     {
         var fixture = new Fixture();
@@ -222,6 +240,10 @@ public sealed class PostFixedAssetImpairmentCommandHandlerTests
         public FixedAsset? Asset { get; set; }
         public FixedAssetEvent? ExistingEvent { get; set; }
         public FixedAssetEvent? AddedEvent { get; private set; }
+        public decimal TotalImpairmentAmount { get; set; }
+        public decimal ImpairmentAmountThroughDate { get; set; }
+        public decimal TotalReversalAmount { get; set; }
+        public decimal ReversalAmountThroughDate { get; set; }
 
         public Task<bool> ExistsByAssetNumberAsync(Guid financialBookId, string assetNumber, CancellationToken cancellationToken) =>
             Task.FromResult(false);
@@ -243,10 +265,20 @@ public sealed class PostFixedAssetImpairmentCommandHandlerTests
                 ExistingEvent.AccountingDate == accountingDate ? ExistingEvent : null);
 
         public Task<decimal> GetTotalEventAmountAsync(Guid financialBookId, Guid fixedAssetId, FixedAssetEventType eventType, CancellationToken cancellationToken) =>
-            Task.FromResult(0m);
+            Task.FromResult(eventType switch
+            {
+                FixedAssetEventType.ImpairmentPosted => TotalImpairmentAmount,
+                FixedAssetEventType.ImpairmentReversed => TotalReversalAmount,
+                _ => 0m
+            });
 
         public Task<decimal> GetTotalEventAmountThroughDateAsync(Guid financialBookId, Guid fixedAssetId, FixedAssetEventType eventType, DateOnly throughDate, CancellationToken cancellationToken) =>
-            Task.FromResult(0m);
+            Task.FromResult(eventType switch
+            {
+                FixedAssetEventType.ImpairmentPosted => ImpairmentAmountThroughDate,
+                FixedAssetEventType.ImpairmentReversed => ReversalAmountThroughDate,
+                _ => 0m
+            });
 
         public Task<FixedAsset?> GetByIdAsync(Guid financialBookId, Guid assetId, CancellationToken cancellationToken) =>
             Task.FromResult<FixedAsset?>(Asset);
