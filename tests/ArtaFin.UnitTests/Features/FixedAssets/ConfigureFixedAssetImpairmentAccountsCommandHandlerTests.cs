@@ -49,6 +49,34 @@ public sealed class ConfigureFixedAssetImpairmentAccountsCommandHandlerTests
         Assert.Equal(0, fixture.UnitOfWork.SaveCalls);
     }
 
+    [Fact]
+    public async Task Handle_WhenAccumulatedImpairmentAccountIsNotCreditNormalAsset_RejectsWithoutSaving()
+    {
+        var fixture = new Fixture();
+
+        await Assert.ThrowsAsync<DomainException>(() => fixture.CreateHandler().HandleAsync(
+            new ConfigureFixedAssetImpairmentAccountsCommand(BookId, AssetId, OtherExpenseId, ExpenseId),
+            CancellationToken.None));
+
+        Assert.Null(fixture.Asset.AccumulatedImpairmentAccountId);
+        Assert.Equal(0, fixture.UnitOfWork.SaveCalls);
+        Assert.Equal(0, fixture.UnitOfWork.TransactionCalls);
+    }
+
+    [Fact]
+    public async Task Handle_WhenImpairmentExpenseAccountIsNotDebitNormalExpense_RejectsWithoutSaving()
+    {
+        var fixture = new Fixture();
+
+        await Assert.ThrowsAsync<DomainException>(() => fixture.CreateHandler().HandleAsync(
+            new ConfigureFixedAssetImpairmentAccountsCommand(BookId, AssetId, ReserveId, ReserveId),
+            CancellationToken.None));
+
+        Assert.Null(fixture.Asset.ImpairmentExpenseAccountId);
+        Assert.Equal(0, fixture.UnitOfWork.SaveCalls);
+        Assert.Equal(0, fixture.UnitOfWork.TransactionCalls);
+    }
+
     private sealed class Fixture
     {
         private readonly FinancialBook _book = FinancialBook.Create(
