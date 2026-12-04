@@ -149,7 +149,8 @@ public sealed class FixedAssetImpairmentPostingIntegrationTests : IAsyncLifetime
             var impairmentEntry = entries[impairmentEntryId];
             Assert.Equal(ImpairmentDate, impairmentEntry.AccountingDate);
             Assert.Equal(2, impairmentEntry.Lines.Count);
-            Assert.Equal(50m, impairmentEntry.Lines.Sum(line => line.Amount.Amount));
+            Assert.Equal(50m, impairmentEntry.Lines.Where(line => line.Side == PostingSide.Debit).Sum(line => line.Amount.Amount));
+            Assert.Equal(50m, impairmentEntry.Lines.Where(line => line.Side == PostingSide.Credit).Sum(line => line.Amount.Amount));
             Assert.Equal(50m, impairmentEntry.Lines.Single(
                 line => line.Side == PostingSide.Debit).Amount.Amount);
             Assert.Equal(impairmentExpenseAccountId, impairmentEntry.Lines.Single(
@@ -160,7 +161,8 @@ public sealed class FixedAssetImpairmentPostingIntegrationTests : IAsyncLifetime
             var reversalEntry = entries[reversalEntryId];
             Assert.Equal(ReversalDate, reversalEntry.AccountingDate);
             Assert.Equal(2, reversalEntry.Lines.Count);
-            Assert.Equal(20m, reversalEntry.Lines.Sum(line => line.Amount.Amount));
+            Assert.Equal(20m, reversalEntry.Lines.Where(line => line.Side == PostingSide.Debit).Sum(line => line.Amount.Amount));
+            Assert.Equal(20m, reversalEntry.Lines.Where(line => line.Side == PostingSide.Credit).Sum(line => line.Amount.Amount));
             Assert.Equal(20m, reversalEntry.Lines.Single(
                 line => line.Side == PostingSide.Debit).Amount.Amount);
             Assert.Equal(accumulatedImpairmentAccountId, reversalEntry.Lines.Single(
