@@ -125,6 +125,17 @@ public sealed class FixedAssetImpairmentPostingIntegrationTests : IAsyncLifetime
                 CancellationToken.None));
         }
 
+        var secondImpairmentDate = new DateOnly(2026, 12, 1);
+        Guid secondImpairmentEntryId;
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var handler = CreatePostHandler(scope.ServiceProvider, ownerId);
+            secondImpairmentEntryId = Assert.IsType<Guid>(await handler.Handle(
+                new PostFixedAssetImpairmentCommand(
+                    bookId, assetId, 40m, secondImpairmentDate),
+                CancellationToken.None));
+        }
+
         Guid reversalEntryId;
         await using (var scope = provider.CreateAsyncScope())
         {
@@ -141,10 +152,11 @@ public sealed class FixedAssetImpairmentPostingIntegrationTests : IAsyncLifetime
                 .AsNoTracking()
                 .Include(entry => entry.Lines)
                 .Where(entry => entry.Id == impairmentEntryId ||
+                                entry.Id == secondImpairmentEntryId ||
                                 entry.Id == reversalEntryId)
                 .ToDictionaryAsync(entry => entry.Id);
 
-            Assert.Equal(2, entries.Count);
+            Assert.Equal(3, entries.Count);
 
             var impairmentEntry = entries[impairmentEntryId];
             Assert.Equal(ImpairmentDate, impairmentEntry.AccountingDate);
@@ -158,12 +170,24 @@ public sealed class FixedAssetImpairmentPostingIntegrationTests : IAsyncLifetime
             Assert.Equal(accumulatedImpairmentAccountId, impairmentEntry.Lines.Single(
                 line => line.Side == PostingSide.Credit).AccountId);
 
+            var secondImpairmentEntry = entries[secondImpairmentEntryId];
+            Assert.Equal(secondImpairmentDate, secondImpairmentEntry.AccountingDate);
+            Assert.Equal(2, secondImpairmentEntry.Lines.Count);
+            Assert.Equal(10m, secondImpairmentEntry.Lines
+                .Where(line => line.Side == PostingSide.Debit).Sum(line => line.Amount.Amount));
+            Assert.Equal(10m, secondImpairmentEntry.Lines
+                .Where(line => line.Side == PostingSide.Credit).Sum(line => line.Amount.Amount));
+            Assert.Equal(impairmentExpenseAccountId, secondImpairmentEntry.Lines.Single(
+                line => line.Side == PostingSide.Debit).AccountId);
+            Assert.Equal(accumulatedImpairmentAccountId, secondImpairmentEntry.Lines.Single(
+                line => line.Side == PostingSide.Credit).AccountId);
+
             var reversalEntry = entries[reversalEntryId];
             Assert.Equal(ReversalDate, reversalEntry.AccountingDate);
             Assert.Equal(2, reversalEntry.Lines.Count);
-            Assert.Equal(20m, reversalEntry.Lines.Where(line => line.Side == PostingSide.Debit).Sum(line => line.Amount.Amount));
-            Assert.Equal(20m, reversalEntry.Lines.Where(line => line.Side == PostingSide.Credit).Sum(line => line.Amount.Amount));
-            Assert.Equal(20m, reversalEntry.Lines.Single(
+            Assert.Equal(30m, reversalEntry.Lines.Where(line => line.Side == PostingSide.Debit).Sum(line => line.Amount.Amount));
+            Assert.Equal(30m, reversalEntry.Lines.Where(line => line.Side == PostingSide.Credit).Sum(line => line.Amount.Amount));
+            Assert.Equal(30m, reversalEntry.Lines.Single(
                 line => line.Side == PostingSide.Debit).Amount.Amount);
             Assert.Equal(accumulatedImpairmentAccountId, reversalEntry.Lines.Single(
                 line => line.Side == PostingSide.Debit).AccountId);
@@ -183,9 +207,15 @@ public sealed class FixedAssetImpairmentPostingIntegrationTests : IAsyncLifetime
             Assert.Equal(impairmentEntryId, impairmentEvent.JournalEntryId);
             Assert.Equal(ImpairmentDate, impairmentEvent.AccountingDate);
 
+            var secondImpairmentEvent = Assert.Single(events,
+                item => item.EventType == FixedAssetEventType.ImpairmentPosted &&
+                        item.AccountingDate == secondImpairmentDate);
+            Assert.Equal(10m, secondImpairmentEvent.Amount);
+            Assert.Equal(secondImpairmentEntryId, secondImpairmentEvent.JournalEntryId);
+
             var reversalEvent = Assert.Single(events,
                 item => item.EventType == FixedAssetEventType.ImpairmentReversed);
-            Assert.Equal(20m, reversalEvent.Amount);
+            Assert.Equal(30m, reversalEvent.Amount);
             Assert.Equal(reversalEntryId, reversalEvent.JournalEntryId);
             Assert.Equal(ReversalDate, reversalEvent.AccountingDate);
 
@@ -202,8 +232,8 @@ public sealed class FixedAssetImpairmentPostingIntegrationTests : IAsyncLifetime
             Assert.Equal(30m, netImpairment);
         }
 
-        // Repeating either command for the same asset/date must return the original
-        // journal entry rather than creating a duplicate posting.
+        // Repeating impairment and reversal commands for the same asset/date must
+        // return the original journal entries rather than creating duplicate postings.
         await using (var scope = provider.CreateAsyncScope())
         {
             var handler = CreatePostHandler(scope.ServiceProvider, ownerId);
@@ -212,6 +242,16 @@ public sealed class FixedAssetImpairmentPostingIntegrationTests : IAsyncLifetime
                     bookId, assetId, 50m, ImpairmentDate),
                 CancellationToken.None);
             Assert.Equal(impairmentEntryId, duplicate);
+        }
+
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var handler = CreatePostHandler(scope.ServiceProvider, ownerId);
+            var duplicate = await handler.Handle(
+                new PostFixedAssetImpairmentCommand(
+                    bookId, assetId, 40m, secondImpairmentDate),
+                CancellationToken.None);
+            Assert.Equal(secondImpairmentEntryId, duplicate);
         }
 
         await using (var scope = provider.CreateAsyncScope())
@@ -226,9 +266,9 @@ public sealed class FixedAssetImpairmentPostingIntegrationTests : IAsyncLifetime
 
         await using (var verification = new ArtaFinDbContext(_options))
         {
-            Assert.Equal(3, await verification.JournalEntries.CountAsync(
+            Assert.Equal(4, await verification.JournalEntries.CountAsync(
                 entry => entry.FinancialBookId == bookId));
-            Assert.Equal(2, await verification.FixedAssetEvents.CountAsync(
+            Assert.Equal(3, await verification.FixedAssetEvents.CountAsync(
                 item => item.FinancialBookId == bookId &&
                         item.FixedAssetId == assetId));
         }
