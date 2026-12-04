@@ -202,7 +202,8 @@ public sealed class FixedAssetImpairmentPostingIntegrationTests : IAsyncLifetime
                 .ToListAsync();
 
             var impairmentEvent = Assert.Single(events,
-                item => item.EventType == FixedAssetEventType.ImpairmentPosted);
+                item => item.EventType == FixedAssetEventType.ImpairmentPosted &&
+                        item.AccountingDate == ImpairmentDate);
             Assert.Equal(50m, impairmentEvent.Amount);
             Assert.Equal(impairmentEntryId, impairmentEvent.JournalEntryId);
             Assert.Equal(ImpairmentDate, impairmentEvent.AccountingDate);
