@@ -177,14 +177,14 @@ public sealed class FixedAssetImpairmentPostingIntegrationTests : IAsyncLifetime
                 .OrderBy(item => item.EventType)
                 .ToListAsync();
 
-            var impairmentEvent = Assert.Single(events.Where(
-                item => item.EventType == FixedAssetEventType.ImpairmentPosted));
+            var impairmentEvent = Assert.Single(events,
+                item => item.EventType == FixedAssetEventType.ImpairmentPosted);
             Assert.Equal(50m, impairmentEvent.Amount);
             Assert.Equal(impairmentEntryId, impairmentEvent.JournalEntryId);
             Assert.Equal(ImpairmentDate, impairmentEvent.AccountingDate);
 
-            var reversalEvent = Assert.Single(events.Where(
-                item => item.EventType == FixedAssetEventType.ImpairmentReversed));
+            var reversalEvent = Assert.Single(events,
+                item => item.EventType == FixedAssetEventType.ImpairmentReversed);
             Assert.Equal(20m, reversalEvent.Amount);
             Assert.Equal(reversalEntryId, reversalEvent.JournalEntryId);
             Assert.Equal(ReversalDate, reversalEvent.AccountingDate);
