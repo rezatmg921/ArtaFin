@@ -154,7 +154,7 @@ public sealed class PostFixedAssetImpairmentCommandHandler(
             financialBookId, fixedAssetId, FixedAssetEventType.ImpairmentReversed,
             accountingDate, cancellationToken);
         if (allDepreciation > depreciationThroughDate ||
-            allImpairment > impairmentThroughDate + reversalsThroughDate ||
+            allImpairment > impairmentThroughDate ||
             allReversals > reversalsThroughDate)
             throw new DomainException(
                 "A backdated impairment cannot be posted after later depreciation or impairment activity. Reverse or repost subsequent asset transactions first.");
