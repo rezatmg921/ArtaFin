@@ -681,13 +681,31 @@ internal sealed record DisposeFixedAssetRequest(
 
 internal sealed record FixedAssetDisposedResponse(Guid FixedAssetId, Guid JournalEntryId);
 
-public sealed record FixedAssetImpairmentStatusResponse(\n    Guid FixedAssetId, string Currency, decimal TotalImpairmentAmount,\n    decimal TotalReversalAmount, decimal NetImpairmentAmount);\npublic sealed record ConfigureFixedAssetImpairmentAccountsRequest(Guid AccumulatedImpairmentAccountId, Guid ImpairmentExpenseAccountId);
-public sealed record PostFixedAssetImpairmentRequest(decimal RecoverableAmount, DateOnly? AccountingDate = null);
-public sealed record FixedAssetImpairmentPostedResponse(Guid FixedAssetId, decimal RecoverableAmount, Guid JournalEntryId);
-public sealed record ReverseFixedAssetImpairmentRequest(decimal RecoverableAmount, DateOnly? AccountingDate = null);
-public sealed record FixedAssetImpairmentReversedResponse(Guid FixedAssetId, decimal RecoverableAmount, Guid JournalEntryId);
-(Guid AccumulatedImpairmentAccountId, Guid ImpairmentExpenseAccountId);
-public sealed record PostFixedAssetImpairmentRequest(decimal RecoverableAmount, DateOnly? AccountingDate = null);
-public sealed record FixedAssetImpairmentPostedResponse(Guid FixedAssetId, decimal RecoverableAmount, Guid JournalEntryId);
-public sealed record ReverseFixedAssetImpairmentRequest(decimal RecoverableAmount, DateOnly? AccountingDate = null);
-public sealed record FixedAssetImpairmentReversedResponse(Guid FixedAssetId, decimal RecoverableAmount, Guid JournalEntryId);
+public sealed record FixedAssetImpairmentStatusResponse(
+    Guid FixedAssetId,
+    string Currency,
+    decimal TotalImpairmentAmount,
+    decimal TotalReversalAmount,
+    decimal NetImpairmentAmount);
+
+public sealed record ConfigureFixedAssetImpairmentAccountsRequest(
+    Guid AccumulatedImpairmentAccountId,
+    Guid ImpairmentExpenseAccountId);
+
+public sealed record PostFixedAssetImpairmentRequest(
+    decimal RecoverableAmount,
+    DateOnly? AccountingDate = null);
+
+public sealed record FixedAssetImpairmentPostedResponse(
+    Guid FixedAssetId,
+    decimal RecoverableAmount,
+    Guid JournalEntryId);
+
+public sealed record ReverseFixedAssetImpairmentRequest(
+    decimal RecoverableAmount,
+    DateOnly? AccountingDate = null);
+
+public sealed record FixedAssetImpairmentReversedResponse(
+    Guid FixedAssetId,
+    decimal RecoverableAmount,
+    Guid JournalEntryId);
