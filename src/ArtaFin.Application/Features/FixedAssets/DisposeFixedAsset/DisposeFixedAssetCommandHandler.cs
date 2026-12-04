@@ -89,12 +89,13 @@ public sealed class DisposeFixedAssetCommandHandler(
                 impairmentReserveAccount.NormalBalance != AccountNormalBalance.Credit)
                 throw new DomainException("The accumulated-impairment account must be a credit-normal Asset account.");
         }
+        // Depreciation is constrained by the depreciable base, but IAS 36 impairment
+        // losses may reduce carrying amount below residual value. Do not apply the
+        // depreciation ceiling to the combined depreciation and impairment balance.
         var accumulatedDepreciation = postedDepreciation + postedImpairment;
-        var depreciableBase = asset.AcquisitionCost - asset.ResidualValue;
-        if (accumulatedDepreciation > depreciableBase)
-            throw new DomainException("Posted depreciation and impairment exceed the asset's depreciable base.");
-
         var carryingAmount = asset.AcquisitionCost - accumulatedDepreciation;
+        if (carryingAmount < 0m)
+            throw new DomainException("Posted depreciation and impairment exceed the asset's acquisition cost.");
         var gain = Math.Max(command.ProceedsAmount - carryingAmount, 0m);
         var loss = Math.Max(carryingAmount - command.ProceedsAmount, 0m);
 
