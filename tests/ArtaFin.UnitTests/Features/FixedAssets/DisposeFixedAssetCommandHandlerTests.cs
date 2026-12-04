@@ -49,6 +49,25 @@ public sealed class DisposeFixedAssetCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_WhenImpairmentReducesCarryingAmountBelowResidualValue_AllowsDisposal()
+    {
+        var fixture = new Fixture();
+        fixture.AssetRepository.ImpairmentAmountThroughDate = 80m;
+
+        var result = await fixture.CreateHandler().Handle(
+            new DisposeFixedAssetCommand(BookId, AssetId, 0m, AccountingDate: AccountingDate),
+            CancellationToken.None);
+
+        var entry = Assert.IsType<JournalEntry>(fixture.JournalRepository.AddedEntry);
+        Assert.Equal(entry.Id, result);
+        Assert.Equal(3, entry.Lines.Count);
+        AssertLine(entry.Lines[0], AccumulatedAccountId, PostingSide.Debit, 20m);
+        AssertLine(entry.Lines[1], ImpairmentReserveAccountId, PostingSide.Debit, 80m);
+        AssertLine(entry.Lines[2], CostAccountId, PostingSide.Credit, 100m);
+        Assert.Equal(FixedAssetStatus.Disposed, fixture.Asset.Status);
+    }
+
+    [Fact]
     public async Task Handle_WhenAssetWasAlreadyDisposed_ReturnsOriginalJournalEntry()
     {
         var fixture = new Fixture();
@@ -69,7 +88,7 @@ public sealed class DisposeFixedAssetCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_WhenContraBalancesExceedDepreciableBase_RejectsWithoutPosting()
+    public async Task Handle_WhenContraBalancesExceedAcquisitionCost_RejectsWithoutPosting()
     {
         var fixture = new Fixture();
         fixture.DepreciationRepository.TotalPostedAmount = 85m;
@@ -182,6 +201,7 @@ public sealed class DisposeFixedAssetCommandHandlerTests
         public FixedAsset? Asset { get; set; }
         public FixedAssetEvent? ExistingDisposal { get; set; }
         public FixedAssetEvent? AddedEvent { get; private set; }
+        public decimal ImpairmentAmountThroughDate { get; set; } = 30m;
         public Task<bool> ExistsByAssetNumberAsync(Guid financialBookId, string assetNumber, CancellationToken cancellationToken) => Task.FromResult(false);
         public Task AddAsync(FixedAsset asset, CancellationToken cancellationToken) => Task.CompletedTask;
         public Task AddEventAsync(FixedAssetEvent assetEvent, CancellationToken cancellationToken)
@@ -196,7 +216,7 @@ public sealed class DisposeFixedAssetCommandHandlerTests
         public Task<decimal> GetTotalEventAmountAsync(Guid financialBookId, Guid fixedAssetId, FixedAssetEventType eventType, CancellationToken cancellationToken) =>
             Task.FromResult(0m);
         public Task<decimal> GetTotalEventAmountThroughDateAsync(Guid financialBookId, Guid fixedAssetId, FixedAssetEventType eventType, DateOnly throughDate, CancellationToken cancellationToken) =>
-            Task.FromResult(eventType == FixedAssetEventType.ImpairmentPosted ? 30m : 0m);
+            Task.FromResult(eventType == FixedAssetEventType.ImpairmentPosted ? ImpairmentAmountThroughDate : 0m);
         public Task<FixedAsset?> GetByIdAsync(Guid financialBookId, Guid assetId, CancellationToken cancellationToken) =>
             Task.FromResult<FixedAsset?>(Asset);
         public Task<FixedAsset?> GetForUpdateAsync(Guid financialBookId, Guid assetId, CancellationToken cancellationToken) =>
