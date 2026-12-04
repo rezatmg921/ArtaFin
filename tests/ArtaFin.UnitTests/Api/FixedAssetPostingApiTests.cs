@@ -104,7 +104,6 @@ public sealed class FixedAssetPostingApiTests
             new { periodStart = "2026-01-01", accountingDate = "2026-01-31" });
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        Assert.Null(factory.Depreciation.JournalEntryIdForRequest);
         Assert.NotNull(factory.Depreciation.LastCommand);
     }
 
@@ -195,7 +194,6 @@ public sealed class FixedAssetPostingApiTests
         public Guid JournalEntryId { get; } = Guid.NewGuid();
         public PostFixedAssetDepreciationCommand? LastCommand { get; private set; }
         public bool ReturnNoContent { get; set; }
-        public Guid? JournalEntryIdForRequest => ReturnNoContent ? null : JournalEntryId;
         public Task<Guid?> Handle(PostFixedAssetDepreciationCommand request, CancellationToken cancellationToken)
         {
             LastCommand = request;
