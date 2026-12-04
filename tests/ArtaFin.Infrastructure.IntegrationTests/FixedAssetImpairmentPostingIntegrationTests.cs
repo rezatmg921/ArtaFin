@@ -1,0 +1,271 @@
+using ArtaFin.Application.Abstractions.Persistence;
+using ArtaFin.Application.Abstractions.Security;
+using ArtaFin.Application.Features.FixedAssets.PostImpairment;
+using ArtaFin.Application.Features.FixedAssets.ReverseImpairment;
+using ArtaFin.Domain.Finance;
+using ArtaFin.Infrastructure;
+using ArtaFin.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace ArtaFin.Infrastructure.IntegrationTests;
+
+public sealed class FixedAssetImpairmentPostingIntegrationTests : IAsyncLifetime
+{
+    private static readonly DateTimeOffset Now =
+        new(2026, 12, 2, 12, 0, 0, TimeSpan.Zero);
+    private static readonly DateOnly ImpairmentDate = new(2026, 11, 30);
+    private static readonly DateOnly ReversalDate = new(2026, 12, 2);
+
+    private readonly string _connectionString;
+    private readonly DbContextOptions<ArtaFinDbContext> _options;
+
+    public FixedAssetImpairmentPostingIntegrationTests()
+    {
+        _connectionString = IntegrationTestDatabase.GetConnectionString();
+        _options = new DbContextOptionsBuilder<ArtaFinDbContext>()
+            .UseSqlServer(_connectionString)
+            .Options;
+    }
+
+    public async Task InitializeAsync()
+    {
+        await using var context = new ArtaFinDbContext(_options);
+        await context.Database.MigrateAsync();
+    }
+
+    [Fact]
+    public async Task ImpairmentAndReversal_PostBalancedEntriesAndPersistImmutableEventsAtomically()
+    {
+        var ownerId = Guid.NewGuid();
+        var bookId = Guid.NewGuid();
+        var assetId = Guid.NewGuid();
+        var costAccountId = Guid.NewGuid();
+        var cashAccountId = Guid.NewGuid();
+        var accumulatedDepreciationAccountId = Guid.NewGuid();
+        var depreciationExpenseAccountId = Guid.NewGuid();
+        var impairmentExpenseAccountId = Guid.NewGuid();
+        var accumulatedImpairmentAccountId = Guid.NewGuid();
+        var capitalizationEntryId = Guid.NewGuid();
+
+        var book = FinancialBook.Create(bookId, ownerId,
+            "Impairment posting integration test", "USD", Now);
+        var costAccount = Account.Create(costAccountId, bookId, "1500",
+            "Equipment", AccountType.Asset, Now);
+        var cashAccount = Account.Create(cashAccountId, bookId, "1000",
+            "Cash", AccountType.Asset, Now);
+        var accumulatedDepreciationAccount = Account.Create(
+            accumulatedDepreciationAccountId, bookId, "1590",
+            "Accumulated depreciation", AccountType.Asset, Now,
+            normalBalance: AccountNormalBalance.Credit);
+        var depreciationExpenseAccount = Account.Create(
+            depreciationExpenseAccountId, bookId, "6100",
+            "Depreciation expense", AccountType.Expense, Now);
+        var impairmentExpenseAccount = Account.Create(
+            impairmentExpenseAccountId, bookId, "6190",
+            "Impairment expense", AccountType.Expense, Now);
+        var accumulatedImpairmentAccount = Account.Create(
+            accumulatedImpairmentAccountId, bookId, "1595",
+            "Accumulated impairment", AccountType.Asset, Now,
+            normalBalance: AccountNormalBalance.Credit);
+
+        var capitalizationEntry = JournalEntry.Post(
+            capitalizationEntryId, bookId, Now, "Capitalize integration-test asset",
+            [
+                new JournalLine(costAccountId, PostingSide.Debit, new Money(100m, "USD")),
+                new JournalLine(cashAccountId, PostingSide.Credit, new Money(100m, "USD"))
+            ],
+            accountingDate: new DateOnly(2026, 1, 1));
+
+        var asset = FixedAsset.Create(
+            assetId, bookId, "FA-IMPAIR-INT-001", "Integration-test equipment",
+            "Equipment", new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 1),
+            100m, 10m, 36, "USD", costAccountId,
+            accumulatedDepreciationAccountId, depreciationExpenseAccountId, Now,
+            accumulatedImpairmentAccountId: accumulatedImpairmentAccountId,
+            impairmentExpenseAccountId: impairmentExpenseAccountId);
+        asset.Capitalize(capitalizationEntryId, Now);
+
+        var policy = FixedAssetDepreciationPolicy.Create(
+            Guid.NewGuid(), bookId, 1, new DateOnly(2026, 1, 1),
+            DepreciationStartConvention.InServiceMonth, MidpointRounding.ToEven);
+
+        await using (var setup = new ArtaFinDbContext(_options))
+        {
+            setup.FinancialBooks.Add(book);
+            setup.Accounts.AddRange(
+                costAccount, cashAccount, accumulatedDepreciationAccount,
+                depreciationExpenseAccount, impairmentExpenseAccount,
+                accumulatedImpairmentAccount);
+            setup.JournalEntries.Add(capitalizationEntry);
+            setup.FixedAssets.Add(asset);
+            setup.FixedAssetDepreciationPolicies.Add(policy);
+            await setup.SaveChangesAsync();
+        }
+
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:ArtaFin"] = _connectionString
+            })
+            .Build();
+        var services = new ServiceCollection();
+        services.AddInfrastructure(configuration);
+        await using var provider = services.BuildServiceProvider();
+
+        Guid impairmentEntryId;
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var handler = CreatePostHandler(scope.ServiceProvider, ownerId);
+            impairmentEntryId = Assert.IsType<Guid>(await handler.Handle(
+                new PostFixedAssetImpairmentCommand(
+                    bookId, assetId, 50m, ImpairmentDate),
+                CancellationToken.None));
+        }
+
+        Guid reversalEntryId;
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var handler = CreateReverseHandler(scope.ServiceProvider, ownerId);
+            reversalEntryId = Assert.IsType<Guid>(await handler.Handle(
+                new ReverseFixedAssetImpairmentCommand(
+                    bookId, assetId, 80m, ReversalDate),
+                CancellationToken.None));
+        }
+
+        await using (var verification = new ArtaFinDbContext(_options))
+        {
+            var entries = await verification.JournalEntries
+                .AsNoTracking()
+                .Include(entry => entry.Lines)
+                .Where(entry => entry.Id == impairmentEntryId ||
+                                entry.Id == reversalEntryId)
+                .ToDictionaryAsync(entry => entry.Id);
+
+            Assert.Equal(2, entries.Count);
+
+            var impairmentEntry = entries[impairmentEntryId];
+            Assert.Equal(ImpairmentDate, impairmentEntry.AccountingDate);
+            Assert.Equal(2, impairmentEntry.Lines.Count);
+            Assert.Equal(50m, impairmentEntry.Lines.Sum(line => line.Amount.Amount));
+            Assert.Equal(50m, impairmentEntry.Lines.Single(
+                line => line.Side == PostingSide.Debit).Amount.Amount);
+            Assert.Equal(impairmentExpenseAccountId, impairmentEntry.Lines.Single(
+                line => line.Side == PostingSide.Debit).AccountId);
+            Assert.Equal(accumulatedImpairmentAccountId, impairmentEntry.Lines.Single(
+                line => line.Side == PostingSide.Credit).AccountId);
+
+            var reversalEntry = entries[reversalEntryId];
+            Assert.Equal(ReversalDate, reversalEntry.AccountingDate);
+            Assert.Equal(2, reversalEntry.Lines.Count);
+            Assert.Equal(20m, reversalEntry.Lines.Sum(line => line.Amount.Amount));
+            Assert.Equal(20m, reversalEntry.Lines.Single(
+                line => line.Side == PostingSide.Debit).Amount.Amount);
+            Assert.Equal(accumulatedImpairmentAccountId, reversalEntry.Lines.Single(
+                line => line.Side == PostingSide.Debit).AccountId);
+            Assert.Equal(impairmentExpenseAccountId, reversalEntry.Lines.Single(
+                line => line.Side == PostingSide.Credit).AccountId);
+
+            var events = await verification.FixedAssetEvents
+                .AsNoTracking()
+                .Where(item => item.FinancialBookId == bookId &&
+                               item.FixedAssetId == assetId)
+                .OrderBy(item => item.EventType)
+                .ToListAsync();
+
+            var impairmentEvent = Assert.Single(events.Where(
+                item => item.EventType == FixedAssetEventType.ImpairmentPosted));
+            Assert.Equal(50m, impairmentEvent.Amount);
+            Assert.Equal(impairmentEntryId, impairmentEvent.JournalEntryId);
+            Assert.Equal(ImpairmentDate, impairmentEvent.AccountingDate);
+
+            var reversalEvent = Assert.Single(events.Where(
+                item => item.EventType == FixedAssetEventType.ImpairmentReversed));
+            Assert.Equal(20m, reversalEvent.Amount);
+            Assert.Equal(reversalEntryId, reversalEvent.JournalEntryId);
+            Assert.Equal(ReversalDate, reversalEvent.AccountingDate);
+
+            var netImpairment = await verification.FixedAssetEvents
+                .Where(item => item.FinancialBookId == bookId &&
+                               item.FixedAssetId == assetId &&
+                               item.EventType == FixedAssetEventType.ImpairmentPosted)
+                .SumAsync(item => item.Amount)
+                - await verification.FixedAssetEvents
+                    .Where(item => item.FinancialBookId == bookId &&
+                                   item.FixedAssetId == assetId &&
+                                   item.EventType == FixedAssetEventType.ImpairmentReversed)
+                    .SumAsync(item => item.Amount);
+            Assert.Equal(30m, netImpairment);
+        }
+
+        // Repeating either command for the same asset/date must return the original
+        // journal entry rather than creating a duplicate posting.
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var handler = CreatePostHandler(scope.ServiceProvider, ownerId);
+            var duplicate = await handler.Handle(
+                new PostFixedAssetImpairmentCommand(
+                    bookId, assetId, 50m, ImpairmentDate),
+                CancellationToken.None);
+            Assert.Equal(impairmentEntryId, duplicate);
+        }
+
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var handler = CreateReverseHandler(scope.ServiceProvider, ownerId);
+            var duplicate = await handler.Handle(
+                new ReverseFixedAssetImpairmentCommand(
+                    bookId, assetId, 80m, ReversalDate),
+                CancellationToken.None);
+            Assert.Equal(reversalEntryId, duplicate);
+        }
+
+        await using (var verification = new ArtaFinDbContext(_options))
+        {
+            Assert.Equal(3, await verification.JournalEntries.CountAsync(
+                entry => entry.FinancialBookId == bookId));
+            Assert.Equal(2, await verification.FixedAssetEvents.CountAsync(
+                item => item.FinancialBookId == bookId &&
+                        item.FixedAssetId == assetId));
+        }
+    }
+
+    private static PostFixedAssetImpairmentCommandHandler CreatePostHandler(
+        IServiceProvider services, Guid ownerId) =>
+        new(
+            new TestCurrentUser(ownerId),
+            services.GetRequiredService<IFinancialBookRepository>(),
+            services.GetRequiredService<IAccountRepository>(),
+            services.GetRequiredService<IFixedAssetRepository>(),
+            services.GetRequiredService<IFixedAssetDepreciationRunRepository>(),
+            services.GetRequiredService<IJournalEntryRepository>(),
+            services.GetRequiredService<IUnitOfWork>(),
+            new FixedTimeProvider(Now));
+
+    private static ReverseFixedAssetImpairmentCommandHandler CreateReverseHandler(
+        IServiceProvider services, Guid ownerId) =>
+        new(
+            new TestCurrentUser(ownerId),
+            services.GetRequiredService<IFinancialBookRepository>(),
+            services.GetRequiredService<IAccountRepository>(),
+            services.GetRequiredService<IFixedAssetRepository>(),
+            services.GetRequiredService<IFixedAssetDepreciationPolicyRepository>(),
+            services.GetRequiredService<IFixedAssetDepreciationRunRepository>(),
+            services.GetRequiredService<IJournalEntryRepository>(),
+            services.GetRequiredService<IUnitOfWork>(),
+            new FixedTimeProvider(Now));
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    private sealed class TestCurrentUser(Guid userId) : ICurrentUser
+    {
+        public Guid UserId { get; } = userId;
+    }
+
+    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+}
