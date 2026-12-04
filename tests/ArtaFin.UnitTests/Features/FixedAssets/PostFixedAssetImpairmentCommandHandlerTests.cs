@@ -46,6 +46,7 @@ public sealed class PostFixedAssetImpairmentCommandHandlerTests
         Assert.Equal(20m, assetEvent.Amount);
         Assert.Equal(entry.Id, assetEvent.JournalEntryId);
         Assert.Equal(1, fixture.UnitOfWork.TransactionCalls);
+        Assert.Equal(1, fixture.UnitOfWork.PeriodLockCalls);
         Assert.Equal(1, fixture.UnitOfWork.SaveChangesCalls);
     }
 
@@ -67,6 +68,7 @@ public sealed class PostFixedAssetImpairmentCommandHandlerTests
         Assert.Null(fixture.JournalRepository.AddedEntry);
         Assert.Null(fixture.AssetRepository.AddedEvent);
         Assert.Equal(0, fixture.UnitOfWork.TransactionCalls);
+        Assert.Equal(0, fixture.UnitOfWork.PeriodLockCalls);
     }
 
     [Fact]
@@ -82,6 +84,8 @@ public sealed class PostFixedAssetImpairmentCommandHandlerTests
         Assert.Equal(71m, entry.Lines[0].Amount.Amount);
         Assert.Equal(71m, entry.Lines[1].Amount.Amount);
         Assert.Equal(71m, fixture.AssetRepository.AddedEvent!.Amount);
+        Assert.Equal(1, fixture.UnitOfWork.TransactionCalls);
+        Assert.Equal(1, fixture.UnitOfWork.PeriodLockCalls);
         Assert.Equal(1, fixture.UnitOfWork.SaveChangesCalls);
     }
 
@@ -133,6 +137,8 @@ public sealed class PostFixedAssetImpairmentCommandHandlerTests
 
         Assert.Null(fixture.JournalRepository.AddedEntry);
         Assert.Null(fixture.AssetRepository.AddedEvent);
+        Assert.Equal(1, fixture.UnitOfWork.TransactionCalls);
+        Assert.Equal(1, fixture.UnitOfWork.PeriodLockCalls);
         Assert.Equal(0, fixture.UnitOfWork.SaveChangesCalls);
     }
 
@@ -334,6 +340,7 @@ public sealed class PostFixedAssetImpairmentCommandHandlerTests
     private sealed class FakeUnitOfWork : IUnitOfWork
     {
         public int TransactionCalls { get; private set; }
+        public int PeriodLockCalls { get; private set; }
         public int SaveChangesCalls { get; private set; }
 
         public Task<int> SaveChangesAsync(CancellationToken cancellationToken)
@@ -346,6 +353,12 @@ public sealed class PostFixedAssetImpairmentCommandHandlerTests
         {
             TransactionCalls++;
             return operation(cancellationToken);
+        }
+
+        public Task AcquireFinancialBookPeriodLockAsync(Guid financialBookId, CancellationToken cancellationToken)
+        {
+            PeriodLockCalls++;
+            return Task.CompletedTask;
         }
     }
 }
