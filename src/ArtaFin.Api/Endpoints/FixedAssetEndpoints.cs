@@ -66,6 +66,22 @@ internal static class FixedAssetEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
+        endpoints.MapGet("/api/financial-books/{financialBookId:guid}/fixed-assets/{fixedAssetId:guid}/impairment", GetImpairmentStatusAsync)
+            .WithName("GetFixedAssetImpairmentStatus")
+            .WithTags("Fixed Assets")
+            .RequireAuthorization("Permission:Accounts.Read")
+            .Produces<FixedAssetImpairmentStatusResponse>()
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status404NotFound);
+
+        endpoints.MapGet("/api/financial-books/{financialBookId:guid}/fixed-assets/{fixedAssetId:guid}/impairment-events", ListImpairmentEventsAsync)
+            .WithName("ListFixedAssetImpairmentEvents")
+            .WithTags("Fixed Assets")
+            .RequireAuthorization("Permission:Accounts.Read")
+            .Produces<IReadOnlyList<FixedAssetEventResponse>>()
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status404NotFound);
+
         endpoints.MapGet("/api/financial-books/{financialBookId:guid}/fixed-assets/{fixedAssetId:guid}/events", ListEventsAsync)
             .WithName("ListFixedAssetEvents")
             .WithTags("Fixed Assets")
@@ -166,6 +182,53 @@ internal static class FixedAssetEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict);
 
         return endpoints;
+    }
+
+    private static async Task<IResult> GetImpairmentStatusAsync(
+        Guid financialBookId,
+        Guid fixedAssetId,
+        ISender sender,
+        CancellationToken cancellationToken)
+    {
+        var asset = await sender.Send(
+            new GetFixedAssetQuery(financialBookId, fixedAssetId), cancellationToken);
+        if (asset is null)
+            return Results.NotFound();
+
+        var events = await sender.Send(
+            new ListFixedAssetEventsQuery(financialBookId, fixedAssetId), cancellationToken);
+        var impairmentAmount = events
+            .Where(item => item.EventType == FixedAssetEventType.ImpairmentPosted)
+            .Sum(item => item.Amount);
+        var reversalAmount = events
+            .Where(item => item.EventType == FixedAssetEventType.ImpairmentReversed)
+            .Sum(item => item.Amount);
+
+        return Results.Ok(new FixedAssetImpairmentStatusResponse(
+            fixedAssetId, asset.Currency, impairmentAmount, reversalAmount,
+            impairmentAmount - reversalAmount));
+    }
+
+    private static async Task<IResult> ListImpairmentEventsAsync(
+        Guid financialBookId,
+        Guid fixedAssetId,
+        ISender sender,
+        CancellationToken cancellationToken)
+    {
+        var asset = await sender.Send(
+            new GetFixedAssetQuery(financialBookId, fixedAssetId), cancellationToken);
+        if (asset is null)
+            return Results.NotFound();
+
+        var events = await sender.Send(
+            new ListFixedAssetEventsQuery(financialBookId, fixedAssetId), cancellationToken);
+        return Results.Ok(events
+            .Where(item => item.EventType is FixedAssetEventType.ImpairmentPosted
+                or FixedAssetEventType.ImpairmentReversed)
+            .Select(item => new FixedAssetEventResponse(
+                item.Id, item.EventType.ToString(), item.AccountingDate, item.Amount, item.Currency,
+                item.JournalEntryId, item.PerformedByUserId, item.OccurredAt, item.CorrectsEventId))
+            .ToArray());
     }
 
     private static async Task<IResult> ListEventsAsync(
@@ -618,7 +681,12 @@ internal sealed record DisposeFixedAssetRequest(
 
 internal sealed record FixedAssetDisposedResponse(Guid FixedAssetId, Guid JournalEntryId);
 
-public sealed record ConfigureFixedAssetImpairmentAccountsRequest(Guid AccumulatedImpairmentAccountId, Guid ImpairmentExpenseAccountId);
+public sealed record FixedAssetImpairmentStatusResponse(\n    Guid FixedAssetId, string Currency, decimal TotalImpairmentAmount,\n    decimal TotalReversalAmount, decimal NetImpairmentAmount);\npublic sealed record ConfigureFixedAssetImpairmentAccountsRequest(Guid AccumulatedImpairmentAccountId, Guid ImpairmentExpenseAccountId);
+public sealed record PostFixedAssetImpairmentRequest(decimal RecoverableAmount, DateOnly? AccountingDate = null);
+public sealed record FixedAssetImpairmentPostedResponse(Guid FixedAssetId, decimal RecoverableAmount, Guid JournalEntryId);
+public sealed record ReverseFixedAssetImpairmentRequest(decimal RecoverableAmount, DateOnly? AccountingDate = null);
+public sealed record FixedAssetImpairmentReversedResponse(Guid FixedAssetId, decimal RecoverableAmount, Guid JournalEntryId);
+(Guid AccumulatedImpairmentAccountId, Guid ImpairmentExpenseAccountId);
 public sealed record PostFixedAssetImpairmentRequest(decimal RecoverableAmount, DateOnly? AccountingDate = null);
 public sealed record FixedAssetImpairmentPostedResponse(Guid FixedAssetId, decimal RecoverableAmount, Guid JournalEntryId);
 public sealed record ReverseFixedAssetImpairmentRequest(decimal RecoverableAmount, DateOnly? AccountingDate = null);
