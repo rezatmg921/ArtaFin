@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using ArtaFin.Application.Abstractions.Persistence;
 using ArtaFin.Application.Abstractions.Security;
 using ArtaFin.Application.Features.FixedAssets.DisposeFixedAsset;
 using ArtaFin.Application.Features.FixedAssets.PostDepreciation;
