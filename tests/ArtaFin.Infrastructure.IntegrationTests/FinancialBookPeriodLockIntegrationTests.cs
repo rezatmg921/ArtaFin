@@ -108,5 +108,35 @@ public sealed class FinancialBookPeriodLockIntegrationTests : IAsyncLifetime
         await secondOperation.WaitAsync(TimeSpan.FromSeconds(5));
     }
 
+
+    [Fact]
+    public async Task FinancialBookPeriodLock_DoesNotBlockAnotherFinancialBook()
+    {
+        await using var firstContext = new ArtaFinDbContext(_options);
+        await using var firstTransaction = await firstContext.Database.BeginTransactionAsync(
+            IsolationLevel.Serializable);
+        await firstContext.AcquireFinancialBookPeriodLockAsync(
+            Guid.NewGuid(), CancellationToken.None);
+
+        var secondLockAcquired = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var secondOperation = Task.Run(async () =>
+        {
+            await using var secondContext = new ArtaFinDbContext(_options);
+            await using var secondTransaction = await secondContext.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable);
+
+            await secondContext.AcquireFinancialBookPeriodLockAsync(
+                Guid.NewGuid(), CancellationToken.None);
+            secondLockAcquired.SetResult();
+
+            await secondTransaction.CommitAsync();
+        });
+
+        await secondLockAcquired.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await secondOperation.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
     public Task DisposeAsync() => Task.CompletedTask;
 }
