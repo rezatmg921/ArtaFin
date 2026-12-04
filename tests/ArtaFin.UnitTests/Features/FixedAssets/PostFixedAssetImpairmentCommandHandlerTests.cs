@@ -106,6 +106,27 @@ public sealed class PostFixedAssetImpairmentCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_WhenPriorImpairmentWasPartiallyReversed_AllowsNewImpairmentUsingNetBalance()
+    {
+        var fixture = new Fixture();
+        fixture.AssetRepository.TotalImpairmentAmount = 30m;
+        fixture.AssetRepository.ImpairmentAmountThroughDate = 30m;
+        fixture.AssetRepository.TotalReversalAmount = 10m;
+        fixture.AssetRepository.ReversalAmountThroughDate = 10m;
+
+        var result = await fixture.CreateHandler().Handle(
+            new PostFixedAssetImpairmentCommand(BookId, AssetId, 50m, AccountingDate),
+            CancellationToken.None);
+
+        var entry = Assert.IsType<JournalEntry>(fixture.JournalRepository.AddedEntry);
+        Assert.Equal(entry.Id, result);
+        Assert.Equal(10m, entry.Lines[0].Amount.Amount);
+        Assert.Equal(10m, entry.Lines[1].Amount.Amount);
+        Assert.Equal(10m, fixture.AssetRepository.AddedEvent!.Amount);
+        Assert.Equal(1, fixture.UnitOfWork.SaveChangesCalls);
+    }
+
+    [Fact]
     public async Task Handle_BackdatedAssessmentAfterLaterImpairmentReversal_RejectsWithoutPosting()
     {
         var fixture = new Fixture();
