@@ -102,6 +102,21 @@ public sealed class DisposeFixedAssetCommandHandlerTests
         Assert.Equal(FixedAssetStatus.Active, fixture.Asset.Status);
     }
 
+    [Fact]
+    public async Task Handle_WhenPostedDepreciationExceedsDepreciableBase_RejectsWithoutPosting()
+    {
+        var fixture = new Fixture();
+        fixture.DepreciationRepository.TotalPostedAmount = 95m;
+
+        await Assert.ThrowsAsync<DomainException>(() => fixture.CreateHandler().Handle(
+            new DisposeFixedAssetCommand(BookId, AssetId, 0m, AccountingDate: AccountingDate),
+            CancellationToken.None));
+
+        Assert.Null(fixture.JournalRepository.AddedEntry);
+        Assert.Null(fixture.AssetRepository.AddedEvent);
+        Assert.Equal(FixedAssetStatus.Active, fixture.Asset.Status);
+    }
+
     private static void AssertLine(JournalLine line, Guid accountId, PostingSide side, decimal amount)
     {
         Assert.Equal(accountId, line.AccountId);
