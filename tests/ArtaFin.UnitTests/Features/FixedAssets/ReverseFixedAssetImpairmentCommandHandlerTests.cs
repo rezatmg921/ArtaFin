@@ -118,6 +118,22 @@ public sealed class ReverseFixedAssetImpairmentCommandHandlerTests
         Assert.Null(fixture.AssetRepository.AddedEvent);
     }
 
+    [Fact]
+    public async Task Handle_WhenBackdatedReversalFollowsLaterDepreciation_RejectsWithoutPosting()
+    {
+        var fixture = new Fixture();
+        fixture.DepreciationRepository.TotalAmount = 25m;
+
+        await Assert.ThrowsAsync<DomainException>(() => fixture.CreateHandler().Handle(
+            new ReverseFixedAssetImpairmentCommand(
+                BookId, AssetId, 70m, new DateOnly(2026, 10, 31)),
+            CancellationToken.None));
+
+        Assert.Null(fixture.JournalRepository.AddedEntry);
+        Assert.Null(fixture.AssetRepository.AddedEvent);
+        Assert.Equal(0, fixture.UnitOfWork.TransactionCalls);
+    }
+
     private sealed class Fixture
     {
         private readonly FinancialBook _book;
@@ -267,10 +283,11 @@ public sealed class ReverseFixedAssetImpairmentCommandHandlerTests
 
     private sealed class FakeDepreciationRunRepository : IFixedAssetDepreciationRunRepository
     {
+        public decimal TotalAmount { get; set; } = 20m;
         public Task<FixedAssetDepreciationRun?> GetByPeriodAsync(Guid financialBookId, Guid fixedAssetId, DateOnly periodStart, CancellationToken cancellationToken) =>
             Task.FromResult<FixedAssetDepreciationRun?>(null);
         public Task<decimal> GetTotalPostedAmountAsync(Guid financialBookId, Guid fixedAssetId, CancellationToken cancellationToken) =>
-            Task.FromResult(20m);
+            Task.FromResult(TotalAmount);
         public Task<decimal> GetTotalPostedAmountThroughDateAsync(Guid financialBookId, Guid fixedAssetId, DateOnly throughDate, CancellationToken cancellationToken) =>
             Task.FromResult(20m);
         public Task AddAsync(FixedAssetDepreciationRun run, CancellationToken cancellationToken) => Task.CompletedTask;
