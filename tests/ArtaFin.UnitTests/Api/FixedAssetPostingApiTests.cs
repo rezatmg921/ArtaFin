@@ -172,6 +172,8 @@ public sealed class FixedAssetPostingApiTests
                 services.RemoveAll<IRequestHandler<DisposeFixedAssetCommand, Guid?>>();
                 services.RemoveAll<IRequestHandler<ListFixedAssetDepreciationRunsQuery, IReadOnlyList<FixedAssetDepreciationRun>>>();
                 services.RemoveAll<IRequestHandler<GetFixedAssetQuery, FixedAsset?>>();
+                services.RemoveAll<IFixedAssetRepository>();
+                services.AddSingleton<IFixedAssetRepository>(new StubFixedAssetRepository());
                 services.AddSingleton<IRequestHandler<GetFixedAssetQuery, FixedAsset?>>(GetAsset);
                 services.AddSingleton<IRequestHandler<PostFixedAssetDepreciationCommand, Guid?>>(Depreciation);
                 services.AddSingleton<IRequestHandler<DisposeFixedAssetCommand, Guid?>>(Disposal);
@@ -209,6 +211,36 @@ public sealed class FixedAssetPostingApiTests
         {
             LastCommand = request;
             return Task.FromResult<Guid?>(JournalEntryId);
+        }
+    }
+
+    private sealed class StubFixedAssetRepository : IFixedAssetRepository
+    {
+        public Task<bool> ExistsByAssetNumberAsync(Guid financialBookId, string assetNumber, CancellationToken cancellationToken) =>
+            Task.FromResult(false);
+
+        public Task AddAsync(FixedAsset asset, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task AddEventAsync(FixedAssetEvent assetEvent, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task<FixedAsset?> GetByIdAsync(Guid financialBookId, Guid assetId, CancellationToken cancellationToken) =>
+            Task.FromResult<FixedAsset?>(CreateAsset());
+
+        public Task<FixedAsset?> GetForUpdateAsync(Guid financialBookId, Guid assetId, CancellationToken cancellationToken) =>
+            Task.FromResult<FixedAsset?>(CreateAsset());
+
+        public Task<IReadOnlyList<FixedAsset>> ListAsync(
+            Guid financialBookId, FixedAssetStatus? status, int skip, int take, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<FixedAsset>>([]);
+        
+        private static FixedAsset CreateAsset()
+        {
+            var now = new DateTimeOffset(2026, 12, 2, 12, 0, 0, TimeSpan.Zero);
+            var asset = FixedAsset.Create(Guid.NewGuid(), Guid.NewGuid(), "FA-POST-API-REPO", "Equipment",
+                "Machinery", new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 1),
+                100m, 10m, 36, "USD", Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), now);
+            asset.Capitalize(Guid.NewGuid(), now);
+            return asset;
         }
     }
 
