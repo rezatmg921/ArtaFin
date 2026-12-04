@@ -76,6 +76,54 @@ public sealed class FixedAssetImpairmentReadApiTests
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
+    [Fact]
+    public async Task GetImpairmentStatus_WhenNoImpairmentEvents_ReturnsZeroBalances()
+    {
+        var bookId = Guid.NewGuid();
+        var asset = CreateAsset(bookId);
+        using var factory = new ApiFactory(asset, []);
+        using var client = factory.CreateAuthenticatedClient();
+
+        using var response = await client.GetAsync(
+            $"/api/financial-books/{bookId}/fixed-assets/{asset.Id}/impairment");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var payload = await response.Content.ReadFromJsonAsync<ImpairmentStatusResponse>();
+        Assert.NotNull(payload);
+        Assert.Equal(0m, payload.TotalImpairmentAmount);
+        Assert.Equal(0m, payload.TotalReversalAmount);
+        Assert.Equal(0m, payload.NetImpairmentAmount);
+    }
+
+    [Fact]
+    public async Task ListImpairmentEvents_WhenAssetDoesNotExist_ReturnsNotFound()
+    {
+        var bookId = Guid.NewGuid();
+        using var factory = new ApiFactory(null, []);
+        using var client = factory.CreateAuthenticatedClient();
+
+        using var response = await client.GetAsync(
+            $"/api/financial-books/{bookId}/fixed-assets/{Guid.NewGuid()}/impairment-events");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("impairment")]
+    [InlineData("impairment-events")]
+    public async Task ImpairmentReadEndpoints_WithoutToken_ReturnUnauthorized(string endpoint)
+    {
+        var bookId = Guid.NewGuid();
+        var assetId = Guid.NewGuid();
+        using var factory = new ApiFactory(null, []);
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(
+            $"/api/financial-books/{bookId}/fixed-assets/{assetId}/{endpoint}");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
     private static FixedAsset CreateAsset(Guid bookId) =>
         FixedAsset.Create(
             Guid.NewGuid(), bookId, "FA-IMPAIR-01", "Test asset", "Equipment",
