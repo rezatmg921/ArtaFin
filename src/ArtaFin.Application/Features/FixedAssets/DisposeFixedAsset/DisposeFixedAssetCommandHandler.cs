@@ -92,6 +92,10 @@ public sealed class DisposeFixedAssetCommandHandler(
         // Depreciation is constrained by the depreciable base, but IAS 36 impairment
         // losses may reduce carrying amount below residual value. Do not apply the
         // depreciation ceiling to the combined depreciation and impairment balance.
+        var depreciableBase = asset.AcquisitionCost - asset.ResidualValue;
+        if (postedDepreciation > depreciableBase)
+            throw new DomainException("Posted depreciation exceeds the asset's depreciable base.");
+
         var accumulatedDepreciation = postedDepreciation + postedImpairment;
         var carryingAmount = asset.AcquisitionCost - accumulatedDepreciation;
         if (carryingAmount < 0m)
