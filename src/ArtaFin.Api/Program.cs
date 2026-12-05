@@ -224,6 +224,7 @@ app.MapCashFlowNonCashDisclosureEndpoints();
 app.MapEquityMovementCorrectionEndpoints();
 app.MapLeaseContractEndpoints();
 app.MapLeasePaymentScheduleEndpoints();
+app.MapBankLoanPaymentScheduleEndpoints();
 app.MapFinancialBookMemberEndpoints();
 app.MapContactEndpoints();
 app.MapFinancialObligationEndpoints();
