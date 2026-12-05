@@ -28,6 +28,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     });
 builder.Services.AddAuthorization();
 builder.Services.AddScoped<AppState>();
+builder.Services.AddScoped<PermissionState>();
 builder.Services.AddHttpClient("ArtaFin.Api", client =>
 {
     var baseUrl = builder.Configuration["Api:BaseUrl"]
