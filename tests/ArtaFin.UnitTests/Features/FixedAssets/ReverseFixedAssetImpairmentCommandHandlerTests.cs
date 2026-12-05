@@ -119,6 +119,40 @@ public sealed class ReverseFixedAssetImpairmentCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_WhenBackdatedReversalFollowsLaterImpairment_RejectsWithoutPosting()
+    {
+        var fixture = new Fixture();
+        fixture.AssetRepository.ImpairmentTotal = 40m;
+        fixture.AssetRepository.ImpairmentThroughDateTotal = 30m;
+
+        await Assert.ThrowsAsync<DomainException>(() => fixture.CreateHandler().Handle(
+            new ReverseFixedAssetImpairmentCommand(
+                BookId, AssetId, 70m, new DateOnly(2026, 10, 31)),
+            CancellationToken.None));
+
+        Assert.Null(fixture.JournalRepository.AddedEntry);
+        Assert.Null(fixture.AssetRepository.AddedEvent);
+        Assert.Equal(0, fixture.UnitOfWork.TransactionCalls);
+    }
+
+    [Fact]
+    public async Task Handle_WhenBackdatedReversalFollowsLaterReversal_RejectsWithoutPosting()
+    {
+        var fixture = new Fixture();
+        fixture.AssetRepository.ReversalTotal = 15m;
+        fixture.AssetRepository.ReversalThroughDateTotal = 10m;
+
+        await Assert.ThrowsAsync<DomainException>(() => fixture.CreateHandler().Handle(
+            new ReverseFixedAssetImpairmentCommand(
+                BookId, AssetId, 70m, new DateOnly(2026, 10, 31)),
+            CancellationToken.None));
+
+        Assert.Null(fixture.JournalRepository.AddedEntry);
+        Assert.Null(fixture.AssetRepository.AddedEvent);
+        Assert.Equal(0, fixture.UnitOfWork.TransactionCalls);
+    }
+
+    [Fact]
     public async Task Handle_WhenBackdatedReversalFollowsLaterDepreciation_RejectsWithoutPosting()
     {
         var fixture = new Fixture();
@@ -244,7 +278,9 @@ public sealed class ReverseFixedAssetImpairmentCommandHandlerTests
         public FixedAssetEvent? ExistingEvent { get; set; }
         public FixedAssetEvent? AddedEvent { get; private set; }
         public decimal ImpairmentTotal { get; set; } = 30m;
+        public decimal ImpairmentThroughDateTotal { get; set; } = 30m;
         public decimal ReversalTotal { get; set; }
+        public decimal ReversalThroughDateTotal { get; set; }
 
         public Task<bool> ExistsByAssetNumberAsync(Guid financialBookId, string assetNumber, CancellationToken cancellationToken) => Task.FromResult(false);
         public Task AddAsync(FixedAsset asset, CancellationToken cancellationToken) => Task.CompletedTask;
@@ -269,8 +305,8 @@ public sealed class ReverseFixedAssetImpairmentCommandHandlerTests
         public Task<decimal> GetTotalEventAmountThroughDateAsync(Guid financialBookId, Guid fixedAssetId, FixedAssetEventType eventType, DateOnly throughDate, CancellationToken cancellationToken) =>
             Task.FromResult(eventType switch
             {
-                FixedAssetEventType.ImpairmentPosted => ImpairmentTotal,
-                FixedAssetEventType.ImpairmentReversed => ReversalTotal,
+                FixedAssetEventType.ImpairmentPosted => ImpairmentThroughDateTotal,
+                FixedAssetEventType.ImpairmentReversed => ReversalThroughDateTotal,
                 _ => 0m
             });
         public Task<FixedAsset?> GetByIdAsync(Guid financialBookId, Guid assetId, CancellationToken cancellationToken) =>
