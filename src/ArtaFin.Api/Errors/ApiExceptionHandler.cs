@@ -149,6 +149,9 @@ internal sealed class ApiExceptionHandler(
                 (StatusCodes.Status409Conflict, "Equity movement correction conflict", exception.Message),
             CashFlowSourceLineInvalidException =>
                 (StatusCodes.Status400BadRequest, "Invalid cash-flow source line", exception.Message),
+            Microsoft.AspNetCore.Http.BadHttpRequestException =>
+                (StatusCodes.Status400BadRequest, "Invalid request body",
+                    "The request body is invalid or contains values that cannot be parsed."),
             DomainException =>
                 (StatusCodes.Status400BadRequest, "Invalid accounting operation", exception.Message),
             ArgumentException =>
