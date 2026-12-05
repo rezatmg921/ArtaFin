@@ -69,7 +69,7 @@ app.MapPost("/session/login", async (
     var email = form["email"].ToString().Trim();
     var password = form["password"].ToString();
     if (string.IsNullOrWhiteSpace(email) || string.IsNullOrEmpty(password))
-        return Results.Redirect("/login?error=invalid");
+        return Results.Redirect(LoginErrorUrl("invalid", form["returnUrl"].ToString()));
 
     try
     {
@@ -94,12 +94,12 @@ app.MapPost("/session/login", async (
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", session.AccessToken);
         using var profileResponse = await client.SendAsync(profileRequest, context.RequestAborted);
         if (!profileResponse.IsSuccessStatusCode)
-            return Results.Redirect("/login?error=invalid");
+            return Results.Redirect(LoginErrorUrl("invalid", form["returnUrl"].ToString()));
 
         var profile = await profileResponse.Content.ReadFromJsonAsync<CurrentUserResponse>(
             cancellationToken: context.RequestAborted);
         if (profile is null || !Guid.TryParse(profile.UserId, out var userId))
-            return Results.Redirect("/login?error=invalid");
+            return Results.Redirect(LoginErrorUrl("invalid", form["returnUrl"].ToString()));
 
         var claims = new List<Claim>
         {
@@ -134,7 +134,7 @@ app.MapPost("/session/login", async (
     }
     catch (HttpRequestException)
     {
-        return Results.Redirect("/login?error=unavailable");
+        return Results.Redirect(LoginErrorUrl("unavailable", form["returnUrl"].ToString()));
     }
 })
 .AllowAnonymous();
