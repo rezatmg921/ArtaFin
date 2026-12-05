@@ -25,6 +25,7 @@
                 <input class="login-input" type="password" name="password" autocomplete="current-password" required />
             </label>
             <input type="hidden" name="rememberMe" value="true" />
+            <input type="hidden" name="returnUrl" value="@_returnUrl" />
             <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
                        FullWidth="true" Size="Size.Large" Class="mt-2">ورود به حساب</MudButton>
         </form>
@@ -35,17 +36,29 @@
 </div>
 
 @code {
+    private string? _error;
+    private string _returnUrl = "/";
+
     protected override void OnInitialized()
     {
         var uri = Navigation.ToAbsoluteUri(Navigation.Uri);
-        var error = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query).GetValueOrDefault("error").ToString();
+        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query);
+        var error = query.GetValueOrDefault("error").ToString();
         _error = error switch
         {
             "invalid" => "ایمیل یا گذرواژه صحیح نیست.",
             "unavailable" => "ارتباط با سرویس سرور برقرار نشد. دوباره تلاش کنید.",
             _ => null
         };
-    }
 
-    private string? _error;
+        var requestedReturnUrl = query.GetValueOrDefault("returnUrl").ToString();
+        if (!string.IsNullOrWhiteSpace(requestedReturnUrl) &&
+            requestedReturnUrl.StartsWith("/", StringComparison.Ordinal) &&
+            !requestedReturnUrl.StartsWith("//", StringComparison.Ordinal) &&
+            !requestedReturnUrl.StartsWith("/\\", StringComparison.Ordinal) &&
+            !requestedReturnUrl.Contains('\\'))
+        {
+            _returnUrl = requestedReturnUrl;
+        }
+    }
 }
