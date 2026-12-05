@@ -1161,6 +1161,147 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ArtaFin.Domain.Finance.BankLoanPaymentSchedule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BankLoanContractId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset(7)");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("FinalizedAt")
+                        .HasColumnType("datetimeoffset(7)");
+
+                    b.Property<Guid?>("FinalizedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("FinancialBookId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<Guid?>("SupersedesScheduleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SupersedesScheduleId");
+
+                    b.HasIndex("BankLoanContractId", "Version")
+                        .IsUnique()
+                        .HasDatabaseName("UX_BankLoanPaymentSchedules_Contract_Version");
+
+                    b.HasIndex("FinancialBookId", "BankLoanContractId", "Status")
+                        .HasDatabaseName("IX_BankLoanPaymentSchedules_Book_Contract_Status");
+
+                    b.ToTable("BankLoanPaymentSchedules", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BankLoanPaymentSchedules_Finalization_Consistent", "([Status] = 1 AND [FinalizedBy] IS NULL AND [FinalizedAt] IS NULL) OR ([Status] IN (2, 3) AND [FinalizedBy] IS NOT NULL AND [FinalizedAt] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_BankLoanPaymentSchedules_Status_Valid", "[Status] IN (1, 2, 3)");
+
+                            t.HasCheckConstraint("CK_BankLoanPaymentSchedules_Version_Positive", "[Version] > 0");
+
+                            t.HasCheckConstraint("CK_BankLoanPaymentSchedules_Version_Supersedes", "([Version] = 1 AND [SupersedesScheduleId] IS NULL) OR ([Version] > 1 AND [SupersedesScheduleId] IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("ArtaFin.Domain.Finance.BankLoanPaymentScheduleLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("ClosingPrincipalAmount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<DateOnly>("DueDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("InterestComponentAmount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<int>("InstallmentNumber")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("OpeningPrincipalAmount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<decimal>("PrincipalComponentAmount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<Guid>("ScheduleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("TotalPaymentAmount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ScheduleId", "DueDate")
+                        .IsUnique()
+                        .HasDatabaseName("UX_BankLoanPaymentScheduleLines_Schedule_DueDate");
+
+                    b.HasIndex("ScheduleId", "InstallmentNumber")
+                        .IsUnique()
+                        .HasDatabaseName("UX_BankLoanPaymentScheduleLines_Schedule_Installment");
+
+                    b.ToTable("BankLoanPaymentScheduleLines", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BankLoanPaymentScheduleLines_Amounts_NonNegative", "[OpeningPrincipalAmount] >= 0 AND [TotalPaymentAmount] >= 0 AND [PrincipalComponentAmount] >= 0 AND [InterestComponentAmount] >= 0 AND [ClosingPrincipalAmount] >= 0");
+
+                            t.HasCheckConstraint("CK_BankLoanPaymentScheduleLines_Installment_Positive", "[InstallmentNumber] > 0");
+
+                            t.HasCheckConstraint("CK_BankLoanPaymentScheduleLines_Payment_Reconciles", "[TotalPaymentAmount] = [PrincipalComponentAmount] + [InterestComponentAmount]");
+                        });
+                });
+
+            modelBuilder.Entity("ArtaFin.Domain.Finance.BankLoanPaymentSchedule", b =>
+                {
+                    b.HasOne("ArtaFin.Domain.Finance.FinancialBook", null)
+                        .WithMany()
+                        .HasForeignKey("FinancialBookId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ArtaFin.Domain.Finance.BankLoanPaymentSchedule", null)
+                        .WithMany()
+                        .HasForeignKey("SupersedesScheduleId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ArtaFin.Domain.Finance.BankLoanContract", null)
+                        .WithMany()
+                        .HasForeignKey("FinancialBookId", "BankLoanContractId")
+                        .HasPrincipalKey("FinancialBookId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ArtaFin.Domain.Finance.BankLoanPaymentScheduleLine", b =>
+                {
+                    b.HasOne("ArtaFin.Domain.Finance.BankLoanPaymentSchedule", null)
+                        .WithMany("Installments")
+                        .HasForeignKey("ScheduleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ArtaFin.Domain.Finance.LeasePaymentSchedule", b =>
                 {
                     b.Property<Guid>("Id")
