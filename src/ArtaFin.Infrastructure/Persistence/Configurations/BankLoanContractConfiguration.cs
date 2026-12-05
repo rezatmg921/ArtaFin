@@ -12,7 +12,7 @@ public sealed class BankLoanContractConfiguration : IEntityTypeConfiguration<Ban
         builder.ToTable("BankLoanContracts", table =>
         {
             table.HasCheckConstraint("CK_BankLoanContracts_Principal_Positive", "[PrincipalAmount] > 0");
-            table.HasCheckConstraint("CK_BankLoanContracts_AnnualRate_Valid", "[NominalAnnualRate] >= 0");
+            table.HasCheckConstraint("CK_BankLoanContracts_AnnualRate_Valid", "[NominalAnnualRate] BETWEEN 0 AND 999999999.9999999999");
             table.HasCheckConstraint("CK_BankLoanContracts_InstallmentCount_Valid", "[InstallmentCount] BETWEEN 1 AND 1200");
             table.HasCheckConstraint("CK_BankLoanContracts_Dates_Valid", "[FirstInstallmentDate] > [DisbursementDate]");
             table.HasCheckConstraint("CK_BankLoanContracts_Convention_Valid", "[CalculationConvention] IN (1)");
