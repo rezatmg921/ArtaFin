@@ -47,7 +47,7 @@ public sealed class AddBankLoanContracts : Migration
                     principalColumns: new[] { "FinancialBookId", "Id" },
                     onDelete: ReferentialAction.Restrict);
                 table.CheckConstraint("CK_BankLoanContracts_Principal_Positive", "[PrincipalAmount] > 0");
-                table.CheckConstraint("CK_BankLoanContracts_AnnualRate_Valid", "[NominalAnnualRate] >= 0");
+                table.CheckConstraint("CK_BankLoanContracts_AnnualRate_Valid", "[NominalAnnualRate] BETWEEN 0 AND 999999999.9999999999");
                 table.CheckConstraint("CK_BankLoanContracts_InstallmentCount_Valid", "[InstallmentCount] BETWEEN 1 AND 1200");
                 table.CheckConstraint("CK_BankLoanContracts_Dates_Valid", "[FirstInstallmentDate] > [DisbursementDate]");
                 table.CheckConstraint("CK_BankLoanContracts_Convention_Valid", "[CalculationConvention] IN (1)");
