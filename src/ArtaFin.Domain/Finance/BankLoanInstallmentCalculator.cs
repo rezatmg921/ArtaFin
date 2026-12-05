@@ -40,7 +40,6 @@ public static class BankLoanInstallmentCalculator
 
         var results = new List<BankLoanInstallmentCalculation>(dueDates.Count);
         var openingPrincipal = principal.Amount;
-        decimal totalInterest = 0m;
 
         for (var index = 0; index < dueDates.Count; index++)
         {
@@ -71,7 +70,6 @@ public static class BankLoanInstallmentCalculator
                 new Money(interestAmount, currency),
                 new Money(closingPrincipal, currency)));
 
-            totalInterest = checked(totalInterest + interestAmount);
             openingPrincipal = closingPrincipal;
         }
 
