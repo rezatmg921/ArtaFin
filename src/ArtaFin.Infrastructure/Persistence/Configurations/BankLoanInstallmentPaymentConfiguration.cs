@@ -78,7 +78,8 @@ public sealed class BankLoanInstallmentPaymentConfiguration : IEntityTypeConfigu
             .HasPrincipalKey(entry => new { entry.FinancialBookId, entry.Id })
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<JournalEntry>().WithMany()
-            .HasForeignKey(payment => payment.ReversalJournalEntryId)
+            .HasForeignKey(payment => new { payment.FinancialBookId, payment.ReversalJournalEntryId })
+            .HasPrincipalKey(entry => new { entry.FinancialBookId, entry.Id })
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(payment => new { payment.FinancialBookId, payment.CreatedBy, payment.IdempotencyKey })
