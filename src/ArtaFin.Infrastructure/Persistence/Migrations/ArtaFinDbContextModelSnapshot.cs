@@ -1026,6 +1026,41 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                         .HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired();
                 });
 
+            modelBuilder.Entity("ArtaFin.Domain.Finance.BankLoanContract", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uniqueidentifier");
+                    b.Property<byte>("CalculationConvention").HasColumnType("tinyint");
+                    b.Property<string>("ContractNumber").IsRequired().HasMaxLength(100).HasColumnType("nvarchar(100)");
+                    b.Property<DateTimeOffset>("CreatedAt").HasColumnType("datetimeoffset(7)");
+                    b.Property<DateOnly>("DisbursementDate").HasColumnType("date");
+                    b.Property<Guid>("FinancialBookId").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("FinancialObligationId").HasColumnType("uniqueidentifier");
+                    b.Property<DateOnly>("FirstInstallmentDate").HasColumnType("date");
+                    b.Property<int>("InstallmentCount").HasColumnType("int");
+                    b.Property<decimal>("NominalAnnualRate").HasPrecision(19, 10).HasColumnType("decimal(19,10)");
+                    b.Property<decimal>("PrincipalAmount").HasPrecision(19, 4).HasColumnType("decimal(19,4)");
+                    b.Property<string>("PrincipalCurrency").IsRequired().HasMaxLength(3).IsUnicode(false)
+                        .HasColumnType("char(3)").HasColumnName("Currency").IsFixedLength();
+                    b.Property<byte>("Status").HasColumnType("tinyint");
+                    b.HasKey("Id");
+                    b.HasAlternateKey("FinancialBookId", "Id").HasName("AK_BankLoanContracts_Book_Id");
+                    b.HasIndex("FinancialBookId", "FinancialObligationId").IsUnique()
+                        .HasDatabaseName("UX_BankLoanContracts_Book_Obligation");
+                    b.HasIndex("FinancialBookId", "ContractNumber").IsUnique()
+                        .HasDatabaseName("UX_BankLoanContracts_Book_ContractNumber");
+                    b.HasIndex("FinancialBookId", "Status", "DisbursementDate")
+                        .HasDatabaseName("IX_BankLoanContracts_Book_Status_DisbursementDate");
+                    b.ToTable("BankLoanContracts", null, t =>
+                    {
+                        t.HasCheckConstraint("CK_BankLoanContracts_AnnualRate_Valid", "[NominalAnnualRate] >= 0");
+                        t.HasCheckConstraint("CK_BankLoanContracts_Convention_Valid", "[CalculationConvention] IN (1)");
+                        t.HasCheckConstraint("CK_BankLoanContracts_Dates_Valid", "[FirstInstallmentDate] > [DisbursementDate]");
+                        t.HasCheckConstraint("CK_BankLoanContracts_InstallmentCount_Valid", "[InstallmentCount] BETWEEN 1 AND 1200");
+                        t.HasCheckConstraint("CK_BankLoanContracts_Principal_Positive", "[PrincipalAmount] > 0");
+                        t.HasCheckConstraint("CK_BankLoanContracts_Status_Valid", "[Status] IN (1, 2, 3)");
+                    });
+                });
+
             modelBuilder.Entity("ArtaFin.Domain.Finance.LeaseContract", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1737,6 +1772,16 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                         .HasPrincipalKey("FinancialBookId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("ArtaFin.Domain.Finance.BankLoanContract", b =>
+                {
+                    b.HasOne("ArtaFin.Domain.Finance.FinancialBook", null).WithMany()
+                        .HasForeignKey("FinancialBookId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                    b.HasOne("ArtaFin.Domain.Obligations.FinancialObligation", null).WithMany()
+                        .HasForeignKey("FinancialBookId", "FinancialObligationId")
+                        .HasPrincipalKey("FinancialBookId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict).IsRequired();
                 });
 
             modelBuilder.Entity("ArtaFin.Domain.Finance.LeaseContract", b =>
