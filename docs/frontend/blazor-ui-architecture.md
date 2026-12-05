@@ -6,7 +6,7 @@
 - MudBlazor 9.14.0, the current stable NuGet release selected for this implementation.
 - RTL Persian interface and Vazirmatn typography.
 - ASP.NET Core cookie authentication at the web boundary.
-- Typed API client with a server-side bearer-token delegating handler.
+- Typed API client that attaches the bearer token from the current Blazor circuit principal.
 
 ## Project boundaries
 
@@ -18,7 +18,7 @@ Feature components own their view models and loading/error states. Cross-compone
 
 The browser receives an ASP.NET Core protected authentication cookie configured as Secure, HttpOnly, SameSite=Strict, host-only, and non-sliding. The web host calls `POST /api/auth/login`, then `GET /api/auth/me` to establish the authenticated subject and role display claims. The API access token and refresh token are stored only in the encrypted authentication ticket, not in localStorage, sessionStorage, or JavaScript.
 
-The API client reads the current circuit principal through `AuthenticationStateProvider` and attaches the access token to server-to-server API requests. Sign-out calls `POST /api/auth/logout` with the refresh token and clears the local cookie even if the API is temporarily unavailable. The login and logout form endpoints validate the browser Origin against the request origin.
+The typed API client reads the current circuit principal through `AuthenticationStateProvider` in the circuit's dependency-injection scope and attaches the access token to server-to-server API requests. It does not resolve circuit authentication state from an `IHttpClientFactory` delegating-handler scope. Sign-out calls `POST /api/auth/logout` with the refresh token and clears the local cookie even if the API is temporarily unavailable. The login and logout form endpoints validate the browser Origin against the request origin.
 
 ### Important follow-up before production
 
