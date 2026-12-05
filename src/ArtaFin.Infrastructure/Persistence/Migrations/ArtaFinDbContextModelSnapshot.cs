@@ -1161,6 +1161,63 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ArtaFin.Domain.Finance.BankLoanInstallmentPayment", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uniqueidentifier");
+                    b.Property<decimal>("Amount").HasPrecision(19, 4).HasColumnType("decimal(19,4)");
+                    b.Property<Guid>("BankLoanContractId").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("CashAccountId").HasColumnType("uniqueidentifier");
+                    b.Property<DateTimeOffset>("CreatedAt").HasColumnType("datetimeoffset(7)");
+                    b.Property<Guid>("CreatedBy").HasColumnType("uniqueidentifier");
+                    b.Property<string>("Currency").IsRequired().HasMaxLength(3).IsUnicode(false)
+                        .HasColumnType("char(3)").IsFixedLength();
+                    b.Property<string>("Description").IsRequired().HasMaxLength(500).HasColumnType("nvarchar(500)");
+                    b.Property<Guid>("FinancialBookId").HasColumnType("uniqueidentifier");
+                    b.Property<decimal>("InterestAmount").HasPrecision(19, 4).HasColumnType("decimal(19,4)");
+                    b.Property<Guid?>("InterestExpenseAccountId").HasColumnType("uniqueidentifier");
+                    b.Property<string>("IdempotencyKey").IsRequired().HasMaxLength(128).HasColumnType("nvarchar(128)");
+                    b.Property<Guid>("JournalEntryId").HasColumnType("uniqueidentifier");
+                    b.Property<decimal>("PrincipalAmount").HasPrecision(19, 4).HasColumnType("decimal(19,4)");
+                    b.Property<DateOnly>("PaymentDate").HasColumnType("date");
+                    b.Property<Guid>("PaymentScheduleId").HasColumnType("uniqueidentifier");
+                    b.Property<string>("Reference").HasMaxLength(100).HasColumnType("nvarchar(100)");
+                    b.Property<string>("RequestHash").IsRequired().HasMaxLength(64).IsUnicode(false)
+                        .HasColumnType("char(64)").IsFixedLength();
+                    b.Property<string>("ReversalIdempotencyKey").HasMaxLength(128).HasColumnType("nvarchar(128)");
+                    b.Property<Guid?>("ReversalJournalEntryId").HasColumnType("uniqueidentifier");
+                    b.Property<string>("ReversalReason").HasMaxLength(500).HasColumnType("nvarchar(500)");
+                    b.Property<string>("ReversalRequestHash").HasMaxLength(64).IsUnicode(false)
+                        .HasColumnType("char(64)").IsFixedLength();
+                    b.Property<DateTimeOffset?>("ReversedAt").HasColumnType("datetimeoffset(7)");
+                    b.Property<Guid?>("ReversedBy").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("ScheduleLineId").HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+                    b.HasAlternateKey("FinancialBookId", "Id").HasName("AK_BankLoanInstallmentPayments_Book_Id");
+                    b.HasIndex("JournalEntryId").IsUnique()
+                        .HasDatabaseName("UX_BankLoanInstallmentPayments_JournalEntry");
+                    b.HasIndex("PaymentScheduleId", "ScheduleLineId")
+                        .HasDatabaseName("IX_BankLoanInstallmentPayments_Schedule_Line");
+                    b.HasIndex("ReversalJournalEntryId").IsUnique()
+                        .HasDatabaseName("UX_BankLoanInstallmentPayments_ReversalJournalEntry")
+                        .HasFilter("[ReversalJournalEntryId] IS NOT NULL");
+                    b.HasIndex("FinancialBookId", "BankLoanContractId", "PaymentDate", "Id")
+                        .HasDatabaseName("IX_BankLoanInstallmentPayments_Contract_Date");
+                    b.HasIndex("FinancialBookId", "CreatedBy", "IdempotencyKey").IsUnique()
+                        .HasDatabaseName("UX_BankLoanInstallmentPayments_Idempotency");
+                    b.HasIndex("FinancialBookId", "ReversedBy", "ReversalIdempotencyKey").IsUnique()
+                        .HasDatabaseName("UX_BankLoanInstallmentPayments_ReversalIdempotency")
+                        .HasFilter("[ReversalIdempotencyKey] IS NOT NULL");
+
+                    b.ToTable("BankLoanInstallmentPayments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BankLoanInstallmentPayments_Amounts_Valid", "[PrincipalAmount] >= 0 AND [InterestAmount] >= 0 AND [Amount] > 0 AND [Amount] = [PrincipalAmount] + [InterestAmount]");
+                            t.HasCheckConstraint("CK_BankLoanInstallmentPayments_IdempotencyMetadata_Valid", "LEN([IdempotencyKey]) BETWEEN 1 AND 128 AND LEN([RequestHash]) = 64");
+                            t.HasCheckConstraint("CK_BankLoanInstallmentPayments_InterestAccount_Required", "[InterestAmount] = 0 OR [InterestExpenseAccountId] IS NOT NULL");
+                            t.HasCheckConstraint("CK_BankLoanInstallmentPayments_ReversalMetadata_Consistent", "([ReversedAt] IS NULL AND [ReversedBy] IS NULL AND [ReversalJournalEntryId] IS NULL AND [ReversalReason] IS NULL AND [ReversalIdempotencyKey] IS NULL AND [ReversalRequestHash] IS NULL) OR ([ReversedAt] IS NOT NULL AND [ReversedBy] IS NOT NULL AND [ReversalJournalEntryId] IS NOT NULL AND [ReversalReason] IS NOT NULL AND [ReversalIdempotencyKey] IS NOT NULL AND [ReversalRequestHash] IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("ArtaFin.Domain.Finance.BankLoanPaymentSchedule", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1270,6 +1327,34 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_BankLoanPaymentScheduleLines_Payment_Reconciles", "[TotalPaymentAmount] = [PrincipalComponentAmount] + [InterestComponentAmount]");
                         });
+                });
+
+            modelBuilder.Entity("ArtaFin.Domain.Finance.BankLoanInstallmentPayment", b =>
+                {
+                    b.HasOne("ArtaFin.Domain.Finance.Account", null)
+                        .WithMany().HasForeignKey("FinancialBookId", "CashAccountId")
+                        .HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                    b.HasOne("ArtaFin.Domain.Finance.Account", null)
+                        .WithMany().HasForeignKey("FinancialBookId", "InterestExpenseAccountId")
+                        .HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict);
+                    b.HasOne("ArtaFin.Domain.Finance.BankLoanContract", null)
+                        .WithMany().HasForeignKey("FinancialBookId", "BankLoanContractId")
+                        .HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                    b.HasOne("ArtaFin.Domain.Finance.BankLoanPaymentSchedule", null)
+                        .WithMany().HasForeignKey("PaymentScheduleId")
+                        .OnDelete(DeleteBehavior.Restrict).IsRequired();
+                    b.HasOne("ArtaFin.Domain.Finance.BankLoanPaymentScheduleLine", null)
+                        .WithMany().HasForeignKey("ScheduleLineId")
+                        .OnDelete(DeleteBehavior.Restrict).IsRequired();
+                    b.HasOne("ArtaFin.Domain.Finance.FinancialBook", null)
+                        .WithMany().HasForeignKey("FinancialBookId")
+                        .OnDelete(DeleteBehavior.Restrict).IsRequired();
+                    b.HasOne("ArtaFin.Domain.Finance.JournalEntry", null)
+                        .WithMany().HasForeignKey("FinancialBookId", "JournalEntryId")
+                        .HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                    b.HasOne("ArtaFin.Domain.Finance.JournalEntry", null)
+                        .WithMany().HasForeignKey("FinancialBookId", "ReversalJournalEntryId")
+                        .HasPrincipalKey("FinancialBookId", "Id").OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("ArtaFin.Domain.Finance.BankLoanPaymentSchedule", b =>
