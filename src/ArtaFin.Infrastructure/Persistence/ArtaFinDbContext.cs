@@ -56,6 +56,7 @@ public sealed class ArtaFinDbContext(
     public DbSet<BankLoanPaymentSchedule> BankLoanPaymentSchedules => Set<BankLoanPaymentSchedule>();
     public DbSet<BankLoanPaymentScheduleLine> BankLoanPaymentScheduleLines => Set<BankLoanPaymentScheduleLine>();
     public DbSet<BankLoanInstallmentPayment> BankLoanInstallmentPayments => Set<BankLoanInstallmentPayment>();
+    public DbSet<BankLoanDisbursement> BankLoanDisbursements => Set<BankLoanDisbursement>();
     public DbSet<AppUser> Users => Set<AppUser>();
     public DbSet<UserCredential> UserCredentials => Set<UserCredential>();
     public DbSet<UserSession> UserSessions => Set<UserSession>();
@@ -93,6 +94,7 @@ public sealed class ArtaFinDbContext(
         modelBuilder.Entity<BankLoanPaymentSchedule>();
         modelBuilder.Entity<BankLoanPaymentScheduleLine>();
         modelBuilder.Entity<BankLoanInstallmentPayment>();
+        modelBuilder.Entity<BankLoanDisbursement>();
         modelBuilder.Entity<CashFlowAllocation>();
         modelBuilder.Entity<AppUser>();
         modelBuilder.Entity<UserCredential>();
@@ -129,6 +131,7 @@ public sealed class ArtaFinDbContext(
         modelBuilder.ApplyConfiguration(new BankLoanPaymentScheduleConfiguration());
         modelBuilder.ApplyConfiguration(new BankLoanPaymentScheduleLineConfiguration());
         modelBuilder.ApplyConfiguration(new BankLoanInstallmentPaymentConfiguration());
+        modelBuilder.ApplyConfiguration(new BankLoanDisbursementConfiguration());
         modelBuilder.ApplyConfiguration(new CashFlowAllocationConfiguration());
         modelBuilder.ApplyConfiguration(new AppUserConfiguration());
         modelBuilder.ApplyConfiguration(new UserCredentialConfiguration());
@@ -151,6 +154,7 @@ public sealed class ArtaFinDbContext(
         EnsureLeasePaymentSchedulesAreImmutable();
         EnsureBankLoanPaymentSchedulesAreImmutable();
         EnsureBankLoanInstallmentPaymentsAreImmutable();
+        EnsureBankLoanDisbursementsAreImmutable();
         EnsureFinancialObligationInstallmentsAreImmutable();
         EnsureFinancialObligationPaymentsAreImmutable();
         EnsureFinancialPeriodEventsAreImmutable();
@@ -567,6 +571,16 @@ public sealed class ArtaFinDbContext(
         if (changedAllocations)
             throw new InvalidOperationException(
                 "Posted financial obligation payment allocations are immutable and cannot be modified or deleted.");
+    }
+
+    private void EnsureBankLoanDisbursementsAreImmutable()
+    {
+        ChangeTracker.DetectChanges();
+        var changed = ChangeTracker.Entries<BankLoanDisbursement>()
+            .Any(entry => entry.State is EntityState.Modified or EntityState.Deleted);
+        if (changed)
+            throw new InvalidOperationException(
+                "Bank loan disbursement records are immutable and cannot be modified or deleted.");
     }
 
     private void EnsureBankLoanInstallmentPaymentsAreImmutable()
