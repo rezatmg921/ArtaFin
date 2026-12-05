@@ -74,7 +74,8 @@ public sealed class FixedAssetImpairmentApiTests
     [Fact]
     public async Task PostImpairment_WhenAssetDoesNotExist_ReturnsNotFound()
     {
-        using var factory = new ApiFactory { ReturnNotFound = true };
+        using var factory = new ApiFactory();
+        factory.Handler.ReturnNotFound = true;
         using var client = factory.CreateAuthenticatedClient();
 
         using var response = await client.PostAsJsonAsync(
@@ -88,7 +89,6 @@ public sealed class FixedAssetImpairmentApiTests
     private sealed class ApiFactory : WebApplicationFactory<Program>
     {
         public StubHandler Handler { get; } = new();
-        public bool ReturnNotFound { get; set; }
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
@@ -125,6 +125,7 @@ public sealed class FixedAssetImpairmentApiTests
     {
         public Guid JournalEntryId { get; } = Guid.NewGuid();
         public PostFixedAssetImpairmentCommand? LastCommand { get; private set; }
+        public bool ReturnNotFound { get; set; }
         public Task<Guid?> Handle(PostFixedAssetImpairmentCommand request, CancellationToken cancellationToken)
         {
             LastCommand = request;
