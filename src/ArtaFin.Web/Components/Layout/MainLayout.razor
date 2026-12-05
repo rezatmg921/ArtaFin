@@ -1,89 +1,55 @@
 @inherits LayoutComponentBase
 @implements IDisposable
 @inject AppState AppState
-@inject PermissionState Permissions
-
+@inject IPermissionService Permissions
 <MudThemeProvider Theme="_theme" IsDarkMode="@AppState.IsDarkMode" />
-<MudPopoverProvider />
-<MudDialogProvider />
-<MudSnackbarProvider />
+<MudPopoverProvider /><MudDialogProvider /><MudSnackbarProvider />
 <MudLayout>
     <MudAppBar Elevation="0" Color="Color.Default" Class="topbar">
         <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="@ToggleDrawer" />
         <MudText Typo="Typo.h6" Class="brand">آرتافین</MudText>
         <MudText Typo="Typo.caption" Class="brand-subtitle">سامانه مدیریت مالی</MudText>
         <MudSpacer />
-        <MudIconButton Icon="@(AppState.IsDarkMode ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)"
-                       Color="Color.Inherit" OnClick="@AppState.ToggleTheme" />
+        <MudIconButton Icon="@(AppState.IsDarkMode ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)" Color="Color.Inherit" OnClick="@AppState.ToggleTheme" />
         <MudDivider Vertical="true" FlexItem="true" Class="mx-2" />
         <MudText Typo="Typo.body2" Class="user-label">@CurrentUser</MudText>
         <MudAvatar Size="Size.Small" Color="Color.Primary">آ</MudAvatar>
-        <form method="post" action="/session/logout">
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Text" Color="Color.Inherit" StartIcon="@Icons.Material.Filled.Logout">خروج</MudButton>
-        </form>
+        <form method="post" action="/session/logout"><MudButton ButtonType="ButtonType.Submit" Variant="Variant.Text" Color="Color.Inherit" StartIcon="@Icons.Material.Filled.Logout">خروج</MudButton></form>
     </MudAppBar>
-    <MudDrawer @bind-Open="_drawerOpen" Anchor="Anchor.Right" Elevation="1" Variant="DrawerVariant.Responsive" ClipMode="DrawerClipMode.Always" Class="sidebar">
-        <NavMenu />
-    </MudDrawer>
-    <MudMainContent Class="main-content">
-        <div class="page-container">
-            @if (Permissions.Status == PermissionLoadStatus.Failed)
-            {
-                <MudAlert Severity="Severity.Warning" Class="mb-4">
-                    دریافت مجوزهای کاربر با مشکل مواجه شد؛ گزینه‌های وابسته به مجوز تا زمان بازیابی نمایش داده نمی‌شوند.
-                    <MudButton Variant="Variant.Text" Color="Color.Inherit" OnClick="RetryPermissionsAsync"
-                               StartIcon="@Icons.Material.Filled.Refresh">تلاش مجدد</MudButton>
-                </MudAlert>
-            }
-            @Body
-        </div>
-    </MudMainContent>
+    <MudDrawer @bind-Open="_drawerOpen" Anchor="Anchor.Right" Elevation="1" Variant="DrawerVariant.Responsive" ClipMode="DrawerClipMode.Always" Class="sidebar"><NavMenu /></MudDrawer>
+    <MudMainContent Class="main-content"><div class="page-container">
+        @if (Permissions.Status == PermissionLoadStatus.Failed)
+        {
+            <MudAlert Severity="Severity.Warning" Class="mb-4">
+                دریافت مجوزهای کاربر با مشکل مواجه شد؛ گزینه‌های وابسته به مجوز تا زمان بازیابی نمایش داده نمی‌شوند.
+                <MudButton Variant="Variant.Text" Color="Color.Inherit" OnClick="RetryPermissionsAsync" StartIcon="@Icons.Material.Filled.Refresh">تلاش مجدد</MudButton>
+            </MudAlert>
+        }
+        @Body
+    </div></MudMainContent>
 </MudLayout>
-
 @code {
     [CascadingParameter] private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
-
     private bool _drawerOpen = true;
     private string CurrentUser { get; set; } = "حساب کاربری";
-
     private readonly MudTheme _theme = new()
     {
-        PaletteLight = new PaletteLight
-        {
-            Primary = "#2563EB",
-            Secondary = "#0F766E",
-            Background = "#F5F7FB",
-            Surface = "#FFFFFF",
-            AppbarBackground = "#FFFFFF",
-            DrawerBackground = "#FFFFFF"
-        },
-        PaletteDark = new PaletteDark
-        {
-            Primary = "#60A5FA",
-            Secondary = "#2DD4BF",
-            Background = "#0B1220",
-            Surface = "#111B2E"
-        },
+        PaletteLight = new PaletteLight { Primary = "#2563EB", Secondary = "#0F766E", Background = "#F5F7FB", Surface = "#FFFFFF", AppbarBackground = "#FFFFFF", DrawerBackground = "#FFFFFF" },
+        PaletteDark = new PaletteDark { Primary = "#60A5FA", Secondary = "#2DD4BF", Background = "#0B1220", Surface = "#111B2E" },
         LayoutProperties = new LayoutProperties { DefaultBorderRadius = "12px" }
     };
-
     protected override async Task OnInitializedAsync()
     {
         AppState.Changed += OnAppStateChanged;
-
         if (AuthenticationStateTask is not null)
         {
-            var state = await AuthenticationStateTask;
-            CurrentUser = state.User.Identity?.Name ?? "حساب کاربری";
+            var authState = await AuthenticationStateTask;
+            CurrentUser = authState.User.Identity?.Name ?? "حساب کاربری";
         }
-
-        // Permissions are circuit state: load once, not on every route navigation.
         await Permissions.LoadAsync();
     }
-
     private void ToggleDrawer() => _drawerOpen = !_drawerOpen;
     private Task RetryPermissionsAsync() => Permissions.LoadAsync(forceRefresh: true);
     private void OnAppStateChanged() => _ = InvokeAsync(StateHasChanged);
-
     public void Dispose() => AppState.Changed -= OnAppStateChanged;
 }
