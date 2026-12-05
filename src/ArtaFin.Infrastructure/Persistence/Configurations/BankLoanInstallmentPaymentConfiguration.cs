@@ -96,5 +96,15 @@ public sealed class BankLoanInstallmentPaymentConfiguration : IEntityTypeConfigu
             .HasDatabaseName("IX_BankLoanInstallmentPayments_Contract_Date");
         builder.HasIndex(payment => new { payment.PaymentScheduleId, payment.ScheduleLineId })
             .HasDatabaseName("IX_BankLoanInstallmentPayments_Schedule_Line");
+        builder.HasIndex(payment => payment.ScheduleLineId)
+            .HasDatabaseName("IX_BankLoanInstallmentPayments_ScheduleLineId");
+        builder.HasIndex(payment => new { payment.FinancialBookId, payment.CashAccountId })
+            .HasDatabaseName("IX_BankLoanInstallmentPayments_Book_CashAccount");
+        builder.HasIndex(payment => new { payment.FinancialBookId, payment.InterestExpenseAccountId })
+            .HasDatabaseName("IX_BankLoanInstallmentPayments_Book_InterestExpenseAccount");
+        builder.HasIndex(payment => new { payment.FinancialBookId, payment.JournalEntryId })
+            .HasDatabaseName("IX_BankLoanInstallmentPayments_Book_JournalEntry");
+        builder.HasIndex(payment => new { payment.FinancialBookId, payment.ReversalJournalEntryId })
+            .HasDatabaseName("IX_BankLoanInstallmentPayments_Book_ReversalJournalEntry");
     }
 }
