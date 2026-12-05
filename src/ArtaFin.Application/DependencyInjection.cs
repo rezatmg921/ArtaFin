@@ -17,6 +17,7 @@ using ArtaFin.Application.Features.FinancialBooks.ManageMember;
 using ArtaFin.Application.Features.JournalEntries.CreateJournalEntry;
 using ArtaFin.Application.Features.JournalEntries.GetJournalEntry;
 using ArtaFin.Application.Features.LeaseAccounting;
+using ArtaFin.Application.Features.BankLoans;
 using ArtaFin.Application.Features.RoleManagement;
 using ArtaFin.Application.Features.UserManagement;
 using MediatR;
@@ -45,6 +46,7 @@ public static class DependencyInjection
         services.AddScoped<EquityMovementCorrectionService>();
         services.AddScoped<LeaseContractService>();
         services.AddScoped<LeasePaymentScheduleService>();
+        services.AddScoped<BankLoanPaymentScheduleService>();
         services.AddScoped<CreateFinancialBookCommandHandler>();
         services.AddScoped<SeedStandardAccountsForExistingBooksService>();
         services.AddScoped<StandardChartParentCorrectionService>();
