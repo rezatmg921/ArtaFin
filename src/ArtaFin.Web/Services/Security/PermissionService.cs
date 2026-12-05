@@ -27,14 +27,15 @@ public sealed class PermissionService(
     public bool Has(string permissionCode) =>
         IsLoaded &&
         !string.IsNullOrWhiteSpace(permissionCode) &&
-        state.Contains(permissionCode);
+        state.Codes.Contains(permissionCode);
 
     public bool HasAny(IEnumerable<string> permissionCodes)
     {
         ArgumentNullException.ThrowIfNull(permissionCodes);
 
-        return IsLoaded && state.ContainsAny(
-            permissionCodes.Where(code => !string.IsNullOrWhiteSpace(code)));
+        return IsLoaded && permissionCodes
+            .Where(code => !string.IsNullOrWhiteSpace(code))
+            .Any(state.Codes.Contains);
     }
 
     public bool HasAll(IEnumerable<string> permissionCodes)
@@ -46,7 +47,7 @@ public sealed class PermissionService(
             .Distinct(StringComparer.Ordinal)
             .ToArray();
 
-        return IsLoaded && state.ContainsAll(codes);
+        return IsLoaded && codes.Length > 0 && codes.All(state.Codes.Contains);
     }
 
     public bool IsAuthorized(

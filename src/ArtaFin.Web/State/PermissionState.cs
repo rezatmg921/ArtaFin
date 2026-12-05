@@ -23,15 +23,8 @@ public sealed class PermissionState
     public PermissionLoadStatus Status { get; private set; } = PermissionLoadStatus.NotLoaded;
     public string? ErrorMessage { get; private set; }
 
+    internal IReadOnlySet<string> Codes => _codes;
     internal long Generation => Interlocked.Read(ref _generation);
-
-    internal bool Contains(string code) => _codes.Contains(code);
-
-    internal bool ContainsAny(IEnumerable<string> codes) => codes.Any(_codes.Contains);
-
-    internal bool ContainsAll(IReadOnlyCollection<string> codes) =>
-        codes.Count > 0 && codes.All(_codes.Contains);
-
     internal bool IsCurrent(long generation) => generation == Generation;
 
     internal void SetLoading(long generation)
