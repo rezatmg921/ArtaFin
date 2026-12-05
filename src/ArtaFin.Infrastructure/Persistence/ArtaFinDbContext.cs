@@ -202,6 +202,7 @@ public sealed class ArtaFinDbContext(
         EnsureNonCashDisclosuresAreImmutable();
         EnsureEquityMovementCorrectionsAreImmutable();
         EnsureLeasePaymentSchedulesAreImmutable();
+        EnsureBankLoanPaymentSchedulesAreImmutable();
         EnsureFinancialObligationInstallmentsAreImmutable();
         EnsureFinancialObligationPaymentsAreImmutable();
         EnsureFinancialPeriodEventsAreImmutable();
