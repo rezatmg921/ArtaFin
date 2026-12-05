@@ -91,7 +91,7 @@ builder.Services.AddOpenApi(options =>
 
         var supportsIdempotencyKey =
             context.Description.HttpMethod == "POST" &&
-            endpointName is "CreateExpense" or "CreateIncome" or "CreateTransfer" or "CreateFinancialObligationPayment" or "ReverseFinancialObligationPayment";
+            endpointName is "CreateExpense" or "CreateIncome" or "CreateTransfer" or "CreateFinancialObligationPayment" or "ReverseFinancialObligationPayment" or "CreateBankLoanInstallmentPayment";
 
         if (supportsIdempotencyKey)
         {
@@ -100,8 +100,8 @@ builder.Services.AddOpenApi(options =>
             {
                 Name = "Idempotency-Key",
                 In = ParameterLocation.Header,
-                Required = endpointName is "CreateFinancialObligationPayment" or "ReverseFinancialObligationPayment",
-                Description = endpointName is "CreateFinancialObligationPayment" or "ReverseFinancialObligationPayment"
+                Required = endpointName is "CreateFinancialObligationPayment" or "ReverseFinancialObligationPayment" or "CreateBankLoanInstallmentPayment",
+                Description = endpointName is "CreateFinancialObligationPayment" or "ReverseFinancialObligationPayment" or "CreateBankLoanInstallmentPayment"
                     ? "Required key used to safely retry this payment operation. Reusing the same key with the same request returns the original result; using it with different request data returns 409 Conflict."
                     : "Optional key used to safely retry this financial operation. Reusing the same key with the same request returns the original result; using it with different request data returns 409 Conflict.",
                 Schema = new OpenApiSchema
@@ -225,6 +225,7 @@ app.MapEquityMovementCorrectionEndpoints();
 app.MapLeaseContractEndpoints();
 app.MapLeasePaymentScheduleEndpoints();
 app.MapBankLoanPaymentScheduleEndpoints();
+app.MapBankLoanInstallmentPaymentEndpoints();
 app.MapFinancialBookMemberEndpoints();
 app.MapContactEndpoints();
 app.MapFinancialObligationEndpoints();
