@@ -104,8 +104,8 @@
             await Task.WhenAll(rolesTask, permissionsTask);
             _roles = await rolesTask ?? [];
             _permissions = await permissionsTask ?? [];
-            if (_selectedRole is not null)
-                SelectRole(_roles.FirstOrDefault(role => role.Id == _selectedRole.Id));
+            if (_selectedRole is { } selectedRole)
+                SelectRole(_roles.FirstOrDefault(role => role.Id == selectedRole.Id));
         }
         catch (ArtaFinApiException ex)
         {
