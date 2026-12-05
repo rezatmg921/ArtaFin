@@ -69,9 +69,10 @@
 
     private async Task CreateBookAsync()
     {
-        if (_form is null) return;
-        await _form.ValidateAsync();
-        if (!_form.IsValid) return;
+        var form = _form;
+        if (form is null) return;
+        await form.ValidateAsync();
+        if (!form.IsValid) return;
 
         _busy = true;
         _error = null;
