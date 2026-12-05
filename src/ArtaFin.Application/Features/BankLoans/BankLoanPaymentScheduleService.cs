@@ -56,7 +56,7 @@ public sealed class BankLoanPaymentScheduleService(
         Guid contractId,
         CancellationToken cancellationToken)
     {
-        await EnsureCanManageAsync(financialBookId, cancellationToken);
+        await EnsureCanReadAsync(financialBookId, cancellationToken);
         if (await contractRepository.GetByIdAsync(financialBookId, contractId, cancellationToken) is null)
             throw new BankLoanContractNotFoundException();
 
@@ -106,6 +106,23 @@ public sealed class BankLoanPaymentScheduleService(
         }, cancellationToken);
 
         return ToResult(finalized!);
+    }
+
+    private async Task EnsureCanReadAsync(Guid financialBookId, CancellationToken cancellationToken)
+    {
+        if (financialBookId == Guid.Empty)
+            throw new ArgumentException("Financial book id cannot be empty.", nameof(financialBookId));
+
+        var book = await financialBookRepository.GetByIdAsync(financialBookId, cancellationToken);
+        if (book is null)
+            throw new JournalEntryAccessDeniedException();
+        if (book.IsOwnedBy(currentUser.UserId))
+            return;
+
+        var member = await financialBookRepository.GetMemberAsync(
+            financialBookId, currentUser.UserId, cancellationToken);
+        if (member is null || !member.IsActiveAt(timeProvider.GetUtcNow()))
+            throw new JournalEntryAccessDeniedException();
     }
 
     private async Task EnsureCanManageAsync(Guid financialBookId, CancellationToken cancellationToken)
