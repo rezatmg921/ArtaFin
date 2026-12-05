@@ -126,7 +126,11 @@ app.MapPost("/session/login", async (
                 ExpiresUtc = session.ExpiresAtUtc
             });
 
-        return Results.Redirect("/");
+        var returnUrl = form["returnUrl"].ToString();
+        if (!IsLocalReturnUrl(returnUrl))
+            returnUrl = "/";
+
+        return Results.LocalRedirect(returnUrl);
     }
     catch (HttpRequestException)
     {
@@ -170,6 +174,16 @@ app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
 app.Run();
+
+static bool IsLocalReturnUrl(string? returnUrl)
+{
+    return !string.IsNullOrWhiteSpace(returnUrl) &&
+           returnUrl.StartsWith("/", StringComparison.Ordinal) &&
+           !returnUrl.StartsWith("//", StringComparison.Ordinal) &&
+           !returnUrl.StartsWith("/\\", StringComparison.Ordinal) &&
+           !returnUrl.Contains('\\') &&
+           !Uri.TryCreate(returnUrl, UriKind.Absolute, out _);
+}
 
 static bool IsSameOrigin(HttpContext context)
 {
