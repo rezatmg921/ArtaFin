@@ -71,9 +71,24 @@ public sealed class FixedAssetImpairmentApiTests
         Assert.Equal(70m, factory.Handler.LastCommand.RecoverableAmount);
     }
 
+    [Fact]
+    public async Task PostImpairment_WhenAssetDoesNotExist_ReturnsNotFound()
+    {
+        using var factory = new ApiFactory { ReturnNotFound = true };
+        using var client = factory.CreateAuthenticatedClient();
+
+        using var response = await client.PostAsJsonAsync(
+            $"/api/financial-books/{Guid.NewGuid()}/fixed-assets/{Guid.NewGuid()}/impairment",
+            new { recoverableAmount = 70m, accountingDate = "2026-11-30" });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.NotNull(factory.Handler.LastCommand);
+    }
+
     private sealed class ApiFactory : WebApplicationFactory<Program>
     {
         public StubHandler Handler { get; } = new();
+        public bool ReturnNotFound { get; set; }
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
@@ -113,7 +128,7 @@ public sealed class FixedAssetImpairmentApiTests
         public Task<Guid?> Handle(PostFixedAssetImpairmentCommand request, CancellationToken cancellationToken)
         {
             LastCommand = request;
-            return Task.FromResult<Guid?>(JournalEntryId);
+            return Task.FromResult<Guid?>(ReturnNotFound ? null : JournalEntryId);
         }
     }
 
