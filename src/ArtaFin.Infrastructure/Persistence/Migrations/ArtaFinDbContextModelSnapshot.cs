@@ -1196,6 +1196,16 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                     b.HasAlternateKey("FinancialBookId", "Id").HasName("AK_BankLoanInstallmentPayments_Book_Id");
                     b.HasIndex("JournalEntryId").IsUnique()
                         .HasDatabaseName("UX_BankLoanInstallmentPayments_JournalEntry");
+                    b.HasIndex("ScheduleLineId")
+                        .HasDatabaseName("IX_BankLoanInstallmentPayments_ScheduleLineId");
+                    b.HasIndex("FinancialBookId", "CashAccountId")
+                        .HasDatabaseName("IX_BankLoanInstallmentPayments_Book_CashAccount");
+                    b.HasIndex("FinancialBookId", "InterestExpenseAccountId")
+                        .HasDatabaseName("IX_BankLoanInstallmentPayments_Book_InterestExpenseAccount");
+                    b.HasIndex("FinancialBookId", "JournalEntryId")
+                        .HasDatabaseName("IX_BankLoanInstallmentPayments_Book_JournalEntry");
+                    b.HasIndex("FinancialBookId", "ReversalJournalEntryId")
+                        .HasDatabaseName("IX_BankLoanInstallmentPayments_Book_ReversalJournalEntry");
                     b.HasIndex("PaymentScheduleId", "ScheduleLineId")
                         .HasDatabaseName("IX_BankLoanInstallmentPayments_Schedule_Line");
                     b.HasIndex("ReversalJournalEntryId").IsUnique()
