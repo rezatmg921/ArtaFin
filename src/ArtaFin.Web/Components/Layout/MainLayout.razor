@@ -61,9 +61,10 @@
     protected override async Task OnInitializedAsync()
     {
         AppState.Changed += OnAppStateChanged;
-        if (AuthenticationStateTask is not null)
+        var authenticationStateTask = AuthenticationStateTask;
+        if (authenticationStateTask is not null)
         {
-            var state = await AuthenticationStateTask;
+            var state = await authenticationStateTask;
             CurrentUser = state.User.Identity?.Name ?? "حساب کاربری";
         }
     }
