@@ -33,6 +33,7 @@ public sealed class AddBankLoanContracts : Migration
             constraints: table =>
             {
                 table.PrimaryKey("PK_BankLoanContracts", x => x.Id);
+                table.UniqueConstraint("AK_BankLoanContracts_Book_Id", x => new { x.FinancialBookId, x.Id });
                 table.ForeignKey(
                     name: "FK_BankLoanContracts_FinancialBooks_FinancialBookId",
                     column: x => x.FinancialBookId,
