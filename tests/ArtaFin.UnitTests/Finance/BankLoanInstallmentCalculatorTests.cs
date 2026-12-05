@@ -58,7 +58,7 @@ public sealed class BankLoanInstallmentCalculatorTests
     [Fact]
     public void Calculate_RejectsNegativeAnnualRate()
     {
-        Assert.Throws<ArgumentException>(() =>
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
             BankLoanInstallmentCalculator.Calculate(
                 new Money(1_000m, "IRR"), -0.01m,
                 [new DateOnly(2027, 2, 1)]));
