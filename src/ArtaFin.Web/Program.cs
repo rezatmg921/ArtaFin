@@ -1,7 +1,6 @@
 using System.Security.Claims;
 using System.Net.Http.Json;
 using ArtaFin.Web.Components;
-using ArtaFin.Web.Infrastructure;
 using ArtaFin.Web.State;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -28,7 +27,6 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     });
 builder.Services.AddAuthorization();
 builder.Services.AddScoped<AppState>();
-builder.Services.AddScoped<ApiBearerTokenHandler>();
 builder.Services.AddHttpClient("ArtaFin.Api", client =>
 {
     var baseUrl = builder.Configuration["Api:BaseUrl"]
@@ -42,7 +40,7 @@ builder.Services.AddHttpClient<ArtaFinApiClient>((provider, client) =>
         ?? throw new InvalidOperationException("Api:BaseUrl must be configured.");
     client.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
     client.Timeout = TimeSpan.FromSeconds(30);
-}).AddHttpMessageHandler<ApiBearerTokenHandler>();
+});
 
 var app = builder.Build();
 
