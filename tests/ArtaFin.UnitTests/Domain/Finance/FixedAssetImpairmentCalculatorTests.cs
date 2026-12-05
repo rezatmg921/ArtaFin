@@ -21,6 +21,13 @@ public sealed class FixedAssetImpairmentCalculatorTests
     }
 
     [Fact]
+    public void CalculateLoss_RejectsNegativeRecoverableAmount()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            FixedAssetImpairmentCalculator.CalculateLoss(100m, 10m, 20m, 0m, -1m));
+    }
+
+    [Fact]
     public void CalculateLoss_RejectsRecoverableAmountAtOrAboveCarryingAmount()
     {
         Assert.Throws<DomainException>(() => FixedAssetImpairmentCalculator.CalculateLoss(100m, 10m, 20m, 0m, 80m));
