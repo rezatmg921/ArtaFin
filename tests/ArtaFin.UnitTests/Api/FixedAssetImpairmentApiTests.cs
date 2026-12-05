@@ -72,6 +72,20 @@ public sealed class FixedAssetImpairmentApiTests
     }
 
     [Fact]
+    public async Task PostImpairment_WithInvalidAccountingDate_ReturnsBadRequest()
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateAuthenticatedClient();
+
+        using var response = await client.PostAsJsonAsync(
+            $"/api/financial-books/{Guid.NewGuid()}/fixed-assets/{Guid.NewGuid()}/impairment",
+            new { recoverableAmount = 70m, accountingDate = "not-a-date" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Null(factory.Handler.LastCommand);
+    }
+
+    [Fact]
     public async Task PostImpairment_WithZeroRecoverableAmount_ReturnsJournalReference()
     {
         using var factory = new ApiFactory();
