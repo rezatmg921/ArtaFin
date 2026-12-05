@@ -1,6 +1,8 @@
 @inherits LayoutComponentBase
 @implements IDisposable
 @inject AppState AppState
+@inject PermissionState Permissions
+@inject NavigationManager Navigation
 
 <MudThemeProvider Theme="_theme" IsDarkMode="@AppState.IsDarkMode" />
 <MudPopoverProvider />
@@ -61,6 +63,8 @@
     protected override async Task OnInitializedAsync()
     {
         AppState.Changed += OnAppStateChanged;
+        Navigation.LocationChanged += OnLocationChanged;
+        await Permissions.LoadAsync();
         var authenticationStateTask = AuthenticationStateTask;
         if (authenticationStateTask is not null)
         {
@@ -70,7 +74,13 @@
     }
 
     private void ToggleDrawer() => _drawerOpen = !_drawerOpen;
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args) =>
+        _ = InvokeAsync(Permissions.LoadAsync);
     private void OnAppStateChanged() => _ = InvokeAsync(StateHasChanged);
 
-    public void Dispose() => AppState.Changed -= OnAppStateChanged;
+    public void Dispose()
+    {
+        AppState.Changed -= OnAppStateChanged;
+        Navigation.LocationChanged -= OnLocationChanged;
+    }
 }
