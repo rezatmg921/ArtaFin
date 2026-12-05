@@ -72,6 +72,27 @@ public sealed class FixedAssetImpairmentApiTests
     }
 
     [Fact]
+    public async Task PostImpairment_WithZeroRecoverableAmount_ReturnsJournalReference()
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateAuthenticatedClient();
+        var bookId = Guid.NewGuid();
+        var assetId = Guid.NewGuid();
+
+        using var response = await client.PostAsJsonAsync(
+            $"/api/financial-books/{bookId}/fixed-assets/{assetId}/impairment",
+            new { recoverableAmount = 0m, accountingDate = "2026-11-30" });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var payload = await response.Content.ReadFromJsonAsync<ImpairmentResponse>();
+        Assert.NotNull(payload);
+        Assert.Equal(assetId, payload.FixedAssetId);
+        Assert.Equal(0m, payload.RecoverableAmount);
+        Assert.Equal(factory.Handler.JournalEntryId, payload.JournalEntryId);
+        Assert.Equal(0m, factory.Handler.LastCommand!.RecoverableAmount);
+    }
+
+    [Fact]
     public async Task PostImpairment_WhenAssetDoesNotExist_ReturnsNotFound()
     {
         using var factory = new ApiFactory();
