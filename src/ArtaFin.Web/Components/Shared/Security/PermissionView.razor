@@ -1,3 +1,4 @@
+@implements IDisposable
 @inject PermissionState Permissions
 
 @if (Permissions.Status == PermissionLoadStatus.Loaded && IsAuthorized)
@@ -58,4 +59,8 @@ else if (!HideWhenUnauthorized && Permissions.Status == PermissionLoadStatus.Loa
             return AllOf is not null && Permissions.HasAll(AllOf);
         }
     }
+
+    protected override void OnInitialized() => Permissions.Changed += OnPermissionsChanged;
+    private void OnPermissionsChanged() => _ = InvokeAsync(StateHasChanged);
+    public void Dispose() => Permissions.Changed -= OnPermissionsChanged;
 }

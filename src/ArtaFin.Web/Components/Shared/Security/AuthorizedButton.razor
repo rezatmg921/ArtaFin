@@ -1,3 +1,4 @@
+@implements IDisposable
 @inject PermissionState Permissions
 
 @if (Permissions.Has(Permission))
@@ -26,4 +27,8 @@ else if (!HideWhenUnauthorized)
     [Parameter] public string? Class { get; set; }
     [Parameter] public EventCallback OnClick { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    protected override void OnInitialized() => Permissions.Changed += OnPermissionsChanged;
+    private void OnPermissionsChanged() => _ = InvokeAsync(StateHasChanged);
+    public void Dispose() => Permissions.Changed -= OnPermissionsChanged;
 }
