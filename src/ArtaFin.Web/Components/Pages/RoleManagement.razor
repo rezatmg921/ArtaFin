@@ -23,15 +23,19 @@
         </MudPaper>
         <MudPaper Class="content-card mt-3" Elevation="0">
             <MudText Typo="Typo.h6">نقش‌ها</MudText>
-            <MudList T="Guid" Dense="true">
+            <div class="role-list">
                 @foreach (var role in _roles)
                 {
-                    <MudListItem T="Guid" Value="@role.Id" OnClick="@(() => SelectRole(role))">
-                        <MudText Typo="Typo.body2">@role.Name</MudText>
-                        <MudText Typo="Typo.caption" Color="Color.Secondary">@role.UserCount کاربر · @role.PermissionCodes.Count مجوز</MudText>
-                    </MudListItem>
+                    <MudButton Variant="@( _selectedRole?.Id == role.Id ? Variant.Filled : Variant.Text)"
+                               Color="Color.Primary" FullWidth="true" Class="role-list-item"
+                               OnClick="@(() => SelectRole(role))">
+                        <div class="role-list-copy">
+                            <span>@role.Name</span>
+                            <small>@role.UserCount کاربر · @role.PermissionCodes.Count مجوز</small>
+                        </div>
+                    </MudButton>
                 }
-            </MudList>
+            </div>
         </MudPaper>
     </MudItem>
     <MudItem xs="12" md="8">
@@ -64,7 +68,7 @@
                         </MudSelectItem>
                     }
                 </MudSelect>
-                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2">@_selectedPermissions.Count() مجوز انتخاب شده</MudText>
+                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2">@_selectedPermissions.Count مجوز انتخاب شده</MudText>
                 <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SavePermissionsAsync"
                            Disabled="@(IsBuiltIn(_selectedRole) || _busy)" Class="mt-4">ذخیره مجوزهای نقش</MudButton>
                 @if (IsBuiltIn(_selectedRole))
@@ -80,7 +84,7 @@
     private IReadOnlyList<ManagedRole> _roles = [];
     private IReadOnlyList<PermissionItem> _permissions = [];
     private ManagedRole? _selectedRole;
-    private IEnumerable<string> _selectedPermissions = [];
+    private IReadOnlyCollection<string> _selectedPermissions = Array.Empty<string>();
     private string _newRoleName = string.Empty;
     private string? _newRoleDescription;
     private bool _loading;
@@ -116,7 +120,7 @@
     private void SelectRole(ManagedRole? role)
     {
         _selectedRole = role;
-        _selectedPermissions = role?.PermissionCodes.ToArray() ?? [];
+        _selectedPermissions = role?.PermissionCodes.ToArray() ?? Array.Empty<string>();
     }
 
     private async Task CreateRoleAsync()
