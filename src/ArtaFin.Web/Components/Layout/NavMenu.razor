@@ -1,21 +1,57 @@
+@implements IDisposable
+@inject PermissionState Permissions
+
 <MudNavMenu Class="nav-menu">
     <MudText Typo="Typo.overline" Class="nav-caption">فضای کاری</MudText>
     <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.SpaceDashboard">داشبورد</MudNavLink>
-    <MudNavLink Href="/books" Icon="@Icons.Material.Filled.MenuBook">دفاتر مالی</MudNavLink>
-    <MudDivider Class="my-3" />
-    <MudText Typo="Typo.overline" Class="nav-caption">حسابداری</MudText>
-    <MudNavLink Href="/accounts" Icon="@Icons.Material.Filled.AccountTree">کدینگ حساب‌ها</MudNavLink>
-    <MudNavLink Href="/journal" Icon="@Icons.Material.Filled.ReceiptLong">اسناد حسابداری</MudNavLink>
-    <MudNavLink Href="/transactions" Icon="@Icons.Material.Filled.SwapHoriz">دریافت و پرداخت</MudNavLink>
-    <MudNavLink Href="/bank-loans" Icon="@Icons.Material.Filled.AccountBalance">تسهیلات بانکی</MudNavLink>
-    <MudNavLink Href="/fixed-assets" Icon="@Icons.Material.Filled.Domain">دارایی‌های ثابت</MudNavLink>
-    <MudDivider Class="my-3" />
-    <MudText Typo="Typo.overline" Class="nav-caption">گزارش‌ها</MudText>
-    <MudNavLink Href="/reports/trial-balance" Icon="@Icons.Material.Filled.Balance">تراز آزمایشی</MudNavLink>
-    <MudNavLink Href="/reports/income-statement" Icon="@Icons.Material.Filled.TrendingUp">سود و زیان</MudNavLink>
-    <MudNavLink Href="/reports/balance-sheet" Icon="@Icons.Material.Filled.Assessment">ترازنامه</MudNavLink>
-    <MudDivider Class="my-3" />
-    <MudText Typo="Typo.overline" Class="nav-caption">مدیریت دسترسی</MudText>
-    <MudNavLink Href="/admin/users" Icon="@Icons.Material.Filled.People">کاربران</MudNavLink>
-    <MudNavLink Href="/admin/roles" Icon="@Icons.Material.Filled.AdminPanelSettings">نقش‌ها و مجوزها</MudNavLink>
+    @if (Permissions.Has("FinancialBooks.Create") || Permissions.Has("FinancialBooks.Read"))
+    {
+        <MudNavLink Href="/books" Icon="@Icons.Material.Filled.MenuBook">دفاتر مالی</MudNavLink>
+    }
+    @if (Permissions.Has("Accounts.Read"))
+    {
+        <MudDivider Class="my-3" />
+        <MudText Typo="Typo.overline" Class="nav-caption">حسابداری</MudText>
+        <MudNavLink Href="/accounts" Icon="@Icons.Material.Filled.AccountTree">کدینگ حساب‌ها</MudNavLink>
+    }
+    @if (Permissions.Has("Transactions.Read"))
+    {
+        <MudNavLink Href="/journal" Icon="@Icons.Material.Filled.ReceiptLong">اسناد حسابداری</MudNavLink>
+        <MudNavLink Href="/transactions" Icon="@Icons.Material.Filled.SwapHoriz">دریافت و پرداخت</MudNavLink>
+    }
+    @if (Permissions.Has("BankLoans.Read"))
+    {
+        <MudNavLink Href="/bank-loans" Icon="@Icons.Material.Filled.AccountBalance">تسهیلات بانکی</MudNavLink>
+    }
+    @if (Permissions.Has("Leases.Read"))
+    {
+        <MudNavLink Href="/fixed-assets" Icon="@Icons.Material.Filled.Domain">قراردادها و دارایی‌ها</MudNavLink>
+    }
+    @if (Permissions.Has("Reports.Read"))
+    {
+        <MudDivider Class="my-3" />
+        <MudText Typo="Typo.overline" Class="nav-caption">گزارش‌ها</MudText>
+        <MudNavLink Href="/reports/trial-balance" Icon="@Icons.Material.Filled.Balance">تراز آزمایشی</MudNavLink>
+        <MudNavLink Href="/reports/income-statement" Icon="@Icons.Material.Filled.TrendingUp">سود و زیان</MudNavLink>
+        <MudNavLink Href="/reports/balance-sheet" Icon="@Icons.Material.Filled.Assessment">ترازنامه</MudNavLink>
+    }
+    @if (Permissions.Has("Users.Read") || Permissions.Has("Roles.Read"))
+    {
+        <MudDivider Class="my-3" />
+        <MudText Typo="Typo.overline" Class="nav-caption">مدیریت دسترسی</MudText>
+        @if (Permissions.Has("Users.Read"))
+        {
+            <MudNavLink Href="/admin/users" Icon="@Icons.Material.Filled.People">کاربران</MudNavLink>
+        }
+        @if (Permissions.Has("Roles.Read"))
+        {
+            <MudNavLink Href="/admin/roles" Icon="@Icons.Material.Filled.AdminPanelSettings">نقش‌ها و مجوزها</MudNavLink>
+        }
+    }
 </MudNavMenu>
+
+@code {
+    protected override void OnInitialized() => Permissions.Changed += OnPermissionsChanged;
+    private void OnPermissionsChanged() => _ = InvokeAsync(StateHasChanged);
+    public void Dispose() => Permissions.Changed -= OnPermissionsChanged;
+}
