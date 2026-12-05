@@ -105,6 +105,26 @@ public sealed class ReverseFixedAssetImpairmentCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_WhenMultiplePartialReversalsExist_UsesCumulativeReversedBalance()
+    {
+        var fixture = new Fixture();
+        fixture.AssetRepository.ReversalTotal = 20m;
+        fixture.AssetRepository.ExistingEvent = FixedAssetEvent.Create(
+            Guid.NewGuid(), fixture.Asset, FixedAssetEventType.ImpairmentReversed,
+            new DateOnly(2026, 10, 31), 10m, Guid.NewGuid(), OwnerId, Now);
+
+        var result = await fixture.CreateHandler().Handle(
+            new ReverseFixedAssetImpairmentCommand(BookId, AssetId, 80m, AccountingDate),
+            CancellationToken.None);
+
+        Assert.NotNull(result);
+        var entry = Assert.IsType<JournalEntry>(fixture.JournalRepository.AddedEntry);
+        Assert.Equal(7.5m, entry.Lines[0].Amount.Amount);
+        Assert.Equal(7.5m, entry.Lines[1].Amount.Amount);
+        Assert.Equal(7.5m, fixture.AssetRepository.AddedEvent!.Amount);
+    }
+
+    [Fact]
     public async Task Handle_WhenNoRecognizedImpairmentRemains_RejectsReversal()
     {
         var fixture = new Fixture();
