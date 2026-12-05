@@ -121,6 +121,24 @@ public sealed class FixedAssetImpairmentApiTests
         Assert.NotNull(factory.Handler.LastCommand);
     }
 
+    [Fact]
+    public async Task PostImpairment_WithMalformedJsonBody_ReturnsBadRequest()
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateAuthenticatedClient();
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"/api/financial-books/{Guid.NewGuid()}/fixed-assets/{Guid.NewGuid()}/impairment")
+        {
+            Content = new StringContent("{ \"recoverableAmount\": ", System.Text.Encoding.UTF8, "application/json")
+        };
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Null(factory.Handler.LastCommand);
+    }
+
     private sealed class ApiFactory : WebApplicationFactory<Program>
     {
         public StubHandler Handler { get; } = new();
