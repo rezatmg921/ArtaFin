@@ -66,11 +66,11 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        AppState.Changed += OnStateChanged;
+        AppState.FinancialBookChanged += OnFinancialBookChanged;
         await LoadAsync();
     }
 
-    private void OnStateChanged() =>
+    private void OnFinancialBookChanged(Guid? previousBookId, Guid? currentBookId) =>
         _ = InvokeAsync(async () =>
         {
             StateHasChanged();
@@ -106,6 +106,12 @@ else
         {
             var result = await AccountService.ListAsync(
                 bookId, _search, page: 1, pageSize: 50, cancellationToken);
+
+            // Never let a late response for the previous book overwrite the current view.
+            if (cancellationToken.IsCancellationRequested ||
+                AppState.SelectedFinancialBookId != bookId)
+                return;
+
             _items = result.Items;
             _totalCount = result.TotalCount;
         }
@@ -135,7 +141,7 @@ else
 
     public void Dispose()
     {
-        AppState.Changed -= OnStateChanged;
+        AppState.FinancialBookChanged -= OnFinancialBookChanged;
         _loadCts?.Cancel();
         _loadCts?.Dispose();
     }

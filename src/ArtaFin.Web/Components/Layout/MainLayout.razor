@@ -2,7 +2,6 @@
 @implements IDisposable
 @inject AppState AppState
 @inject PermissionState Permissions
-@inject NavigationManager Navigation
 
 <MudThemeProvider Theme="_theme" IsDarkMode="@AppState.IsDarkMode" />
 <MudPopoverProvider />
@@ -28,6 +27,14 @@
     </MudDrawer>
     <MudMainContent Class="main-content">
         <div class="page-container">
+            @if (Permissions.Status == PermissionLoadStatus.Failed)
+            {
+                <MudAlert Severity="Severity.Warning" Class="mb-4">
+                    دریافت مجوزهای کاربر با مشکل مواجه شد؛ گزینه‌های وابسته به مجوز تا زمان بازیابی نمایش داده نمی‌شوند.
+                    <MudButton Variant="Variant.Text" Color="Color.Inherit" OnClick="RetryPermissionsAsync"
+                               StartIcon="@Icons.Material.Filled.Refresh">تلاش مجدد</MudButton>
+                </MudAlert>
+            }
             @Body
         </div>
     </MudMainContent>
@@ -63,24 +70,20 @@
     protected override async Task OnInitializedAsync()
     {
         AppState.Changed += OnAppStateChanged;
-        Navigation.LocationChanged += OnLocationChanged;
-        await Permissions.LoadAsync();
-        var authenticationStateTask = AuthenticationStateTask;
-        if (authenticationStateTask is not null)
+
+        if (AuthenticationStateTask is not null)
         {
-            var state = await authenticationStateTask;
+            var state = await AuthenticationStateTask;
             CurrentUser = state.User.Identity?.Name ?? "حساب کاربری";
         }
+
+        // Permissions are circuit state: load once, not on every route navigation.
+        await Permissions.LoadAsync();
     }
 
     private void ToggleDrawer() => _drawerOpen = !_drawerOpen;
-    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args) =>
-        _ = InvokeAsync(Permissions.LoadAsync);
+    private Task RetryPermissionsAsync() => Permissions.LoadAsync(forceRefresh: true);
     private void OnAppStateChanged() => _ = InvokeAsync(StateHasChanged);
 
-    public void Dispose()
-    {
-        AppState.Changed -= OnAppStateChanged;
-        Navigation.LocationChanged -= OnLocationChanged;
-    }
+    public void Dispose() => AppState.Changed -= OnAppStateChanged;
 }
