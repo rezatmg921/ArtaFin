@@ -10,7 +10,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ArtaFin.Infrastructure", "s
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ArtaFin.Api", "src\ArtaFin.Api\ArtaFin.Api.csproj", "{B3C7E9A1-1001-4E0C-A001-100000000004}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ArtaFin.Maintenance", "src\ArtaFin.Maintenance\ArtaFin.Maintenance.csproj", "{B3C7E9A1-301F-4E0C-A001-100000000007}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ArtaFin.Maintenance", "src\ArtaFin.Maintenance\ArtaFin.Maintenance.csproj", "{B3C7E9A1-1001-4E0C-A001-100000000007}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ArtaFin.UnitTests", "tests\ArtaFin.UnitTests\ArtaFin.UnitTests.csproj", "{B3C7E9A1-1001-4E0C-A001-100000000005}"
 EndProject
@@ -40,10 +40,10 @@ Global
 		{B3C7E9A1-1001-4E0C-A001-100000000004}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{B3C7E9A1-1001-4E0C-A001-100000000004}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{B3C7E9A1-1001-4E0C-A001-100000000004}.Release|Any CPU.Build.0 = Release|Any CPU
-		{B3C7E9A1-301F-4E0C-A001-100000000007}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{B3C7E9A1-301F-4E0C-A001-100000000007}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{B3C7E9A1-301F-4E0C-A001-100000000007}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{B3C7E9A1-301F-4E0C-A001-100000000007}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B3C7E9A1-1001-4E0C-A001-100000000007}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B3C7E9A1-1001-4E0C-A001-100000000007}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B3C7E9A1-1001-4E0C-A001-100000000007}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B3C7E9A1-1001-4E0C-A001-100000000007}.Release|Any CPU.Build.0 = Release|Any CPU
 		{B3C7E9A1-1001-4E0C-A001-100000000005}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{B3C7E9A1-1001-4E0C-A001-100000000005}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{B3C7E9A1-1001-4E0C-A001-100000000005}.Release|Any CPU.ActiveCfg = Release|Any CPU
