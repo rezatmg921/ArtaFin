@@ -30,10 +30,10 @@
                     <MudButton Variant="@( _selectedRole?.Id == role.Id ? Variant.Filled : Variant.Text)"
                                Color="Color.Primary" FullWidth="true" Class="role-list-item"
                                OnClick="@(() => SelectRole(role))">
-                        <div class="role-list-copy">
+                        <span class="role-list-copy">
                             <span>@role.Name</span>
                             <small>@role.UserCount کاربر · @role.PermissionCodes.Count مجوز</small>
-                        </div>
+                        </span>
                     </MudButton>
                 }
             </div>
