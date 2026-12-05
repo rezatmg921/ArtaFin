@@ -53,6 +53,8 @@ public sealed class ArtaFinDbContext(
     public DbSet<BankLoanContract> BankLoanContracts => Set<BankLoanContract>();
     public DbSet<LeasePaymentSchedule> LeasePaymentSchedules => Set<LeasePaymentSchedule>();
     public DbSet<LeasePaymentScheduleLine> LeasePaymentScheduleLines => Set<LeasePaymentScheduleLine>();
+    public DbSet<BankLoanPaymentSchedule> BankLoanPaymentSchedules => Set<BankLoanPaymentSchedule>();
+    public DbSet<BankLoanPaymentScheduleLine> BankLoanPaymentScheduleLines => Set<BankLoanPaymentScheduleLine>();
     public DbSet<AppUser> Users => Set<AppUser>();
     public DbSet<UserCredential> UserCredentials => Set<UserCredential>();
     public DbSet<UserSession> UserSessions => Set<UserSession>();
@@ -87,6 +89,8 @@ public sealed class ArtaFinDbContext(
         modelBuilder.Entity<BankLoanContract>();
         modelBuilder.Entity<LeasePaymentSchedule>();
         modelBuilder.Entity<LeasePaymentScheduleLine>();
+        modelBuilder.Entity<BankLoanPaymentSchedule>();
+        modelBuilder.Entity<BankLoanPaymentScheduleLine>();
         modelBuilder.Entity<CashFlowAllocation>();
         modelBuilder.Entity<AppUser>();
         modelBuilder.Entity<UserCredential>();
@@ -120,6 +124,8 @@ public sealed class ArtaFinDbContext(
         modelBuilder.ApplyConfiguration(new BankLoanContractConfiguration());
         modelBuilder.ApplyConfiguration(new LeasePaymentScheduleConfiguration());
         modelBuilder.ApplyConfiguration(new LeasePaymentScheduleLineConfiguration());
+        modelBuilder.ApplyConfiguration(new BankLoanPaymentScheduleConfiguration());
+        modelBuilder.ApplyConfiguration(new BankLoanPaymentScheduleLineConfiguration());
         modelBuilder.ApplyConfiguration(new CashFlowAllocationConfiguration());
         modelBuilder.ApplyConfiguration(new AppUserConfiguration());
         modelBuilder.ApplyConfiguration(new UserCredentialConfiguration());
@@ -140,6 +146,7 @@ public sealed class ArtaFinDbContext(
         EnsureNonCashDisclosuresAreImmutable();
         EnsureEquityMovementCorrectionsAreImmutable();
         EnsureLeasePaymentSchedulesAreImmutable();
+        EnsureBankLoanPaymentSchedulesAreImmutable();
         EnsureFinancialObligationInstallmentsAreImmutable();
         EnsureFinancialObligationPaymentsAreImmutable();
         EnsureFinancialPeriodEventsAreImmutable();
@@ -564,6 +571,51 @@ public sealed class ArtaFinDbContext(
         if (changedInstallments)
             throw new InvalidOperationException(
                 "Financial obligation installment terms are immutable and cannot be modified or deleted.");
+    }
+
+    private void EnsureBankLoanPaymentSchedulesAreImmutable()
+    {
+        ChangeTracker.DetectChanges();
+
+        foreach (var installment in ChangeTracker.Entries<BankLoanPaymentScheduleLine>())
+        {
+            if (installment.State is EntityState.Modified or EntityState.Deleted)
+                throw new InvalidOperationException(
+                    "Bank loan payment schedule installments are immutable and cannot be modified or deleted.");
+        }
+
+        foreach (var entry in ChangeTracker.Entries<BankLoanPaymentSchedule>())
+        {
+            if (entry.State == EntityState.Deleted)
+                throw new InvalidOperationException("Bank loan payment schedules cannot be deleted.");
+
+            if (entry.State != EntityState.Modified)
+                continue;
+
+            var changedProperties = entry.Properties
+                .Where(property => property.IsModified)
+                .Select(property => property.Metadata.Name)
+                .ToArray();
+
+            var originalStatus = entry.Property(nameof(BankLoanPaymentSchedule.Status)).OriginalValue;
+            var currentStatus = entry.Property(nameof(BankLoanPaymentSchedule.Status)).CurrentValue;
+            var isAllowedFinalization =
+                originalStatus is BankLoanPaymentScheduleStatus.Draft &&
+                currentStatus is BankLoanPaymentScheduleStatus.Finalized &&
+                changedProperties.Length == 3 &&
+                changedProperties.Contains(nameof(BankLoanPaymentSchedule.Status)) &&
+                changedProperties.Contains(nameof(BankLoanPaymentSchedule.FinalizedBy)) &&
+                changedProperties.Contains(nameof(BankLoanPaymentSchedule.FinalizedAt));
+            var isAllowedSupersession =
+                originalStatus is BankLoanPaymentScheduleStatus.Finalized &&
+                currentStatus is BankLoanPaymentScheduleStatus.Superseded &&
+                changedProperties.Length == 1 &&
+                changedProperties[0] == nameof(BankLoanPaymentSchedule.Status);
+
+            if (!isAllowedFinalization && !isAllowedSupersession)
+                throw new InvalidOperationException(
+                    "Bank loan payment schedules are immutable except for finalization and supersession.");
+        }
     }
 
     private void EnsureLeasePaymentSchedulesAreImmutable()
