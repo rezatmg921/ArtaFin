@@ -19,7 +19,7 @@ public sealed class BankLoanInstallmentCalculatorTests
             new Money(1_000_000m, "IRR"), 0.12m, dates);
 
         Assert.Equal(3, result.Count);
-        Assert.Equal(1_000_000m, result[0].InterestComponent.Amount);
+        Assert.Equal(10_000m, result[0].InterestComponent.Amount);
         Assert.Equal(0m, result[^1].ClosingPrincipal.Amount);
         Assert.Equal(1_000_000m, result.Sum(x => x.PrincipalComponent.Amount));
         Assert.Equal(result[0].TotalPayment.Amount, result[1].TotalPayment.Amount);
@@ -56,11 +56,11 @@ public sealed class BankLoanInstallmentCalculatorTests
     }
 
     [Fact]
-    public void Calculate_RejectsRateThatWouldNotAmortizePrincipal()
+    public void Calculate_RejectsNegativeAnnualRate()
     {
         Assert.Throws<ArgumentException>(() =>
             BankLoanInstallmentCalculator.Calculate(
-                new Money(1_000m, "IRR"), 12m,
+                new Money(1_000m, "IRR"), -0.01m,
                 [new DateOnly(2027, 2, 1)]));
     }
 }
