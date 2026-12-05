@@ -4,6 +4,10 @@ A production-minded personal and household finance platform inspired by common p
 
 > This project is an independent implementation. It is not affiliated with or a copy of proprietary Parmis software.
 
+## Web UI
+
+A Persian RTL Blazor Web App using Interactive Server rendering and MudBlazor is available in `src/ArtaFin.Web`. See [the frontend architecture and setup guide](docs/frontend/blazor-ui-architecture.md).
+
 ## Architecture decisions
 
 - Start with a **Modular Monolith**; do not introduce microservices before operational or scaling needs justify them.
