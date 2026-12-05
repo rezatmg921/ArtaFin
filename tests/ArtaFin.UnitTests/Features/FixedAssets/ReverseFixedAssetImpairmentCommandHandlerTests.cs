@@ -109,6 +109,7 @@ public sealed class ReverseFixedAssetImpairmentCommandHandlerTests
     {
         var fixture = new Fixture();
         fixture.AssetRepository.ReversalTotal = 20m;
+        fixture.DepreciationRepository.ThroughDateTotalOverride = 27.5m;
         fixture.AssetRepository.ExistingEvent = FixedAssetEvent.Create(
             Guid.NewGuid(), fixture.Asset, FixedAssetEventType.ImpairmentReversed,
             new DateOnly(2026, 10, 31), 10m, Guid.NewGuid(), OwnerId, Now);
@@ -340,12 +341,13 @@ public sealed class ReverseFixedAssetImpairmentCommandHandlerTests
     private sealed class FakeDepreciationRunRepository : IFixedAssetDepreciationRunRepository
     {
         public decimal TotalAmount { get; set; } = 20m;
+        public decimal? ThroughDateTotalOverride { get; set; }
         public Task<FixedAssetDepreciationRun?> GetByPeriodAsync(Guid financialBookId, Guid fixedAssetId, DateOnly periodStart, CancellationToken cancellationToken) =>
             Task.FromResult<FixedAssetDepreciationRun?>(null);
         public Task<decimal> GetTotalPostedAmountAsync(Guid financialBookId, Guid fixedAssetId, CancellationToken cancellationToken) =>
             Task.FromResult(TotalAmount);
         public Task<decimal> GetTotalPostedAmountThroughDateAsync(Guid financialBookId, Guid fixedAssetId, DateOnly throughDate, CancellationToken cancellationToken) =>
-            Task.FromResult(20m);
+            Task.FromResult(ThroughDateTotalOverride ?? 20m);
         public Task AddAsync(FixedAssetDepreciationRun run, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
