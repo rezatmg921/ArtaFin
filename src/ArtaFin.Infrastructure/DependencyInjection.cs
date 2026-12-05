@@ -77,6 +77,7 @@ public static class DependencyInjection
         services.AddScoped<ILeasePaymentScheduleRepository, LeasePaymentScheduleRepository>();
         services.AddScoped<IBankLoanContractRepository, BankLoanContractRepository>();
         services.AddScoped<IBankLoanPaymentScheduleRepository, BankLoanPaymentScheduleRepository>();
+        services.AddScoped<IBankLoanInstallmentPaymentRepository, BankLoanInstallmentPaymentRepository>();
         services.AddScoped<IFinancingLiabilitiesReconciliationReadRepository, FinancingLiabilitiesReconciliationReadRepository>();
 
         return services;
