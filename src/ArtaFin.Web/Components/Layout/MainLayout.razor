@@ -1,5 +1,5 @@
 @inherits LayoutComponentBase
-@inject NavigationManager Navigation
+@implements IDisposable
 @inject AppState AppState
 
 <MudThemeProvider Theme="_theme" IsDarkMode="@AppState.IsDarkMode" />
@@ -32,8 +32,11 @@
 </MudLayout>
 
 @code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
+
     private bool _drawerOpen = true;
-    private string CurrentUser => "حساب کاربری";
+    private string CurrentUser { get; set; } = "حساب کاربری";
+
     private readonly MudTheme _theme = new()
     {
         PaletteLight = new PaletteLight
@@ -55,5 +58,18 @@
         LayoutProperties = new LayoutProperties { DefaultBorderRadius = "12px" }
     };
 
+    protected override async Task OnInitializedAsync()
+    {
+        AppState.Changed += OnAppStateChanged;
+        if (AuthenticationStateTask is not null)
+        {
+            var state = await AuthenticationStateTask;
+            CurrentUser = state.User.Identity?.Name ?? "حساب کاربری";
+        }
+    }
+
     private void ToggleDrawer() => _drawerOpen = !_drawerOpen;
+    private void OnAppStateChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => AppState.Changed -= OnAppStateChanged;
 }
