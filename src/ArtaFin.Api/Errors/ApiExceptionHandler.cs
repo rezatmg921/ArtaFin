@@ -4,6 +4,7 @@ using ArtaFin.Application.Features.FixedAssets.CreateFixedAsset;
 using ArtaFin.Application.Features.CashFlowAllocations;
 using ArtaFin.Application.Features.CashFlowNonCashDisclosures;
 using ArtaFin.Application.Features.LeaseAccounting;
+using ArtaFin.Application.Features.BankLoans;
 using ArtaFin.Application.Features.Accounts.DeleteAccount;
 using ArtaFin.Application.Features.Accounts.ChangeAccountParent;
 using ArtaFin.Application.Features.Accounts.GetAccountLedger;
@@ -130,6 +131,14 @@ internal sealed class ApiExceptionHandler(
             CashFlowNonCashDisclosureAlreadyExistsException =>
                 (StatusCodes.Status409Conflict, "Non-cash disclosure already exists",
                     "This journal line already has a non-cash disclosure."),
+            BankLoanContractNotFoundException =>
+                (StatusCodes.Status404NotFound, "Bank loan contract not found",
+                    "The bank loan contract was not found in this financial book."),
+            BankLoanPaymentScheduleNotFoundException =>
+                (StatusCodes.Status404NotFound, "Bank loan payment schedule not found",
+                    "The payment schedule was not found for this bank loan contract."),
+            BankLoanPaymentScheduleDraftAlreadyExistsException or BankLoanPaymentScheduleStateConflictException =>
+                (StatusCodes.Status409Conflict, "Bank loan payment schedule conflict", exception.Message),
             LeaseContractNotFoundException =>
                 (StatusCodes.Status404NotFound, "Lease contract not found",
                     "The lease contract was not found in this financial book."),
