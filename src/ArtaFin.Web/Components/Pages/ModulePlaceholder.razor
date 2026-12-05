@@ -1,0 +1,43 @@
+@page "/transactions"
+@page "/bank-loans"
+@page "/fixed-assets"
+@page "/reports/income-statement"
+@page "/reports/balance-sheet"
+@page "/admin/users"
+@page "/admin/roles"
+@attribute [Authorize]
+@inject NavigationManager Navigation
+
+<PageTitle>@_title | آرتافین</PageTitle>
+<div class="page-heading">
+    <div>
+        <MudText Typo="Typo.overline" Color="Color.Secondary">ماژول آرتافین</MudText>
+        <MudText Typo="Typo.h4" Class="page-title">@_title</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">زیرساخت رابط کاربری این ماژول آماده اتصال مرحله‌ای به قراردادهای API است.</MudText>
+    </div>
+</div>
+<MudPaper Class="content-card mt-4" Elevation="0">
+    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">
+        این صفحه در نسخه اولیه رابط کاربری به‌صورت اسکلت ارائه شده است. عملیات مالی و سطح دسترسی همچنان در Backend کنترل می‌شود و تا زمان تکمیل اتصال، هیچ داده ساختگی نمایش داده نمی‌شود.
+    </MudAlert>
+    <MudButton Href="/" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowForward" Class="mt-3">بازگشت به داشبورد</MudButton>
+</MudPaper>
+
+@code {
+    private string _title = "ماژول";
+    protected override void OnInitialized()
+    {
+        var path = Navigation.ToBaseRelativePath(Navigation.Uri).Trim('/');
+        _title = path switch
+        {
+            "transactions" => "دریافت و پرداخت",
+            "bank-loans" => "تسهیلات بانکی",
+            "fixed-assets" => "دارایی‌های ثابت",
+            "reports/income-statement" => "صورت سود و زیان",
+            "reports/balance-sheet" => "ترازنامه",
+            "admin/users" => "مدیریت کاربران",
+            "admin/roles" => "نقش‌ها و مجوزها",
+            _ => "ماژول"
+        };
+    }
+}
