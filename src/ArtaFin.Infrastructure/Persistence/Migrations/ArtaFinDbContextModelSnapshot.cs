@@ -1052,7 +1052,7 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("IX_BankLoanContracts_Book_Status_DisbursementDate");
                     b.ToTable("BankLoanContracts", null, t =>
                     {
-                        t.HasCheckConstraint("CK_BankLoanContracts_AnnualRate_Valid", "[NominalAnnualRate] >= 0");
+                        t.HasCheckConstraint("CK_BankLoanContracts_AnnualRate_Valid", "[NominalAnnualRate] BETWEEN 0 AND 999999999.9999999999");
                         t.HasCheckConstraint("CK_BankLoanContracts_Convention_Valid", "[CalculationConvention] IN (1)");
                         t.HasCheckConstraint("CK_BankLoanContracts_Dates_Valid", "[FirstInstallmentDate] > [DisbursementDate]");
                         t.HasCheckConstraint("CK_BankLoanContracts_InstallmentCount_Valid", "[InstallmentCount] BETWEEN 1 AND 1200");
