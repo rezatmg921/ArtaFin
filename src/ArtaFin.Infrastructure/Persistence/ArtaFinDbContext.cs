@@ -55,6 +55,7 @@ public sealed class ArtaFinDbContext(
     public DbSet<LeasePaymentScheduleLine> LeasePaymentScheduleLines => Set<LeasePaymentScheduleLine>();
     public DbSet<BankLoanPaymentSchedule> BankLoanPaymentSchedules => Set<BankLoanPaymentSchedule>();
     public DbSet<BankLoanPaymentScheduleLine> BankLoanPaymentScheduleLines => Set<BankLoanPaymentScheduleLine>();
+    public DbSet<BankLoanInstallmentPayment> BankLoanInstallmentPayments => Set<BankLoanInstallmentPayment>();
     public DbSet<AppUser> Users => Set<AppUser>();
     public DbSet<UserCredential> UserCredentials => Set<UserCredential>();
     public DbSet<UserSession> UserSessions => Set<UserSession>();
@@ -91,6 +92,7 @@ public sealed class ArtaFinDbContext(
         modelBuilder.Entity<LeasePaymentScheduleLine>();
         modelBuilder.Entity<BankLoanPaymentSchedule>();
         modelBuilder.Entity<BankLoanPaymentScheduleLine>();
+        modelBuilder.Entity<BankLoanInstallmentPayment>();
         modelBuilder.Entity<CashFlowAllocation>();
         modelBuilder.Entity<AppUser>();
         modelBuilder.Entity<UserCredential>();
@@ -126,6 +128,7 @@ public sealed class ArtaFinDbContext(
         modelBuilder.ApplyConfiguration(new LeasePaymentScheduleLineConfiguration());
         modelBuilder.ApplyConfiguration(new BankLoanPaymentScheduleConfiguration());
         modelBuilder.ApplyConfiguration(new BankLoanPaymentScheduleLineConfiguration());
+        modelBuilder.ApplyConfiguration(new BankLoanInstallmentPaymentConfiguration());
         modelBuilder.ApplyConfiguration(new CashFlowAllocationConfiguration());
         modelBuilder.ApplyConfiguration(new AppUserConfiguration());
         modelBuilder.ApplyConfiguration(new UserCredentialConfiguration());
@@ -147,6 +150,7 @@ public sealed class ArtaFinDbContext(
         EnsureEquityMovementCorrectionsAreImmutable();
         EnsureLeasePaymentSchedulesAreImmutable();
         EnsureBankLoanPaymentSchedulesAreImmutable();
+        EnsureBankLoanInstallmentPaymentsAreImmutable();
         EnsureFinancialObligationInstallmentsAreImmutable();
         EnsureFinancialObligationPaymentsAreImmutable();
         EnsureFinancialPeriodEventsAreImmutable();
@@ -562,6 +566,45 @@ public sealed class ArtaFinDbContext(
         if (changedAllocations)
             throw new InvalidOperationException(
                 "Posted financial obligation payment allocations are immutable and cannot be modified or deleted.");
+    }
+
+    private void EnsureBankLoanInstallmentPaymentsAreImmutable()
+    {
+        ChangeTracker.DetectChanges();
+
+        foreach (var entry in ChangeTracker.Entries<BankLoanInstallmentPayment>())
+        {
+            if (entry.State == EntityState.Deleted)
+                throw new InvalidOperationException("Bank loan installment payments cannot be deleted.");
+
+            if (entry.State != EntityState.Modified)
+                continue;
+
+            var changedProperties = entry.Properties
+                .Where(property => property.IsModified)
+                .Select(property => property.Metadata.Name)
+                .ToArray();
+
+            var reversalProperties = new[]
+            {
+                nameof(BankLoanInstallmentPayment.ReversedAt),
+                nameof(BankLoanInstallmentPayment.ReversedBy),
+                nameof(BankLoanInstallmentPayment.ReversalJournalEntryId),
+                nameof(BankLoanInstallmentPayment.ReversalReason),
+                nameof(BankLoanInstallmentPayment.ReversalIdempotencyKey),
+                nameof(BankLoanInstallmentPayment.ReversalRequestHash)
+            };
+
+            var isAllowedReversal =
+                entry.Property(nameof(BankLoanInstallmentPayment.ReversedAt)).OriginalValue is null &&
+                entry.Property(nameof(BankLoanInstallmentPayment.ReversedAt)).CurrentValue is not null &&
+                changedProperties.Length == reversalProperties.Length &&
+                reversalProperties.All(changedProperties.Contains);
+
+            if (!isAllowedReversal)
+                throw new InvalidOperationException(
+                    "Bank loan installment payments are immutable except for recording a single reversal.");
+        }
     }
 
     private void EnsureFinancialObligationInstallmentsAreImmutable()
