@@ -69,6 +69,7 @@ public sealed class FixedAssetImpairmentApiTests
         Assert.Equal(bookId, factory.Handler.LastCommand!.FinancialBookId);
         Assert.Equal(assetId, factory.Handler.LastCommand.FixedAssetId);
         Assert.Equal(70m, factory.Handler.LastCommand.RecoverableAmount);
+        Assert.Equal(new DateOnly(2026, 11, 30), factory.Handler.LastCommand.AccountingDate);
     }
 
     [Fact]
