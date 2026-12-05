@@ -71,7 +71,7 @@
                 </MudSelect>
                 <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2">@_selectedPermissions.Count مجوز انتخاب شده</MudText>
                 <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SavePermissionsAsync"
-                           Disabled="@(IsBuiltIn(_selectedRole) || _busy)" Class="mt-4">ذخیره مجوزهای نقش</MudButton>
+                           Disabled="@(IsBuiltIn(_selectedRole) || _busy || !Permissions.Has("Roles.Manage"))" Class="mt-4">ذخیره مجوزهای نقش</MudButton>
                 @if (IsBuiltIn(_selectedRole))
                 {
                     <MudAlert Severity="Severity.Info" Dense="true" Class="mt-3">تغییر نقش‌های Administrator و User طبق سیاست امنیتی Backend مجاز نیست.</MudAlert>
