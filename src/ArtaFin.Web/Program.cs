@@ -2,7 +2,7 @@ using System.Security.Claims;
 using System.Net.Http.Json;
 using ArtaFin.Web.Components;
 using ArtaFin.Web.Infrastructure;
-using ArtaFin.Web.State;
+using ArtaFin.Web.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -27,22 +27,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.AccessDeniedPath = "/forbidden";
     });
 builder.Services.AddAuthorization();
-builder.Services.AddScoped<AppState>();
-builder.Services.AddScoped<PermissionState>();
-builder.Services.AddHttpClient("ArtaFin.Api", client =>
-{
-    var baseUrl = builder.Configuration["Api:BaseUrl"]
-        ?? throw new InvalidOperationException("Api:BaseUrl must be configured.");
-    client.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
-    client.Timeout = TimeSpan.FromSeconds(30);
-});
-builder.Services.AddHttpClient<ArtaFinApiClient>((provider, client) =>
-{
-    var baseUrl = builder.Configuration["Api:BaseUrl"]
-        ?? throw new InvalidOperationException("Api:BaseUrl must be configured.");
-    client.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
-    client.Timeout = TimeSpan.FromSeconds(30);
-});
+builder.Services.AddArtaFinWebServices(builder.Configuration);
 
 var app = builder.Build();
 
