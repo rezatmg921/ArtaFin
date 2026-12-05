@@ -28,6 +28,7 @@ public sealed class BankLoanContract : AggregateRoot
 {
     public const int MaxContractNumberLength = 100;
     public const int MaxInstallments = BankLoanInstallmentCalculator.MaxInstallments;
+    public const decimal MaxNominalAnnualRate = 999999999.9999999999m;
 
     public Guid FinancialBookId { get; private set; }
     public Guid FinancialObligationId { get; private set; }
@@ -100,8 +101,9 @@ public sealed class BankLoanContract : AggregateRoot
 
         if (principal.Amount <= 0m)
             throw new ArgumentOutOfRangeException(nameof(principal), "Loan principal must be positive.");
-        if (nominalAnnualRate < 0m)
-            throw new ArgumentOutOfRangeException(nameof(nominalAnnualRate), "Annual rate cannot be negative.");
+        if (nominalAnnualRate < 0m || nominalAnnualRate > MaxNominalAnnualRate)
+            throw new ArgumentOutOfRangeException(nameof(nominalAnnualRate),
+                $"Annual rate must be between zero and {MaxNominalAnnualRate}.");
         if (installmentCount is < 1 or > MaxInstallments)
             throw new ArgumentOutOfRangeException(nameof(installmentCount),
                 $"Installment count must be between 1 and {MaxInstallments}.");
