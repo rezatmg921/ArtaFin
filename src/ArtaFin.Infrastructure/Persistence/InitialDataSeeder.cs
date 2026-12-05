@@ -182,6 +182,7 @@ public sealed class InitialDataSeeder(
             "Accounts.Read",
             "Transactions.Read",
             "Leases.Read",
+            "BankLoans.Read",
             "Reports.Read"
         };
 
