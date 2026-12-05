@@ -4,7 +4,7 @@
 {
     @ChildContent
 }
-else if (!HideWhenUnavailable && Permissions.Status is PermissionLoadStatus.NotLoaded or PermissionLoadStatus.Loading)
+else if (!HideWhenUnavailable && (Permissions.Status is PermissionLoadStatus.NotLoaded or PermissionLoadStatus.Loading))
 {
     @if (LoadingContent is not null)
     {

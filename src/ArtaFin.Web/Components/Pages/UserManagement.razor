@@ -52,7 +52,7 @@
             {
                 <MudText Typo="Typo.body2" Color="Color.Secondary" Class="my-2">مجوزهای مؤثر کاربر از نقش‌های تخصیص‌یافته محاسبه می‌شوند و تغییرات در ارزیابی بعدی مجوز API اعمال می‌شود.</MudText>
                 <MudSelect T="Guid" Label="نقش‌های کاربر" Variant="Variant.Outlined" MultiSelection="true"
-                           @bind-SelectedValues="_selectedRoleIds" Disabled="_busy">
+                           @bind-SelectedValues="_selectedRoleIds" Disabled="@(_busy || !Permissions.Has("Users.Manage"))">
                     @foreach (var role in _roles)
                     {
                         <MudSelectItem T="Guid" Value="@role.Id">@role.Name</MudSelectItem>
