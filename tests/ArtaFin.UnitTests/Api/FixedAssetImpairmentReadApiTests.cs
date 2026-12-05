@@ -128,6 +128,22 @@ public sealed class FixedAssetImpairmentReadApiTests
     [Theory]
     [InlineData("impairment")]
     [InlineData("impairment-events")]
+    public async Task ImpairmentReadEndpoints_WhenAssetBelongsToDifferentBook_ReturnNotFound(string endpoint)
+    {
+        var asset = CreateAsset(Guid.NewGuid());
+        var requestedBookId = Guid.NewGuid();
+        using var factory = new ApiFactory(asset, CreateEvents(asset));
+        using var client = factory.CreateAuthenticatedClient();
+
+        using var response = await client.GetAsync(
+            $"/api/financial-books/{requestedBookId}/fixed-assets/{asset.Id}/{endpoint}");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("impairment")]
+    [InlineData("impairment-events")]
     public async Task ImpairmentReadEndpoints_WithoutToken_ReturnUnauthorized(string endpoint)
     {
         var bookId = Guid.NewGuid();
