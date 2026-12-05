@@ -27,8 +27,7 @@ public sealed class AddBankLoanInstallmentPayments : Migration
                 PrincipalAmount = table.Column<decimal>(type: "decimal(19,4)", precision: 19, scale: 4, nullable: false),
                 InterestAmount = table.Column<decimal>(type: "decimal(19,4)", precision: 19, scale: 4, nullable: false),
                 Amount = table.Column<decimal>(type: "decimal(19,4)", precision: 19, scale: 4, nullable: false),
-                Currency = table.Column<string>(type: "char(3)", fixedLength: true, maxLength: 3, nullable: false)
-                    .Annotation("SqlServer:IsFixedLength", true),
+                Currency = table.Column<string>(type: "char(3)", unicode: false, fixedLength: true, maxLength: 3, nullable: false),
                 PaymentDate = table.Column<DateOnly>(type: "date", nullable: false),
                 Description = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false),
                 Reference = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
@@ -137,6 +136,26 @@ public sealed class AddBankLoanInstallmentPayments : Migration
             name: "IX_BankLoanInstallmentPayments_Schedule_Line",
             table: "BankLoanInstallmentPayments",
             columns: new[] { "PaymentScheduleId", "ScheduleLineId" });
+        migrationBuilder.CreateIndex(
+            name: "IX_BankLoanInstallmentPayments_ScheduleLineId",
+            table: "BankLoanInstallmentPayments",
+            column: "ScheduleLineId");
+        migrationBuilder.CreateIndex(
+            name: "IX_BankLoanInstallmentPayments_Book_CashAccount",
+            table: "BankLoanInstallmentPayments",
+            columns: new[] { "FinancialBookId", "CashAccountId" });
+        migrationBuilder.CreateIndex(
+            name: "IX_BankLoanInstallmentPayments_Book_InterestExpenseAccount",
+            table: "BankLoanInstallmentPayments",
+            columns: new[] { "FinancialBookId", "InterestExpenseAccountId" });
+        migrationBuilder.CreateIndex(
+            name: "IX_BankLoanInstallmentPayments_Book_JournalEntry",
+            table: "BankLoanInstallmentPayments",
+            columns: new[] { "FinancialBookId", "JournalEntryId" });
+        migrationBuilder.CreateIndex(
+            name: "IX_BankLoanInstallmentPayments_Book_ReversalJournalEntry",
+            table: "BankLoanInstallmentPayments",
+            columns: new[] { "FinancialBookId", "ReversalJournalEntryId" });
     }
 
     protected override void Down(MigrationBuilder migrationBuilder)
