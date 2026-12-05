@@ -112,7 +112,7 @@ app.MapPost("/session/login", async (
         };
         claims.AddRange((profile.Roles ?? [])
             .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Select(role => new Claim("role", role)));
+            .Select(role => new Claim(ClaimTypes.Role, role)));
 
         var identity = new ClaimsIdentity(
             claims,
