@@ -19,6 +19,17 @@ internal static class BankLoanInstallmentPaymentEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
+        endpoints.MapPost(
+                "/api/financial-books/{financialBookId:guid}/bank-loan-installment-payments/{paymentId:guid}/reverse",
+                ReverseAsync)
+            .WithName("ReverseBankLoanInstallmentPayment")
+            .WithTags("BankLoans")
+            .RequireAuthorization("Permission:BankLoans.Reverse")
+            .Produces<ReverseBankLoanInstallmentPaymentResponse>()
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
         endpoints.MapGet(
                 "/api/financial-books/{financialBookId:guid}/bank-loan-installment-lines/{scheduleLineId:guid}/payments",
                 ListAsync)
@@ -108,6 +119,34 @@ internal static class BankLoanInstallmentPaymentEndpoints
                 response);
     }
 
+    private static async Task<IResult> ReverseAsync(
+        Guid financialBookId,
+        Guid paymentId,
+        ReverseBankLoanInstallmentPaymentRequest request,
+        BankLoanInstallmentPaymentService service,
+        HttpRequest httpRequest,
+        CancellationToken cancellationToken)
+    {
+        var errors = new Dictionary<string, string[]>();
+        var idempotencyKey = IdempotencyKeyHeader.Read(httpRequest, errors);
+        if (idempotencyKey is null && !errors.ContainsKey("Idempotency-Key"))
+            errors["Idempotency-Key"] = ["Idempotency-Key header is required."];
+        if (paymentId == Guid.Empty)
+            errors["paymentId"] = ["Bank-loan installment payment is required."];
+        if (string.IsNullOrWhiteSpace(request.Reason))
+            errors["reason"] = ["A reversal reason is required."];
+        else if (request.Reason.Trim().Length > BankLoanInstallmentPayment.MaxDescriptionLength)
+            errors["reason"] = [$"Reversal reason cannot exceed {BankLoanInstallmentPayment.MaxDescriptionLength} characters."];
+
+        if (errors.Count > 0)
+            return Results.ValidationProblem(errors);
+
+        var result = await service.ReverseAsync(
+            financialBookId, paymentId, request.Reason!, idempotencyKey!, cancellationToken);
+        return Results.Ok(new ReverseBankLoanInstallmentPaymentResponse(
+            result.PaymentId, result.ReversalJournalEntryId, result.WasAlreadyReversed));
+    }
+
     private static async Task<IResult> ListAsync(
         Guid financialBookId,
         Guid scheduleLineId,
@@ -127,7 +166,8 @@ internal static class BankLoanInstallmentPaymentEndpoints
             x.ScheduleLineId, x.CashAccountId, x.InterestExpenseAccountId,
             x.JournalEntryId, x.PrincipalAmount, x.InterestAmount, x.Amount,
             x.Currency, x.PaymentDate, x.Description, x.Reference,
-            x.CreatedBy, x.CreatedAt)).ToArray());
+            x.CreatedBy, x.CreatedAt, x.IsReversed, x.ReversedAt, x.ReversedBy,
+            x.ReversalJournalEntryId, x.ReversalReason)).ToArray());
     }
 
     private sealed record CreateBankLoanInstallmentPaymentRequest(

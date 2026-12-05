@@ -113,6 +113,26 @@ public sealed class BankLoanInstallmentPaymentTests
     }
 
     [Fact]
+    public void MarkReversed_RejectsEmptyReversalIdempotencyKey()
+    {
+        var payment = Create();
+
+        Assert.Throws<ArgumentException>(() => payment.MarkReversed(
+            Guid.NewGuid(), UserId, Now.AddHours(1), "Duplicate", " ",
+            new string('D', 64)));
+    }
+
+    [Fact]
+    public void MarkReversed_RejectsInvalidRequestHash()
+    {
+        var payment = Create();
+
+        Assert.Throws<ArgumentException>(() => payment.MarkReversed(
+            Guid.NewGuid(), UserId, Now.AddHours(1), "Duplicate",
+            "reversal-001", "invalid"));
+    }
+
+    [Fact]
     public void MarkReversed_RejectsSecondReversal()
     {
         var payment = Create();

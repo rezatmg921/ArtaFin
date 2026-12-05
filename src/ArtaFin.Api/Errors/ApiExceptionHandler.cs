@@ -131,6 +131,12 @@ internal sealed class ApiExceptionHandler(
             CashFlowNonCashDisclosureAlreadyExistsException =>
                 (StatusCodes.Status409Conflict, "Non-cash disclosure already exists",
                     "This journal line already has a non-cash disclosure."),
+            BankLoanInstallmentPaymentNotFoundException =>
+                (StatusCodes.Status404NotFound, "Bank-loan installment payment not found",
+                    "The bank-loan installment payment was not found in this financial book."),
+            BankLoanInstallmentPaymentAlreadyReversedException =>
+                (StatusCodes.Status409Conflict, "Payment already reversed",
+                    "This bank-loan installment payment has already been reversed with a different request."),
             BankLoanContractNotFoundException =>
                 (StatusCodes.Status404NotFound, "Bank loan contract not found",
                     "The bank loan contract was not found in this financial book."),

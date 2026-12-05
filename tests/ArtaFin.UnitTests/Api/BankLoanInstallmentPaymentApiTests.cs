@@ -62,6 +62,39 @@ public sealed class BankLoanInstallmentPaymentApiTests
         Assert.Contains("amount", payload.Errors.Keys);
     }
 
+    [Fact]
+    public async Task ReversePayment_WithoutIdempotencyKey_ReturnsValidationProblem()
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateAuthenticatedClient();
+
+        using var response = await client.PostAsJsonAsync(
+            $"/api/financial-books/{Guid.NewGuid()}/bank-loan-installment-payments/{Guid.NewGuid()}/reverse",
+            new ReverseRequest("Duplicate payment"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var payload = await response.Content.ReadFromJsonAsync<ValidationProblemResponse>();
+        Assert.NotNull(payload);
+        Assert.Contains("Idempotency-Key", payload.Errors.Keys);
+    }
+
+    [Fact]
+    public async Task ReversePayment_WithoutReason_ReturnsValidationProblem()
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateAuthenticatedClient();
+        client.DefaultRequestHeaders.Add("Idempotency-Key", "bank-loan-reversal-api-key");
+
+        using var response = await client.PostAsJsonAsync(
+            $"/api/financial-books/{Guid.NewGuid()}/bank-loan-installment-payments/{Guid.NewGuid()}/reverse",
+            new ReverseRequest(" "));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var payload = await response.Content.ReadFromJsonAsync<ValidationProblemResponse>();
+        Assert.NotNull(payload);
+        Assert.Contains("reason", payload.Errors.Keys);
+    }
+
     private static CreateRequest ValidRequest() => new(
         Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null,
         100m, 10m, "IRR", new DateOnly(2026, 12, 5), "Installment payment", null);
@@ -106,6 +139,8 @@ public sealed class BankLoanInstallmentPaymentApiTests
         DateOnly PaymentDate,
         string Description,
         string? Reference);
+
+    private sealed record ReverseRequest(string Reason);
 
     private sealed record ValidationProblemResponse(Dictionary<string, string[]> Errors);
 }

@@ -39,6 +39,7 @@ public static class PermissionCatalog
         new("BankLoans.Read", "Read bank loans", "View bank loan contracts and payment schedules in financial books the user may access."),
         new("BankLoans.Manage", "Manage bank loans", "Manage bank loan contracts and payment schedules in financial books the user may access."),
         new("Installments.Pay", "Pay installments", "Record installment payments in financial books the user may access."),
+        new("BankLoans.Reverse", "Reverse bank-loan payments", "Reverse bank-loan installment payments with an auditable accounting reversal."),
         new("Reports.Read", "Read reports", "View reports for financial books the user may access.")
     ];
 }

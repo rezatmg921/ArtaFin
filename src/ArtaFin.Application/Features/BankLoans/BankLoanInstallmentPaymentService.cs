@@ -12,13 +12,18 @@ namespace ArtaFin.Application.Features.BankLoans;
 public sealed record CreateBankLoanInstallmentPaymentResult(
     Guid PaymentId, Guid JournalEntryId, bool WasAlreadyCreated);
 
+public sealed record ReverseBankLoanInstallmentPaymentResult(
+    Guid PaymentId, Guid ReversalJournalEntryId, bool WasAlreadyReversed);
+
 public sealed record BankLoanInstallmentPaymentSnapshot(
     Guid Id, Guid FinancialBookId, Guid BankLoanContractId,
     Guid PaymentScheduleId, Guid ScheduleLineId, Guid CashAccountId,
     Guid? InterestExpenseAccountId, Guid JournalEntryId,
     decimal PrincipalAmount, decimal InterestAmount, decimal Amount,
     string Currency, DateOnly PaymentDate, string Description,
-    string? Reference, Guid CreatedBy, DateTimeOffset CreatedAt);
+    string? Reference, Guid CreatedBy, DateTimeOffset CreatedAt,
+    bool IsReversed, DateTimeOffset? ReversedAt, Guid? ReversedBy,
+    Guid? ReversalJournalEntryId, string? ReversalReason);
 
 /// <summary>
 /// Posts principal and interest portions of a bank-loan installment in one
@@ -197,7 +202,111 @@ public sealed class BankLoanInstallmentPaymentService(
             x.ScheduleLineId, x.CashAccountId, x.InterestExpenseAccountId,
             x.JournalEntryId, x.PrincipalAmount, x.InterestAmount, x.Amount,
             x.Currency, x.PaymentDate, x.Description, x.Reference,
-            x.CreatedBy, x.CreatedAt)).ToArray();
+            x.CreatedBy, x.CreatedAt, x.ReversedAt.HasValue, x.ReversedAt,
+            x.ReversedBy, x.ReversalJournalEntryId, x.ReversalReason)).ToArray();
+    }
+
+    public async Task<ReverseBankLoanInstallmentPaymentResult> ReverseAsync(
+        Guid financialBookId, Guid paymentId, string reason,
+        string idempotencyKey, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(reason))
+            throw new ArgumentException("A reversal reason is required.", nameof(reason));
+        var normalizedReason = reason.Trim();
+        if (normalizedReason.Length > BankLoanInstallmentPayment.MaxDescriptionLength)
+            throw new ArgumentException(
+                $"Reversal reason cannot exceed {BankLoanInstallmentPayment.MaxDescriptionLength} characters.",
+                nameof(reason));
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+            throw new ArgumentException("Idempotency-Key is required.", nameof(idempotencyKey));
+
+        var normalizedKey = idempotencyKey.Trim().ToUpperInvariant();
+        IdempotencyRequestHash.ValidateKey(normalizedKey);
+        var book = await EnsureCanManageAsync(financialBookId, cancellationToken);
+        var userId = currentUser.UserId;
+        var hash = IdempotencyRequestHash.Compute(
+            "bank-loan-installment-payment-reversal",
+            paymentId.ToString("N"), normalizedReason);
+
+        ReverseBankLoanInstallmentPaymentResult? result = null;
+        await unitOfWork.ExecuteInTransactionAsync(async ct =>
+        {
+            await unitOfWork.AcquireFinancialBookPeriodLockAsync(book.Id, ct);
+            await unitOfWork.EnsureCanPostJournalEntriesAsync(
+                book.Id, book.OwnerId, userId, timeProvider.GetUtcNow(), ct);
+            await unitOfWork.AcquireIdempotencyLockAsync(book.Id, userId, normalizedKey, ct);
+
+            var payment = await paymentRepository.GetByIdAsync(book.Id, paymentId, ct);
+            if (payment is null)
+                throw new BankLoanInstallmentPaymentNotFoundException();
+
+            var existingReversalRequest = await journalEntryRepository.GetByIdempotencyKeyAsync(
+                book.Id, userId, normalizedKey, ct);
+            if (existingReversalRequest is not null)
+            {
+                if (!StringComparer.Ordinal.Equals(existingReversalRequest.RequestHash, hash))
+                    throw new IdempotencyKeyConflictException();
+                if (payment.ReversalJournalEntryId == existingReversalRequest.Id)
+                {
+                    result = new ReverseBankLoanInstallmentPaymentResult(
+                        payment.Id, existingReversalRequest.Id, true);
+                    return;
+                }
+                throw new IdempotencyKeyConflictException();
+            }
+
+            if (payment.ReversedAt.HasValue)
+            {
+                if (payment.ReversedBy == userId &&
+                    StringComparer.Ordinal.Equals(payment.ReversalIdempotencyKey, normalizedKey))
+                {
+                    if (!StringComparer.Ordinal.Equals(payment.ReversalRequestHash, hash))
+                        throw new IdempotencyKeyConflictException();
+                    result = new ReverseBankLoanInstallmentPaymentResult(
+                        payment.Id, payment.ReversalJournalEntryId!.Value, true);
+                    return;
+                }
+
+                throw new BankLoanInstallmentPaymentAlreadyReversedException();
+            }
+
+            var originalJournalEntry = await journalEntryRepository.GetByIdAsync(
+                book.Id, payment.JournalEntryId, ct);
+            if (originalJournalEntry is null)
+                throw new InvalidOperationException(
+                    "The bank-loan payment's original journal entry was not found.");
+
+            if (await journalEntryRepository.HasReversalAsync(
+                    book.Id, originalJournalEntry.Id, ct))
+                throw new BankLoanInstallmentPaymentAlreadyReversedException();
+
+            if (originalJournalEntry.Lines.Any(line =>
+                    !StringComparer.Ordinal.Equals(line.Amount.Currency, book.BaseCurrency.Code)))
+                throw new DomainException(
+                    "The payment journal entry currency does not match the financial book base currency.");
+
+            var now = timeProvider.GetUtcNow();
+            var accountingDate = book.GetAccountingDate(now);
+            await unitOfWork.EnsureAccountingDateIsOpenAsync(book.Id, accountingDate, ct);
+
+            var reversal = JournalEntry.Reverse(
+                Guid.NewGuid(), originalJournalEntry, now,
+                $"Bank-loan installment payment reversal: {normalizedReason}",
+                userId, normalizedKey, hash, accountingDate);
+
+            payment.MarkReversed(
+                reversal.Id, userId, now, normalizedReason, normalizedKey, hash);
+
+            await unitOfWork.EnsureCanPostAsync(book.Id, reversal.Lines, ct);
+            await journalEntryRepository.AddAsync(reversal, ct);
+            await unitOfWork.SaveChangesAsync(ct);
+
+            result = new ReverseBankLoanInstallmentPaymentResult(
+                payment.Id, reversal.Id, false);
+        }, cancellationToken);
+
+        return result ?? throw new InvalidOperationException(
+            "Bank-loan installment payment reversal transaction completed without a result.");
     }
 
     private async Task<FinancialBook> EnsureCanReadAsync(
@@ -228,3 +337,5 @@ public sealed class BankLoanInstallmentPaymentService(
         return book;
     }
 }
+public sealed class BankLoanInstallmentPaymentNotFoundException : Exception;
+public sealed class BankLoanInstallmentPaymentAlreadyReversedException : Exception;
