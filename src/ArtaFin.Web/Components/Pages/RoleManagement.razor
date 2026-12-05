@@ -2,6 +2,7 @@
 @attribute [Authorize]
 @inject ArtaFinApiClient Api
 @inject ISnackbar Snackbar
+@inject PermissionState Permissions
 
 <PageTitle>نقش‌ها و مجوزها | آرتافین</PageTitle>
 <div class="page-heading">
@@ -19,7 +20,7 @@
             <MudText Typo="Typo.h6">ایجاد نقش سفارشی</MudText>
             <MudTextField T="string" @bind-Value="_newRoleName" Label="نام نقش" Variant="Variant.Outlined" Class="mt-3" />
             <MudTextField T="string" @bind-Value="_newRoleDescription" Label="توضیحات" Variant="Variant.Outlined" Lines="3" Class="mt-3" />
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateRoleAsync" Disabled="_busy" Class="mt-3">ایجاد نقش</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateRoleAsync" Disabled="@(_busy || !Permissions.Has("Roles.Manage"))" Class="mt-3">ایجاد نقش</MudButton>
         </MudPaper>
         <MudPaper Class="content-card mt-3" Elevation="0">
             <MudText Typo="Typo.h6">نقش‌ها</MudText>
@@ -60,7 +61,7 @@
                 <MudText Typo="Typo.subtitle2">مجوزهای قابل تخصیص</MudText>
                 <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-3">کاتالوگ مجوزها مستقیماً از API دریافت می‌شود. مجوز جدید باید ابتدا در Backend تعریف شود.</MudText>
                 <MudSelect T="string" Label="انتخاب مجوزها" Variant="Variant.Outlined" MultiSelection="true"
-                           @bind-SelectedValues="_selectedPermissions" Disabled="@(IsBuiltIn(_selectedRole) || _busy)">
+                           @bind-SelectedValues="_selectedPermissions" Disabled="@(IsBuiltIn(_selectedRole) || _busy || !Permissions.Has("Roles.Manage"))">
                     @foreach (var permission in _permissions)
                     {
                         <MudSelectItem T="string" Value="@permission.Code">
