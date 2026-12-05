@@ -30,8 +30,9 @@ public sealed class BankLoanContractPersistenceModelTests
         Assert.Equal(19, entity.FindProperty(nameof(BankLoanContract.PrincipalAmount))!.GetPrecision());
         Assert.Equal(4, entity.FindProperty(nameof(BankLoanContract.PrincipalAmount))!.GetScale());
 
-        var obligationForeignKey = Assert.Single(entity.GetForeignKeys()
-            .Where(foreignKey => foreignKey.PrincipalEntityType.ClrType == typeof(FinancialObligation)));
+        var obligationForeignKey = Assert.Single(
+            entity.GetForeignKeys(),
+            foreignKey => foreignKey.PrincipalEntityType.ClrType == typeof(FinancialObligation));
         Assert.Equal(
             new[] { nameof(BankLoanContract.FinancialBookId), nameof(BankLoanContract.FinancialObligationId) },
             obligationForeignKey.Properties.Select(property => property.Name));
