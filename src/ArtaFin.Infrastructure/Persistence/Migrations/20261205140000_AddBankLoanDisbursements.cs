@@ -50,6 +50,10 @@ public sealed class AddBankLoanDisbursements : Migration
         migrationBuilder.CreateIndex("IX_BankLoanDisbursements_Book_Contract_Date", "BankLoanDisbursements",
             new[] { "FinancialBookId", "BankLoanContractId", "DisbursementDate" });
         migrationBuilder.CreateIndex("UX_BankLoanDisbursements_JournalEntry", "BankLoanDisbursements", "JournalEntryId", unique: true);
+        migrationBuilder.CreateIndex("IX_BankLoanDisbursements_FinancialBookId_CashAccountId", "BankLoanDisbursements",
+            new[] { "FinancialBookId", "CashAccountId" });
+        migrationBuilder.CreateIndex("IX_BankLoanDisbursements_FinancialBookId_JournalEntryId", "BankLoanDisbursements",
+            new[] { "FinancialBookId", "JournalEntryId" });
     }
     protected override void Down(MigrationBuilder migrationBuilder) =>
         migrationBuilder.DropTable(name: "BankLoanDisbursements");

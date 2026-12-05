@@ -42,13 +42,6 @@ jobs:
       - name: Build
         id: build
         run: dotnet build ArtaFin.sln --no-restore --configuration Release
-      - name: Diagnose pending migration model changes
-        run: |
-          dotnet ef migrations add DiagnoseBankLoanDisbursementModel --project src/ArtaFin.Infrastructure/ArtaFin.Infrastructure.csproj --startup-project src/ArtaFin.Api/ArtaFin.Api.csproj --configuration Release --output-dir Persistence/Migrations/Diagnostics
-          echo "=== GENERATED MIGRATION ==="
-          cat src/ArtaFin.Infrastructure/Persistence/Migrations/Diagnostics/*DiagnoseBankLoanDisbursementModel.cs
-          echo "=== SNAPSHOT DIFF ==="
-          git diff -- src/ArtaFin.Infrastructure/Persistence/Migrations/ArtaFinDbContextModelSnapshot.cs
       - name: Check migration model snapshot
         run: dotnet ef migrations has-pending-model-changes --project src/ArtaFin.Infrastructure/ArtaFin.Infrastructure.csproj --startup-project src/ArtaFin.Api/ArtaFin.Api.csproj --configuration Release
       - name: Generate idempotent SQL migration script

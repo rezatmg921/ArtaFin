@@ -1248,6 +1248,8 @@ namespace ArtaFin.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
                     b.HasAlternateKey("FinancialBookId", "Id").HasName("AK_BankLoanDisbursements_Book_Id");
                     b.HasIndex("JournalEntryId").IsUnique().HasDatabaseName("UX_BankLoanDisbursements_JournalEntry");
+                    b.HasIndex("FinancialBookId", "CashAccountId");
+                    b.HasIndex("FinancialBookId", "JournalEntryId");
                     b.HasIndex("FinancialBookId", "BankLoanContractId", "DisbursementDate").HasDatabaseName("IX_BankLoanDisbursements_Book_Contract_Date");
                     b.HasIndex("FinancialBookId", "CreatedBy", "IdempotencyKey").IsUnique().HasDatabaseName("UX_BankLoanDisbursements_Idempotency");
                     b.ToTable("BankLoanDisbursements", null, t =>
