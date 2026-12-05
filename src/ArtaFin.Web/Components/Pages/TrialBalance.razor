@@ -1,0 +1,83 @@
+@page "/reports/trial-balance"
+@attribute [Authorize]
+@implements IDisposable
+@inject ArtaFinApiClient Api
+@inject AppState AppState
+
+<PageTitle>تراز آزمایشی | آرتافین</PageTitle>
+<div class="page-heading">
+    <div>
+        <MudText Typo="Typo.overline" Color="Color.Secondary">گزارش‌ها</MudText>
+        <MudText Typo="Typo.h4" Class="page-title">تراز آزمایشی</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">مانده بدهکار و بستانکار حساب‌ها در تاریخ انتخابی</MudText>
+    </div>
+    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" OnClick="LoadAsync" Disabled="_loading || AppState.SelectedFinancialBookId is null">بروزرسانی</MudButton>
+</div>
+@if (AppState.SelectedFinancialBookId is null)
+{
+    <MudAlert Severity="Severity.Info" Class="mt-4">ابتدا یک دفتر مالی از بخش دفاتر مالی انتخاب کنید.</MudAlert>
+}
+else
+{
+    <MudPaper Class="content-card mt-4" Elevation="0">
+        @if (_error is not null) { <MudAlert Severity="Severity.Error" Class="mb-3">@_error</MudAlert> }
+        @if (_report is not null)
+        {
+            <MudGrid Spacing="2" Class="mb-4">
+                <MudItem xs="12" sm="4"><MudPaper Class="summary-tile" Elevation="0"><MudText Typo="Typo.caption">جمع بدهکار</MudText><MudText Typo="Typo.h6">@_report.TotalDebitBalance.ToString("N2") @_report.Currency</MudText></MudPaper></MudItem>
+                <MudItem xs="12" sm="4"><MudPaper Class="summary-tile" Elevation="0"><MudText Typo="Typo.caption">جمع بستانکار</MudText><MudText Typo="Typo.h6">@_report.TotalCreditBalance.ToString("N2") @_report.Currency</MudText></MudPaper></MudItem>
+                <MudItem xs="12" sm="4"><MudPaper Class="summary-tile" Elevation="0"><MudText Typo="Typo.caption">اختلاف</MudText><MudText Typo="Typo.h6">@Math.Abs(_report.TotalDebitBalance - _report.TotalCreditBalance).ToString("N2") @_report.Currency</MudText></MudPaper></MudItem>
+            </MudGrid>
+            <MudTable Items="_report.Items" Dense="true" Hover="true">
+                <HeaderContent><MudTh>کد</MudTh><MudTh>حساب</MudTh><MudTh>نوع</MudTh><MudTh>بدهکار</MudTh><MudTh>بستانکار</MudTh></HeaderContent>
+                <RowTemplate>
+                    <MudTd>@context.Code</MudTd><MudTd>@context.Name</MudTd><MudTd>@context.Type</MudTd>
+                    <MudTd>@context.DebitBalance.ToString("N2")</MudTd><MudTd>@context.CreditBalance.ToString("N2")</MudTd>
+                </RowTemplate>
+            </MudTable>
+        }
+        else if (!_loading) { <MudText Color="Color.Secondary">برای این دفتر در تاریخ گزارش داده‌ای در دسترس نیست.</MudText> }
+        <MudProgressLinear Indeterminate="_loading" Class="mt-3" />
+    </MudPaper>
+}
+
+@code {
+    private TrialBalanceResponse? _report;
+    private bool _loading;
+    private string? _error;
+
+    protected override void OnInitialized()
+    {
+        AppState.Changed += OnStateChanged;
+        _ = LoadAsync();
+    }
+
+    private void OnStateChanged() => _ = InvokeAsync(async () => { StateHasChanged(); await LoadAsync(); });
+
+    private async Task LoadAsync()
+    {
+        if (AppState.SelectedFinancialBookId is not Guid bookId) return;
+        _loading = true;
+        _error = null;
+        try
+        {
+            _report = await Api.GetAsync<TrialBalanceResponse>(
+                $"/api/financial-books/{bookId}/reports/trial-balance");
+        }
+        catch (ArtaFinApiException ex)
+        {
+            _error = ex.StatusCode == System.Net.HttpStatusCode.Forbidden
+                ? "مجوز مشاهده گزارش‌ها برای شما فعال نیست."
+                : "دریافت گزارش تراز آزمایشی با خطا مواجه شد.";
+        }
+        catch (HttpRequestException) { _error = "ارتباط با سرویس مالی برقرار نشد."; }
+        finally { _loading = false; await InvokeAsync(StateHasChanged); }
+    }
+
+    public void Dispose() => AppState.Changed -= OnStateChanged;
+
+    private sealed record TrialBalanceResponse(DateOnly AsOf, string Currency,
+        IReadOnlyList<TrialBalanceItem> Items, decimal TotalDebitBalance, decimal TotalCreditBalance);
+    private sealed record TrialBalanceItem(Guid AccountId, string Code, string Name, string Type,
+        decimal TotalDebits, decimal TotalCredits, decimal DebitBalance, decimal CreditBalance);
+}
