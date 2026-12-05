@@ -28,6 +28,7 @@ public sealed class BankLoanContractConfiguration : IEntityTypeConfiguration<Ban
         builder.Property(contract => contract.ContractNumber)
             .HasMaxLength(BankLoanContract.MaxContractNumberLength).IsRequired();
         builder.Property(contract => contract.DisbursementDate).HasColumnType("date").IsRequired();
+        builder.Ignore(contract => contract.Principal);
         builder.Property(contract => contract.PrincipalAmount).HasPrecision(19, 4).IsRequired();
         builder.Property(contract => contract.PrincipalCurrency).HasColumnName("Currency")
             .HasColumnType("char(3)").HasMaxLength(3).IsUnicode(false).IsFixedLength().IsRequired();
