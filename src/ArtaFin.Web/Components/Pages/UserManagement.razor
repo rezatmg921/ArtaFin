@@ -81,7 +81,7 @@
     private IReadOnlyList<ManagedRole> _roles = [];
     private ManagedUser? _selectedUser;
     private Guid _selectedUserId;
-    private IEnumerable<Guid> _selectedRoleIds = [];
+    private IReadOnlyCollection<Guid> _selectedRoleIds = Array.Empty<Guid>();
     private bool _loading;
     private bool _busy;
     private string? _error;
