@@ -80,6 +80,29 @@ public sealed class FixedAssetImpairmentReversalApiTests
     }
 
     [Fact]
+    public async Task ReverseImpairment_WithZeroRecoverableAmount_ReturnsJournalReference()
+    {
+        var ownerId = Guid.NewGuid();
+        var bookId = Guid.NewGuid();
+        var assetId = Guid.NewGuid();
+        var journalEntryId = Guid.NewGuid();
+        using var factory = new ApiFactory(journalEntryId);
+        using var client = CreateAuthenticatedClient(factory, ownerId);
+
+        using var response = await client.PostAsJsonAsync(
+            $"/api/financial-books/{bookId}/fixed-assets/{assetId}/impairment-reversal",
+            new { recoverableAmount = 0m, accountingDate = "2026-11-30" });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var payload = await response.Content.ReadFromJsonAsync<ReversalResponse>();
+        Assert.NotNull(payload);
+        Assert.Equal(assetId, payload.FixedAssetId);
+        Assert.Equal(0m, payload.RecoverableAmount);
+        Assert.Equal(journalEntryId, payload.JournalEntryId);
+        Assert.Equal(0m, factory.Handler.LastCommand!.RecoverableAmount);
+    }
+
+    [Fact]
     public async Task ReverseImpairment_WhenAssetDoesNotExist_ReturnsNotFound()
     {
         var ownerId = Guid.NewGuid();
