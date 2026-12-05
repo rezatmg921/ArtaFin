@@ -185,6 +185,11 @@ internal static class BankLoanInstallmentPaymentEndpoints
     private sealed record CreateBankLoanInstallmentPaymentResponse(
         Guid PaymentId, Guid JournalEntryId, bool WasAlreadyCreated);
 
+    private sealed record ReverseBankLoanInstallmentPaymentRequest(string? Reason);
+
+    private sealed record ReverseBankLoanInstallmentPaymentResponse(
+        Guid PaymentId, Guid ReversalJournalEntryId, bool WasAlreadyReversed);
+
     private sealed record BankLoanInstallmentPaymentResponse(
         Guid Id, Guid FinancialBookId, Guid BankLoanContractId,
         Guid PaymentScheduleId, Guid ScheduleLineId, Guid CashAccountId,
