@@ -80,14 +80,14 @@ app.MapPost("/session/login", async (
             context.RequestAborted);
 
         if (!loginResponse.IsSuccessStatusCode)
-            return Results.Redirect("/login?error=invalid");
+            return Results.Redirect(LoginErrorUrl("invalid", form["returnUrl"].ToString()));
 
         var session = await loginResponse.Content.ReadFromJsonAsync<AuthenticationResponse>(
             cancellationToken: context.RequestAborted);
 
         if (session is null || string.IsNullOrWhiteSpace(session.AccessToken) ||
             string.IsNullOrWhiteSpace(session.RefreshToken))
-            return Results.Redirect("/login?error=invalid");
+            return Results.Redirect(LoginErrorUrl("invalid", form["returnUrl"].ToString()));
 
         using var profileRequest = new HttpRequestMessage(HttpMethod.Get, "/api/auth/me");
         profileRequest.Headers.Authorization =
@@ -175,14 +175,19 @@ app.MapRazorComponents<App>()
 
 app.Run();
 
+static string LoginErrorUrl(string error, string? returnUrl)
+{
+    var safeReturnUrl = IsLocalReturnUrl(returnUrl) ? returnUrl! : "/";
+    return $"/login?error={Uri.EscapeDataString(error)}&returnUrl={Uri.EscapeDataString(safeReturnUrl)}";
+}
+
 static bool IsLocalReturnUrl(string? returnUrl)
 {
     return !string.IsNullOrWhiteSpace(returnUrl) &&
            returnUrl.StartsWith("/", StringComparison.Ordinal) &&
            !returnUrl.StartsWith("//", StringComparison.Ordinal) &&
            !returnUrl.StartsWith("/\\", StringComparison.Ordinal) &&
-           !returnUrl.Contains('\\') &&
-           !Uri.TryCreate(returnUrl, UriKind.Absolute, out _);
+           !returnUrl.Contains('\\');
 }
 
 static bool IsSameOrigin(HttpContext context)
