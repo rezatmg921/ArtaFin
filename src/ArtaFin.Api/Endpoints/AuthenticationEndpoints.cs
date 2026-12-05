@@ -1,5 +1,7 @@
 using System.Security.Claims;
 using ArtaFin.Application.Features.Authentication;
+using ArtaFin.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.RateLimiting;
 
 namespace ArtaFin.Api.Endpoints;
@@ -39,6 +41,42 @@ internal static class AuthenticationEndpoints
             .RequireRateLimiting("auth")
             .WithName("Logout")
             .Produces(StatusCodes.Status204NoContent);
+
+        group.MapGet("/permissions", async (
+            ClaimsPrincipal principal,
+            ArtaFinDbContext dbContext,
+            CancellationToken cancellationToken) =>
+        {
+            var subject = principal.FindFirst("sub")?.Value;
+            if (!Guid.TryParse(subject, out var userId))
+                return Results.Unauthorized();
+
+            var permissionCodes = await dbContext.Users
+                .AsNoTracking()
+                .Where(user => user.Id == userId && user.IsActive)
+                .Join(
+                    dbContext.UserRoles.AsNoTracking(),
+                    user => user.Id,
+                    assignment => assignment.UserId,
+                    (_, assignment) => assignment.RoleId)
+                .Join(
+                    dbContext.RolePermissions.AsNoTracking(),
+                    roleId => roleId,
+                    grant => grant.RoleId,
+                    (_, grant) => grant.PermissionId)
+                .Join(
+                    dbContext.Permissions.AsNoTracking(),
+                    permissionId => permissionId,
+                    permission => permission.Id,
+                    (_, permission) => permission.Code)
+                .Distinct()
+                .OrderBy(code => code)
+                .ToArrayAsync(cancellationToken);
+
+            return Results.Ok(permissionCodes);
+        })
+        .RequireAuthorization()
+        .WithName("GetCurrentUserPermissions");
 
         group.MapGet("/me", (ClaimsPrincipal principal) =>
             Results.Ok(new

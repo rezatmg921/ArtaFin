@@ -1,0 +1,180 @@
+@page "/admin/users"
+@attribute [Authorize]
+@inject ArtaFinApiClient Api
+@inject ISnackbar Snackbar
+@inject IPermissionService Permissions
+
+<PageTitle>مدیریت کاربران | آرتافین</PageTitle>
+<div class="page-heading">
+    <div>
+        <MudText Typo="Typo.overline" Color="Color.Secondary">امنیت و دسترسی</MudText>
+        <MudText Typo="Typo.h4" Class="page-title">مدیریت کاربران</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">فعال‌سازی حساب و تخصیص نقش‌های سیستمی به کاربران</MudText>
+    </div>
+    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" OnClick="LoadAsync" Disabled="_loading">بروزرسانی</MudButton>
+</div>
+@if (_error is not null) { <MudAlert Severity="Severity.Error" Class="mt-3">@_error</MudAlert> }
+<MudGrid Class="mt-2" Spacing="3">
+    <MudItem xs="12" md="5">
+        <MudPaper Class="content-card" Elevation="0">
+            <MudText Typo="Typo.h6">انتخاب کاربر</MudText>
+            <MudSelect T="Guid" Label="کاربر" Variant="Variant.Outlined" Value="_selectedUserId"
+                       ValueChanged="SelectUser" Class="mt-3">
+                @foreach (var user in _users)
+                {
+                    <MudSelectItem T="Guid" Value="@user.Id">@user.Email</MudSelectItem>
+                }
+            </MudSelect>
+            @if (_selectedUser is not null)
+            {
+                <MudDivider Class="my-3" />
+                <MudText Typo="Typo.subtitle2">@_selectedUser.Email</MudText>
+                <MudChip T="string" Size="Size.Small" Color="@(_selectedUser.IsActive ? Color.Success : Color.Default)">
+                    @(_selectedUser.IsActive ? "فعال" : "غیرفعال")
+                </MudChip>
+                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2">نقش‌های فعلی: @string.Join("، ", _selectedUser.RoleNames)</MudText>
+                <AuthorizedButton Permission="Users.Manage" Variant="Variant.Outlined"
+                                  Color="@(_selectedUser.IsActive ? Color.Warning : Color.Success)"
+                                  OnClick="ToggleStatusAsync" Disabled="_busy" Class="mt-3">
+                    @(_selectedUser.IsActive ? "غیرفعال‌سازی حساب" : "فعال‌سازی حساب")
+                </AuthorizedButton>
+            }
+        </MudPaper>
+    </MudItem>
+    <MudItem xs="12" md="7">
+        <MudPaper Class="content-card" Elevation="0">
+            <MudText Typo="Typo.h6">تخصیص نقش‌ها</MudText>
+            @if (_selectedUser is null)
+            {
+                <MudText Color="Color.Secondary" Class="mt-3">ابتدا یک کاربر انتخاب کنید.</MudText>
+            }
+            else
+            {
+                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="my-2">مجوزهای مؤثر کاربر از نقش‌های تخصیص‌یافته محاسبه می‌شوند و تغییرات در ارزیابی بعدی مجوز API اعمال می‌شود.</MudText>
+                <MudSelect T="Guid" Label="نقش‌های کاربر" Variant="Variant.Outlined" MultiSelection="true"
+                           @bind-SelectedValues="_selectedRoleIds" Disabled="@(_busy || !Permissions.Has("Users.Manage"))">
+                    @foreach (var role in _roles)
+                    {
+                        <MudSelectItem T="Guid" Value="@role.Id">@role.Name</MudSelectItem>
+                    }
+                </MudSelect>
+                <AuthorizedButton Permission="Users.Manage" Disabled="_busy"
+                                   OnClick="SaveRolesAsync" Class="mt-4">ذخیره نقش‌های کاربر</AuthorizedButton>
+            }
+        </MudPaper>
+    </MudItem>
+</MudGrid>
+<MudPaper Class="content-card mt-3" Elevation="0">
+    <MudText Typo="Typo.h6" Class="mb-3">فهرست کاربران</MudText>
+    <MudTable Items="_users" Dense="true" Hover="true" Loading="_loading">
+        <HeaderContent><MudTh>ایمیل</MudTh><MudTh>نقش‌ها</MudTh><MudTh>وضعیت</MudTh><MudTh>تاریخ ایجاد</MudTh></HeaderContent>
+        <RowTemplate>
+            <MudTd><MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@(() => SelectUser(context.Id))">@context.Email</MudButton></MudTd>
+            <MudTd>@string.Join("، ", context.RoleNames)</MudTd>
+            <MudTd><MudChip T="string" Size="Size.Small" Color="@(context.IsActive ? Color.Success : Color.Default)">@((context.IsActive) ? "فعال" : "غیرفعال")</MudChip></MudTd>
+            <MudTd>@context.CreatedAt.ToLocalTime().ToString("yyyy/MM/dd")</MudTd>
+        </RowTemplate>
+        <NoRecordsContent><MudText Class="pa-4" Color="Color.Secondary">کاربری برای نمایش وجود ندارد.</MudText></NoRecordsContent>
+    </MudTable>
+</MudPaper>
+
+@code {
+    private IReadOnlyList<ManagedUser> _users = [];
+    private IReadOnlyList<ManagedRole> _roles = [];
+    private ManagedUser? _selectedUser;
+    private Guid _selectedUserId;
+    private IReadOnlyCollection<Guid> _selectedRoleIds = Array.Empty<Guid>();
+    private bool _loading;
+    private bool _busy;
+    private string? _error;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            var usersTask = Api.GetAsync<IReadOnlyList<ManagedUser>>("/api/admin/users");
+            var rolesTask = Api.GetAsync<IReadOnlyList<ManagedRole>>("/api/admin/roles");
+            await Task.WhenAll(usersTask, rolesTask);
+            _users = await usersTask ?? [];
+            _roles = await rolesTask ?? [];
+            if (_selectedUserId != Guid.Empty)
+                SelectUser(_selectedUserId);
+            else if (_users.Count > 0)
+                SelectUser(_users[0].Id);
+        }
+        catch (ArtaFinApiException ex)
+        {
+            _error = ex.StatusCode == System.Net.HttpStatusCode.Forbidden
+                ? "برای مشاهده کاربران به مجوز Users.Read نیاز دارید."
+                : "دریافت اطلاعات کاربران انجام نشد.";
+        }
+        catch (HttpRequestException) { _error = "ارتباط با سرویس مالی برقرار نشد."; }
+        finally { _loading = false; }
+    }
+
+    private void SelectUser(Guid userId)
+    {
+        _selectedUserId = userId;
+        _selectedUser = _users.FirstOrDefault(user => user.Id == userId);
+        var currentNames = _selectedUser?.RoleNames ?? [];
+        _selectedRoleIds = _roles
+            .Where(role => currentNames.Contains(role.Name, StringComparer.OrdinalIgnoreCase))
+            .Select(role => role.Id)
+            .ToArray();
+    }
+
+    private async Task SaveRolesAsync()
+    {
+        if (_selectedUser is null) return;
+        _busy = true;
+        _error = null;
+        try
+        {
+            await Api.PutAsync(
+                $"/api/admin/users/{_selectedUser.Id}/roles",
+                new ReplaceUserRolesRequest(_selectedRoleIds.Distinct().ToArray()));
+            await LoadAsync();
+            Snackbar.Add("نقش‌های کاربر بروزرسانی شد.", Severity.Success);
+        }
+        catch (ArtaFinApiException ex)
+        {
+            _error = ex.StatusCode == System.Net.HttpStatusCode.Forbidden
+                ? "مجوز Users.Manage برای شما فعال نیست."
+                : "تغییر نقش‌ها انجام نشد؛ محدودیت حفظ آخرین مدیر سیستم ممکن است اعمال شده باشد.";
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task ToggleStatusAsync()
+    {
+        if (_selectedUser is null) return;
+        _busy = true;
+        _error = null;
+        try
+        {
+            await Api.PutAsync(
+                $"/api/admin/users/{_selectedUser.Id}/status",
+                new UpdateUserStatusRequest(!_selectedUser.IsActive));
+            await LoadAsync();
+            Snackbar.Add("وضعیت حساب کاربر بروزرسانی شد.", Severity.Success);
+        }
+        catch (ArtaFinApiException ex)
+        {
+            _error = ex.StatusCode == System.Net.HttpStatusCode.Forbidden
+                ? "مجوز Users.Manage برای شما فعال نیست."
+                : "تغییر وضعیت حساب انجام نشد؛ آخرین مدیر فعال قابل غیرفعال‌سازی نیست.";
+        }
+        finally { _busy = false; }
+    }
+
+    private sealed record ManagedUser(Guid Id, string Email, bool IsActive,
+        DateTimeOffset CreatedAt, DateTimeOffset? DisabledAt, IReadOnlyList<string> RoleNames);
+    private sealed record ManagedRole(Guid Id, string Name, string? Description,
+        DateTimeOffset CreatedAt, int UserCount, IReadOnlyList<string> PermissionCodes);
+    private sealed record ReplaceUserRolesRequest(IReadOnlyList<Guid> RoleIds);
+    private sealed record UpdateUserStatusRequest(bool IsActive);
+}

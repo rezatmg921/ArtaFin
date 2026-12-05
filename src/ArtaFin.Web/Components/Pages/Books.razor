@@ -1,0 +1,109 @@
+@page "/books"
+@attribute [Authorize]
+@inject ArtaFinApiClient Api
+@inject AppState AppState
+@inject ISnackbar Snackbar
+
+<PageTitle>دفاتر مالی | آرتافین</PageTitle>
+<div class="page-heading">
+    <div>
+        <MudText Typo="Typo.overline" Color="Color.Secondary">فضای کاری</MudText>
+        <MudText Typo="Typo.h4" Class="page-title">دفاتر مالی</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">ایجاد دفتر مالی جدید و انتخاب دفتر فعال برای عملیات حسابداری</MudText>
+    </div>
+</div>
+<MudGrid Class="mt-3" Spacing="3">
+    <MudItem xs="12" md="7">
+        <MudPaper Class="content-card" Elevation="0">
+            <MudText Typo="Typo.h6">ایجاد دفتر مالی</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">هر دفتر مالی محدوده مستقل حساب‌ها و تراکنش‌های شماست.</MudText>
+            <MudForm @ref="_form">
+                <MudTextField T="string" @bind-Value="_name" Label="نام دفتر" Required="true"
+                              RequiredError="نام دفتر الزامی است." Variant="Variant.Outlined" />
+                <MudSelect T="string" @bind-Value="_currency" Label="ارز پایه" Variant="Variant.Outlined" Class="mt-3">
+                    <MudSelectItem Value="@("IRR")">ریال ایران (IRR)</MudSelectItem>
+                    <MudSelectItem Value="@("USD")">دلار آمریکا (USD)</MudSelectItem>
+                    <MudSelectItem Value="@("EUR")">یورو (EUR)</MudSelectItem>
+                    <MudSelectItem Value="@("GBP")">پوند (GBP)</MudSelectItem>
+                    <MudSelectItem Value="@("AED")">درهم (AED)</MudSelectItem>
+                </MudSelect>
+                <MudTextField T="string" @bind-Value="_timeZone" Label="شناسه منطقه زمانی" HelperText="مثال: Asia/Tehran یا UTC"
+                              Variant="Variant.Outlined" Class="mt-3" />
+                <AuthorizedButton Permission="FinancialBooks.Create" Disabled="_busy"
+                                  StartIcon="@Icons.Material.Filled.Add" Class="mt-4"
+                                  OnClick="CreateBookAsync">
+                    @(_busy ? "در حال ایجاد..." : "ایجاد دفتر مالی")
+                </AuthorizedButton>
+            </MudForm>
+            @if (_error is not null)
+            {
+                <MudAlert Severity="Severity.Error" Class="mt-3">@_error</MudAlert>
+            }
+        </MudPaper>
+    </MudItem>
+    <MudItem xs="12" md="5">
+        <MudPaper Class="content-card" Elevation="0">
+            <MudText Typo="Typo.h6">دفتر انتخاب‌شده</MudText>
+            @if (AppState.SelectedFinancialBookId is Guid selectedId)
+            {
+                <MudAlert Severity="Severity.Success" Class="mt-3">دفتر فعال در این نشست</MudAlert>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">شناسه دفتر</MudText>
+                <MudText Typo="Typo.body2" Class="id-value" dir="ltr">@selectedId</MudText>
+                <MudButton Color="Color.Secondary" Variant="Variant.Text" OnClick="@(() => AppState.SelectFinancialBook(null))">پاک کردن انتخاب</MudButton>
+            }
+            else
+            {
+                <MudAlert Severity="Severity.Info" Class="mt-3">هنوز دفتری در این نشست انتخاب نشده است.</MudAlert>
+                <MudText Typo="Typo.body2" Color="Color.Secondary">پس از ایجاد دفتر، شناسه آن در وضعیت مشترک برنامه ثبت می‌شود. در حال حاضر API موجود فهرست دفاتر کاربر را ارائه نمی‌کند؛ انتخاب مجدد پس از بارگذاری صفحه نیازمند endpoint فهرست دفاتر است.</MudText>
+            }
+        </MudPaper>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private MudForm? _form;
+    private string _name = string.Empty;
+    private string _currency = "IRR";
+    private string _timeZone = "Asia/Tehran";
+    private bool _busy;
+    private string? _error;
+
+    private async Task CreateBookAsync()
+    {
+        var form = _form;
+        if (form is null) return;
+        await form.ValidateAsync();
+        if (!form.IsValid) return;
+
+        _busy = true;
+        _error = null;
+        try
+        {
+            var result = await Api.PostAsync<CreateBookRequest, CreateBookResponse>(
+                "/api/financial-books",
+                new CreateBookRequest(_name.Trim(), _currency, _timeZone.Trim()));
+            if (result is null || result.Id == Guid.Empty)
+                throw new InvalidOperationException("پاسخ ایجاد دفتر معتبر نیست.");
+
+            AppState.SelectFinancialBook(result.Id);
+            Snackbar.Add("دفتر مالی با موفقیت ایجاد و انتخاب شد.", Severity.Success);
+        }
+        catch (ArtaFinApiException ex)
+        {
+            _error = ex.StatusCode == System.Net.HttpStatusCode.Forbidden
+                ? "مجوز ایجاد دفتر مالی برای حساب شما فعال نیست."
+                : "ایجاد دفتر مالی انجام نشد. اطلاعات و دسترسی خود را بررسی کنید.";
+        }
+        catch (HttpRequestException)
+        {
+            _error = "ارتباط با سرویس مالی برقرار نشد.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private sealed record CreateBookRequest(string Name, string BaseCurrency, string TimeZoneId);
+    private sealed record CreateBookResponse(Guid Id);
+}

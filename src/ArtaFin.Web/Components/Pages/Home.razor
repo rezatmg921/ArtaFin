@@ -1,0 +1,55 @@
+@page "/"
+@attribute [Authorize]
+@inject AppState AppState
+
+<PageTitle>داشبورد | آرتافین</PageTitle>
+<div class="page-heading">
+    <div>
+        <MudText Typo="Typo.overline" Color="Color.Secondary">نمای کلی</MudText>
+        <MudText Typo="Typo.h4" Class="page-title">داشبورد مالی</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">به فضای کاری آرتافین خوش آمدید.</MudText>
+    </div>
+    <MudChip T="string" Color="Color.Success" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Lock">اتصال امن</MudChip>
+</div>
+<MudGrid Spacing="3" Class="mt-2">
+    <MudItem xs="12" sm="6" lg="3">
+        <MudPaper Class="metric-card" Elevation="0">
+            <MudIcon Icon="@Icons.Material.Filled.MenuBook" Color="Color.Primary" Size="Size.Large" />
+            <MudText Typo="Typo.subtitle2" Color="Color.Secondary">دفاتر مالی</MudText>
+            <MudText Typo="Typo.body2">برای مشاهده اطلاعات، یک دفتر مالی انتخاب کنید.</MudText>
+            <MudButton Href="/books" Color="Color.Primary" Variant="Variant.Text" EndIcon="@Icons.Material.Filled.ArrowBack">مدیریت دفاتر</MudButton>
+        </MudPaper>
+    </MudItem>
+    <MudItem xs="12" sm="6" lg="3">
+        <MudPaper Class="metric-card" Elevation="0">
+            <MudIcon Icon="@Icons.Material.Filled.AccountTree" Color="Color.Secondary" Size="Size.Large" />
+            <MudText Typo="Typo.subtitle2" Color="Color.Secondary">کدینگ حساب‌ها</MudText>
+            <MudText Typo="Typo.body2">مدیریت ساختار درختی حساب‌ها و سرفصل‌ها.</MudText>
+            <MudButton Href="/accounts" Color="Color.Primary" Variant="Variant.Text" EndIcon="@Icons.Material.Filled.ArrowBack">مشاهده حساب‌ها</MudButton>
+        </MudPaper>
+    </MudItem>
+    <MudItem xs="12" sm="6" lg="3">
+        <MudPaper Class="metric-card" Elevation="0">
+            <MudIcon Icon="@Icons.Material.Filled.ReceiptLong" Color="Color.Info" Size="Size.Large" />
+            <MudText Typo="Typo.subtitle2" Color="Color.Secondary">اسناد حسابداری</MudText>
+            <MudText Typo="Typo.body2">ثبت، بررسی و پیگیری اسناد مالی.</MudText>
+            <MudButton Href="/journal" Color="Color.Primary" Variant="Variant.Text" EndIcon="@Icons.Material.Filled.ArrowBack">مشاهده اسناد</MudButton>
+        </MudPaper>
+    </MudItem>
+    <MudItem xs="12" sm="6" lg="3">
+        <MudPaper Class="metric-card" Elevation="0">
+            <MudIcon Icon="@Icons.Material.Filled.Assessment" Color="Color.Warning" Size="Size.Large" />
+            <MudText Typo="Typo.subtitle2" Color="Color.Secondary">گزارش‌های مالی</MudText>
+            <MudText Typo="Typo.body2">گزارش‌های تراز، سود و زیان و گردش حساب.</MudText>
+            <MudButton Href="/reports/trial-balance" Color="Color.Primary" Variant="Variant.Text" EndIcon="@Icons.Material.Filled.ArrowBack">گزارش‌ها</MudButton>
+        </MudPaper>
+    </MudItem>
+</MudGrid>
+<MudPaper Class="welcome-panel mt-4" Elevation="0">
+    <div>
+        <MudText Typo="Typo.h6">شروع کار با آرتافین</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">ابتدا دفتر مالی خود را ایجاد یا انتخاب کنید؛ سپس عملیات حسابداری در محدوده همان دفتر انجام می‌شود.</MudText>
+        <MudButton Href="/books" Variant="Variant.Filled" Color="Color.Primary" Class="mt-3">مدیریت دفاتر مالی</MudButton>
+    </div>
+    <MudIcon Icon="@Icons.Material.Filled.AccountBalance" Size="Size.Large" Class="welcome-icon" />
+</MudPaper>

@@ -1,0 +1,31 @@
+@implements IDisposable
+@inject IPermissionService Permissions
+@if (Permissions.Status == PermissionLoadStatus.Loaded && Permissions.IsAuthorized(Permission, AnyOf, AllOf))
+{
+    @ChildContent
+}
+else if (!HideWhenUnavailable && (Permissions.Status is PermissionLoadStatus.NotLoaded or PermissionLoadStatus.Loading))
+{
+    @if (LoadingContent is not null) { @LoadingContent } else { <MudProgressLinear Indeterminate="true" Class="my-2" /> }
+}
+else if (!HideWhenUnavailable && Permissions.Status == PermissionLoadStatus.Failed)
+{
+    @if (FailedContent is not null) { @FailedContent } else { <MudAlert Severity="Severity.Warning">امکان بررسی مجوز دسترسی وجود ندارد. لطفاً صفحه را پس از بازیابی سرویس دوباره بارگذاری کنید.</MudAlert> }
+}
+else if (!HideWhenUnauthorized && Permissions.Status == PermissionLoadStatus.Loaded)
+{
+    <MudAlert Severity="Severity.Warning">شما مجوز لازم برای مشاهده این بخش را ندارید.</MudAlert>
+}
+@code {
+    [Parameter] public bool HideWhenUnavailable { get; set; }
+    [Parameter] public bool HideWhenUnauthorized { get; set; }
+    [Parameter] public string? Permission { get; set; }
+    [Parameter] public IReadOnlyCollection<string>? AnyOf { get; set; }
+    [Parameter] public IReadOnlyCollection<string>? AllOf { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? LoadingContent { get; set; }
+    [Parameter] public RenderFragment? FailedContent { get; set; }
+    protected override void OnInitialized() => Permissions.Changed += OnPermissionsChanged;
+    private void OnPermissionsChanged() => _ = InvokeAsync(StateHasChanged);
+    public void Dispose() => Permissions.Changed -= OnPermissionsChanged;
+}

@@ -1,0 +1,182 @@
+@page "/admin/roles"
+@attribute [Authorize]
+@inject ArtaFinApiClient Api
+@inject ISnackbar Snackbar
+@inject IPermissionService Permissions
+
+<PageTitle>نقش‌ها و مجوزها | آرتافین</PageTitle>
+<div class="page-heading">
+    <div>
+        <MudText Typo="Typo.overline" Color="Color.Secondary">امنیت و دسترسی</MudText>
+        <MudText Typo="Typo.h4" Class="page-title">نقش‌ها و مجوزها</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">ساخت نقش‌های سفارشی و تخصیص مجوزهای موجود در کاتالوگ Backend</MudText>
+    </div>
+    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" OnClick="LoadAsync" Disabled="_loading">بروزرسانی</MudButton>
+</div>
+@if (_error is not null) { <MudAlert Severity="Severity.Error" Class="mt-3">@_error</MudAlert> }
+<MudGrid Class="mt-2" Spacing="3">
+    <MudItem xs="12" md="4">
+        <MudPaper Class="content-card" Elevation="0">
+            <MudText Typo="Typo.h6">ایجاد نقش سفارشی</MudText>
+            <MudTextField T="string" @bind-Value="_newRoleName" Label="نام نقش" Variant="Variant.Outlined" Class="mt-3" />
+            <MudTextField T="string" @bind-Value="_newRoleDescription" Label="توضیحات" Variant="Variant.Outlined" Lines="3" Class="mt-3" />
+            <AuthorizedButton Permission="Roles.Manage" Disabled="_busy" OnClick="CreateRoleAsync" Class="mt-3">ایجاد نقش</AuthorizedButton>
+        </MudPaper>
+        <MudPaper Class="content-card mt-3" Elevation="0">
+            <MudText Typo="Typo.h6">نقش‌ها</MudText>
+            <div class="role-list">
+                @foreach (var role in _roles)
+                {
+                    <MudButton Variant="@( _selectedRole?.Id == role.Id ? Variant.Filled : Variant.Text)"
+                               Color="Color.Primary" FullWidth="true" Class="role-list-item"
+                               OnClick="@(() => SelectRole(role))">
+                        <span class="role-list-copy">
+                            <span>@role.Name</span>
+                            <small>@role.UserCount کاربر · @role.PermissionCodes.Count مجوز</small>
+                        </span>
+                    </MudButton>
+                }
+            </div>
+        </MudPaper>
+    </MudItem>
+    <MudItem xs="12" md="8">
+        <MudPaper Class="content-card" Elevation="0">
+            @if (_selectedRole is null)
+            {
+                <MudText Color="Color.Secondary">برای مشاهده و ویرایش مجوزها یک نقش را انتخاب کنید.</MudText>
+            }
+            else
+            {
+                <div class="d-flex align-center justify-space-between flex-wrap gap-2">
+                    <div>
+                        <MudText Typo="Typo.h6">@_selectedRole.Name</MudText>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">@_selectedRole.Description</MudText>
+                    </div>
+                    @if (IsBuiltIn(_selectedRole))
+                    {
+                        <MudChip T="string" Color="Color.Warning" Size="Size.Small">نقش سیستمی محافظت‌شده</MudChip>
+                    }
+                </div>
+                <MudDivider Class="my-3" />
+                <MudText Typo="Typo.subtitle2">مجوزهای قابل تخصیص</MudText>
+                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-3">کاتالوگ مجوزها مستقیماً از API دریافت می‌شود. مجوز جدید باید ابتدا در Backend تعریف شود.</MudText>
+                <MudSelect T="string" Label="انتخاب مجوزها" Variant="Variant.Outlined" MultiSelection="true"
+                           @bind-SelectedValues="_selectedPermissions" Disabled="@(IsBuiltIn(_selectedRole) || _busy || !Permissions.Has("Roles.Manage"))">
+                    @foreach (var permission in _permissions)
+                    {
+                        <MudSelectItem T="string" Value="@permission.Code">
+                            @permission.Name (@permission.Code)
+                        </MudSelectItem>
+                    }
+                </MudSelect>
+                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2">@_selectedPermissions.Count مجوز انتخاب شده</MudText>
+                <AuthorizedButton Permission="Roles.Manage" Disabled="@(IsBuiltIn(_selectedRole) || _busy)"
+                                   OnClick="SavePermissionsAsync" Class="mt-4">ذخیره مجوزهای نقش</AuthorizedButton>
+                @if (IsBuiltIn(_selectedRole))
+                {
+                    <MudAlert Severity="Severity.Info" Dense="true" Class="mt-3">تغییر نقش‌های Administrator و User طبق سیاست امنیتی Backend مجاز نیست.</MudAlert>
+                }
+            }
+        </MudPaper>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private IReadOnlyList<ManagedRole> _roles = [];
+    private IReadOnlyList<PermissionItem> _permissions = [];
+    private ManagedRole? _selectedRole;
+    private IReadOnlyCollection<string> _selectedPermissions = Array.Empty<string>();
+    private string _newRoleName = string.Empty;
+    private string? _newRoleDescription;
+    private bool _loading;
+    private bool _busy;
+    private string? _error;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            var rolesTask = Api.GetAsync<IReadOnlyList<ManagedRole>>("/api/admin/roles");
+            var permissionsTask = Api.GetAsync<IReadOnlyList<PermissionItem>>("/api/admin/permissions");
+            await Task.WhenAll(rolesTask, permissionsTask);
+            _roles = await rolesTask ?? [];
+            _permissions = await permissionsTask ?? [];
+            if (_selectedRole is { } selectedRole)
+                SelectRole(_roles.FirstOrDefault(role => role.Id == selectedRole.Id));
+        }
+        catch (ArtaFinApiException ex)
+        {
+            _error = ex.StatusCode == System.Net.HttpStatusCode.Forbidden
+                ? "برای مدیریت نقش‌ها به مجوز Roles.Read نیاز دارید."
+                : "دریافت نقش‌ها و مجوزها انجام نشد.";
+        }
+        catch (HttpRequestException) { _error = "ارتباط با سرویس مالی برقرار نشد."; }
+        finally { _loading = false; }
+    }
+
+    private void SelectRole(ManagedRole? role)
+    {
+        _selectedRole = role;
+        _selectedPermissions = role?.PermissionCodes.ToArray() ?? Array.Empty<string>();
+    }
+
+    private async Task CreateRoleAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_newRoleName)) { _error = "نام نقش الزامی است."; return; }
+        _busy = true;
+        _error = null;
+        try
+        {
+            await Api.PostAsync<CreateRoleRequest, CreateRoleResponse>(
+                "/api/admin/roles", new CreateRoleRequest(_newRoleName.Trim(), _newRoleDescription));
+            _newRoleName = string.Empty;
+            _newRoleDescription = null;
+            await LoadAsync();
+            Snackbar.Add("نقش جدید ایجاد شد.", Severity.Success);
+        }
+        catch (ArtaFinApiException ex)
+        {
+            _error = ex.StatusCode == System.Net.HttpStatusCode.Forbidden
+                ? "مجوز Roles.Manage برای شما فعال نیست."
+                : "ایجاد نقش انجام نشد؛ نام نقش را بررسی کنید.";
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task SavePermissionsAsync()
+    {
+        if (_selectedRole is null) return;
+        _busy = true;
+        _error = null;
+        try
+        {
+            await Api.PutAsync(
+                $"/api/admin/roles/{_selectedRole.Id}/permissions",
+                new ReplacePermissionsRequest(_selectedPermissions.Distinct(StringComparer.Ordinal).ToArray()));
+            await LoadAsync();
+            Snackbar.Add("مجوزهای نقش ذخیره شد.", Severity.Success);
+        }
+        catch (ArtaFinApiException ex)
+        {
+            _error = ex.StatusCode == System.Net.HttpStatusCode.Forbidden
+                ? "مجوز Roles.Manage برای شما فعال نیست."
+                : "ذخیره مجوزها انجام نشد.";
+        }
+        finally { _busy = false; }
+    }
+
+    private static bool IsBuiltIn(ManagedRole role) =>
+        role.Name.Equals("Administrator", StringComparison.OrdinalIgnoreCase) ||
+        role.Name.Equals("User", StringComparison.OrdinalIgnoreCase);
+
+    private sealed record ManagedRole(Guid Id, string Name, string? Description,
+        DateTimeOffset CreatedAt, int UserCount, IReadOnlyList<string> PermissionCodes);
+    private sealed record PermissionItem(string Code, string Name, string Description);
+    private sealed record CreateRoleRequest(string Name, string? Description);
+    private sealed record CreateRoleResponse(Guid Id);
+    private sealed record ReplacePermissionsRequest(IReadOnlyList<string> PermissionCodes);
+}

@@ -1,0 +1,21 @@
+@implements IDisposable
+@inject IPermissionService Permissions
+<MudNavMenu Class="nav-menu">
+    <MudText Typo="Typo.overline" Class="nav-caption">فضای کاری</MudText>
+    <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.SpaceDashboard">داشبورد</MudNavLink>
+    <PermissionView HideWhenUnavailable="true" HideWhenUnauthorized="true" AnyOf="@(new[] { "FinancialBooks.Read", "FinancialBooks.Create" })"><MudNavLink Href="/books" Icon="@Icons.Material.Filled.MenuBook">دفاتر مالی</MudNavLink></PermissionView>
+    <PermissionView HideWhenUnavailable="true" HideWhenUnauthorized="true" Permission="Accounts.Read"><MudDivider Class="my-3" /><MudText Typo="Typo.overline" Class="nav-caption">حسابداری</MudText><MudNavLink Href="/accounts" Icon="@Icons.Material.Filled.AccountTree">کدینگ حساب‌ها</MudNavLink></PermissionView>
+    <PermissionView HideWhenUnavailable="true" HideWhenUnauthorized="true" Permission="Transactions.Read"><MudNavLink Href="/journal" Icon="@Icons.Material.Filled.ReceiptLong">اسناد حسابداری</MudNavLink><MudNavLink Href="/transactions" Icon="@Icons.Material.Filled.SwapHoriz">دریافت و پرداخت</MudNavLink></PermissionView>
+    <PermissionView HideWhenUnavailable="true" HideWhenUnauthorized="true" Permission="BankLoans.Read"><MudNavLink Href="/bank-loans" Icon="@Icons.Material.Filled.AccountBalance">تسهیلات بانکی</MudNavLink></PermissionView>
+    <PermissionView HideWhenUnavailable="true" HideWhenUnauthorized="true" Permission="Reports.Read"><MudDivider Class="my-3" /><MudText Typo="Typo.overline" Class="nav-caption">گزارش‌ها</MudText><MudNavLink Href="/reports/trial-balance" Icon="@Icons.Material.Filled.Balance">تراز آزمایشی</MudNavLink><MudNavLink Href="/reports/income-statement" Icon="@Icons.Material.Filled.TrendingUp">سود و زیان</MudNavLink><MudNavLink Href="/reports/balance-sheet" Icon="@Icons.Material.Filled.Assessment">ترازنامه</MudNavLink></PermissionView>
+    <PermissionView HideWhenUnavailable="true" HideWhenUnauthorized="true" AnyOf="@(new[] { "Users.Read", "Roles.Read" })">
+        <MudDivider Class="my-3" /><MudText Typo="Typo.overline" Class="nav-caption">مدیریت دسترسی</MudText>
+        <PermissionView HideWhenUnavailable="true" HideWhenUnauthorized="true" Permission="Users.Read"><MudNavLink Href="/admin/users" Icon="@Icons.Material.Filled.People">کاربران</MudNavLink></PermissionView>
+        <PermissionView HideWhenUnavailable="true" HideWhenUnauthorized="true" Permission="Roles.Read"><MudNavLink Href="/admin/roles" Icon="@Icons.Material.Filled.AdminPanelSettings">نقش‌ها و مجوزها</MudNavLink></PermissionView>
+    </PermissionView>
+</MudNavMenu>
+@code {
+    protected override void OnInitialized() => Permissions.Changed += OnPermissionsChanged;
+    private void OnPermissionsChanged() => _ = InvokeAsync(StateHasChanged);
+    public void Dispose() => Permissions.Changed -= OnPermissionsChanged;
+}
