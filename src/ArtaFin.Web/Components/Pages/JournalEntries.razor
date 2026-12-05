@@ -1,0 +1,79 @@
+@page "/journal"
+@attribute [Authorize]
+@implements IDisposable
+@inject ArtaFinApiClient Api
+@inject AppState AppState
+
+<PageTitle>اسناد حسابداری | آرتافین</PageTitle>
+<div class="page-heading">
+    <div>
+        <MudText Typo="Typo.overline" Color="Color.Secondary">حسابداری</MudText>
+        <MudText Typo="Typo.h4" Class="page-title">اسناد حسابداری</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">فهرست اسناد ثبت‌شده در دفتر مالی فعال</MudText>
+    </div>
+    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" OnClick="LoadAsync" Disabled="_loading || AppState.SelectedFinancialBookId is null">بروزرسانی</MudButton>
+</div>
+@if (AppState.SelectedFinancialBookId is null)
+{
+    <MudAlert Severity="Severity.Info" Class="mt-4">ابتدا یک دفتر مالی از بخش دفاتر مالی انتخاب کنید.</MudAlert>
+}
+else
+{
+    <MudPaper Class="content-card mt-4" Elevation="0">
+        @if (_error is not null) { <MudAlert Severity="Severity.Error">@_error</MudAlert> }
+        <MudTable Items="_entries" Dense="true" Hover="true" Loading="_loading">
+            <HeaderContent><MudTh>تاریخ ثبت</MudTh><MudTh>شرح سند</MudTh><MudTh>تعداد ردیف</MudTh><MudTh>نوع</MudTh></HeaderContent>
+            <RowTemplate>
+                <MudTd>@context.AccountingDate.ToString("yyyy/MM/dd")</MudTd>
+                <MudTd>@context.Description</MudTd>
+                <MudTd>@context.LineCount</MudTd>
+                <MudTd>@(context.ReversesJournalEntryId.HasValue ? "سند برگشتی" : "سند عادی")</MudTd>
+            </RowTemplate>
+            <NoRecordsContent><MudText Class="pa-4" Color="Color.Secondary">سندی برای نمایش وجود ندارد.</MudText></NoRecordsContent>
+        </MudTable>
+        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-3">تعداد کل: @_totalCount</MudText>
+    </MudPaper>
+}
+
+@code {
+    private IReadOnlyList<JournalEntryItem> _entries = [];
+    private int _totalCount;
+    private bool _loading;
+    private string? _error;
+
+    protected override void OnInitialized()
+    {
+        AppState.Changed += OnStateChanged;
+        _ = LoadAsync();
+    }
+
+    private void OnStateChanged() => _ = InvokeAsync(async () => { StateHasChanged(); await LoadAsync(); });
+
+    private async Task LoadAsync()
+    {
+        if (AppState.SelectedFinancialBookId is not Guid bookId) return;
+        _loading = true;
+        _error = null;
+        try
+        {
+            var result = await Api.GetAsync<JournalEntryListResponse>(
+                $"/api/financial-books/{bookId}/journal-entries?page=1&pageSize=50");
+            _entries = result?.Items ?? [];
+            _totalCount = result?.TotalCount ?? 0;
+        }
+        catch (ArtaFinApiException ex)
+        {
+            _error = ex.StatusCode == System.Net.HttpStatusCode.Forbidden
+                ? "مجوز مشاهده اسناد برای شما فعال نیست."
+                : "دریافت اسناد با خطا مواجه شد.";
+        }
+        catch (HttpRequestException) { _error = "ارتباط با سرویس مالی برقرار نشد."; }
+        finally { _loading = false; await InvokeAsync(StateHasChanged); }
+    }
+
+    public void Dispose() => AppState.Changed -= OnStateChanged;
+
+    private sealed record JournalEntryListResponse(int Page, int PageSize, int TotalCount, IReadOnlyList<JournalEntryItem> Items);
+    private sealed record JournalEntryItem(Guid Id, DateTimeOffset PostedAt, DateOnly AccountingDate,
+        string Description, Guid? ReversesJournalEntryId, int LineCount);
+}
