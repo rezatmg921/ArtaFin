@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using System.Text.Json;
 using ArtaFin.Web.Components;
 using ArtaFin.Web.Infrastructure;
 using ArtaFin.Web.State;
@@ -60,8 +59,7 @@ app.UseAuthorization();
 
 app.MapPost("/session/login", async (
     HttpContext context,
-    IHttpClientFactory clients,
-    IConfiguration configuration) =>
+    IHttpClientFactory clients) =>
 {
     if (!IsSameOrigin(context))
         return Results.BadRequest();
@@ -75,38 +73,58 @@ app.MapPost("/session/login", async (
     try
     {
         var client = clients.CreateClient("ArtaFin.Api");
-        using var response = await client.PostAsJsonAsync(
+        using var loginResponse = await client.PostAsJsonAsync(
             "/api/auth/login",
             new { Email = email, Password = password },
             context.RequestAborted);
 
-        if (!response.IsSuccessStatusCode)
+        if (!loginResponse.IsSuccessStatusCode)
             return Results.Redirect("/login?error=invalid");
 
-        var session = await response.Content.ReadFromJsonAsync<AuthenticationResponse>(
+        var session = await loginResponse.Content.ReadFromJsonAsync<AuthenticationResponse>(
             cancellationToken: context.RequestAborted);
 
         if (session is null || string.IsNullOrWhiteSpace(session.AccessToken) ||
             string.IsNullOrWhiteSpace(session.RefreshToken))
             return Results.Redirect("/login?error=invalid");
 
+        using var profileRequest = new HttpRequestMessage(HttpMethod.Get, "/api/auth/me");
+        profileRequest.Headers.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", session.AccessToken);
+        using var profileResponse = await client.SendAsync(profileRequest, context.RequestAborted);
+        if (!profileResponse.IsSuccessStatusCode)
+            return Results.Redirect("/login?error=invalid");
+
+        var profile = await profileResponse.Content.ReadFromJsonAsync<CurrentUserResponse>(
+            cancellationToken: context.RequestAborted);
+        if (profile is null || !Guid.TryParse(profile.UserId, out var userId))
+            return Results.Redirect("/login?error=invalid");
+
         var claims = new List<Claim>
         {
-            new("sub", email),
-            new(ClaimTypes.Name, email),
+            new("sub", userId.ToString()),
+            new(ClaimTypes.NameIdentifier, userId.ToString()),
+            new(ClaimTypes.Name, profile.Email ?? email),
+            new("email", profile.Email ?? email),
             new("arta:access_token", session.AccessToken),
             new("arta:refresh_token", session.RefreshToken)
         };
-        var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-        var principal = new ClaimsPrincipal(identity);
+        claims.AddRange((profile.Roles ?? [])
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(role => new Claim("role", role)));
+
+        var identity = new ClaimsIdentity(
+            claims,
+            CookieAuthenticationDefaults.AuthenticationScheme);
         await context.SignInAsync(
             CookieAuthenticationDefaults.AuthenticationScheme,
-            principal,
+            new ClaimsPrincipal(identity),
             new AuthenticationProperties
             {
                 IsPersistent = form["rememberMe"] == "true",
                 ExpiresUtc = session.ExpiresAtUtc
             });
+
         return Results.Redirect("/");
     }
     catch (HttpRequestException)
@@ -169,3 +187,8 @@ internal sealed record AuthenticationResponse(
     DateTimeOffset ExpiresAtUtc,
     string RefreshToken,
     DateTimeOffset RefreshTokenExpiresAtUtc);
+
+internal sealed record CurrentUserResponse(
+    string? UserId,
+    string? Email,
+    IReadOnlyList<string>? Roles);
