@@ -1,38 +1,101 @@
 using ArtaFin.Web.Infrastructure;
 using ArtaFin.Web.State;
+
 namespace ArtaFin.Web.Services.Security;
-/// <summary>Coordinates permission retrieval and authorization queries for the current circuit.</summary>
-public sealed class PermissionService(ArtaFinApiClient apiClient, PermissionState state, ILogger<PermissionService> logger) : IPermissionService
+
+/// <summary>
+/// Coordinates permission retrieval and authorization queries for the current circuit.
+/// </summary>
+public sealed class PermissionService(
+    ArtaFinApiClient apiClient,
+    PermissionState state,
+    ILogger<PermissionService> logger) : IPermissionService
 {
     private const string LoadErrorMessage = "دریافت مجوزهای کاربر انجام نشد.";
     private readonly SemaphoreSlim _loadLock = new(1, 1);
-    public event Action? Changed { add => state.Changed += value; remove => state.Changed -= value; }
+
+    public event Action? Changed
+    {
+        add => state.Changed += value;
+        remove => state.Changed -= value;
+    }
+
     public PermissionLoadStatus Status => state.Status;
     public string? ErrorMessage => state.ErrorMessage;
     public bool IsLoaded => Status == PermissionLoadStatus.Loaded;
-    public bool Has(string permissionCode) => IsLoaded && !string.IsNullOrWhiteSpace(permissionCode) && state.Contains(permissionCode);
-    public bool HasAny(IEnumerable<string> permissionCodes) { ArgumentNullException.ThrowIfNull(permissionCodes); return IsLoaded && state.ContainsAny(permissionCodes.Where(x => !string.IsNullOrWhiteSpace(x))); }
-    public bool HasAll(IEnumerable<string> permissionCodes) { ArgumentNullException.ThrowIfNull(permissionCodes); var codes = permissionCodes.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.Ordinal).ToArray(); return IsLoaded && state.ContainsAll(codes); }
-    public bool IsAuthorized(string? permission = null, IEnumerable<string>? anyOf = null, IEnumerable<string>? allOf = null)
+
+    public bool Has(string permissionCode) =>
+        IsLoaded &&
+        !string.IsNullOrWhiteSpace(permissionCode) &&
+        state.Contains(permissionCode);
+
+    public bool HasAny(IEnumerable<string> permissionCodes)
     {
-        var count = (permission is not null ? 1 : 0) + (anyOf is not null ? 1 : 0) + (allOf is not null ? 1 : 0);
-        if (count != 1) return false;
-        if (permission is not null) return Has(permission);
-        if (anyOf is not null) return HasAny(anyOf);
+        ArgumentNullException.ThrowIfNull(permissionCodes);
+
+        return IsLoaded && state.ContainsAny(
+            permissionCodes.Where(code => !string.IsNullOrWhiteSpace(code)));
+    }
+
+    public bool HasAll(IEnumerable<string> permissionCodes)
+    {
+        ArgumentNullException.ThrowIfNull(permissionCodes);
+
+        var codes = permissionCodes
+            .Where(code => !string.IsNullOrWhiteSpace(code))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
+        return IsLoaded && state.ContainsAll(codes);
+    }
+
+    public bool IsAuthorized(
+        string? permission = null,
+        IEnumerable<string>? anyOf = null,
+        IEnumerable<string>? allOf = null)
+    {
+        var expressionCount =
+            (permission is not null ? 1 : 0) +
+            (anyOf is not null ? 1 : 0) +
+            (allOf is not null ? 1 : 0);
+
+        if (expressionCount != 1)
+            return false;
+
+        if (permission is not null)
+            return Has(permission);
+
+        if (anyOf is not null)
+            return HasAny(anyOf);
+
         return allOf is not null && HasAll(allOf);
     }
-    public async Task LoadAsync(bool forceRefresh = false, CancellationToken cancellationToken = default)
+
+    public async Task LoadAsync(
+        bool forceRefresh = false,
+        CancellationToken cancellationToken = default)
     {
         await _loadLock.WaitAsync(cancellationToken);
+
         try
         {
-            if (!forceRefresh && Status is PermissionLoadStatus.Loaded or PermissionLoadStatus.Failed) return;
+            if (!forceRefresh &&
+                Status is PermissionLoadStatus.Loaded or PermissionLoadStatus.Failed)
+            {
+                return;
+            }
+
             var generation = state.Generation;
             state.SetLoading(generation);
+
             try
             {
-                var codes = await apiClient.GetAsync<IReadOnlyList<string>>("/api/auth/permissions", cancellationToken);
-                if (state.IsCurrent(generation)) state.SetLoaded(generation, codes ?? []);
+                var codes = await apiClient.GetAsync<IReadOnlyList<string>>(
+                    "/api/auth/permissions",
+                    cancellationToken);
+
+                if (state.IsCurrent(generation))
+                    state.SetLoaded(generation, codes ?? []);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -41,11 +104,18 @@ public sealed class PermissionService(ArtaFinApiClient apiClient, PermissionStat
             }
             catch (Exception exception)
             {
-                logger.LogWarning(exception, "Could not load current-user permissions. Permission state is marked as failed.");
+                logger.LogWarning(
+                    exception,
+                    "Could not load current-user permissions. Permission state is marked as failed.");
+
                 state.SetFailed(generation, LoadErrorMessage);
             }
         }
-        finally { _loadLock.Release(); }
+        finally
+        {
+            _loadLock.Release();
+        }
     }
+
     public void Invalidate() => state.Invalidate();
 }
