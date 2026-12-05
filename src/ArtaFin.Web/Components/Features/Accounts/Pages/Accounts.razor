@@ -1,7 +1,7 @@
 @page "/accounts"
 @attribute [Authorize]
 @implements IDisposable
-@inject ArtaFinApiClient Api
+@inject IAccountService AccountService
 @inject AppState AppState
 
 <PageTitle>کدینگ حساب‌ها | آرتافین</PageTitle>
@@ -11,8 +11,12 @@
         <MudText Typo="Typo.h4" Class="page-title">کدینگ حساب‌ها</MudText>
         <MudText Typo="Typo.body2" Color="Color.Secondary">فهرست حساب‌های دفتر مالی فعال</MudText>
     </div>
-    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" OnClick="LoadAsync" Disabled="_loading || AppState.SelectedFinancialBookId is null">بروزرسانی</MudButton>
+    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh"
+               OnClick="LoadAsync" Disabled="_loading || AppState.SelectedFinancialBookId is null">
+        بروزرسانی
+    </MudButton>
 </div>
+
 @if (AppState.SelectedFinancialBookId is null)
 {
     <MudAlert Severity="Severity.Info" Class="mt-4">برای مشاهده حساب‌ها ابتدا یک دفتر مالی ایجاد و انتخاب کنید.</MudAlert>
@@ -37,9 +41,16 @@ else
                 <MudTd DataLabel="عنوان">@context.Name</MudTd>
                 <MudTd DataLabel="نوع">@context.Type</MudTd>
                 <MudTd DataLabel="ماهیت">@context.NormalBalance</MudTd>
-                <MudTd DataLabel="وضعیت"><MudChip T="string" Size="Size.Small" Color="@(context.Status == "Active" ? Color.Success : Color.Default)">@((context.Status == "Active") ? "فعال" : "غیرفعال")</MudChip></MudTd>
+                <MudTd DataLabel="وضعیت">
+                    <MudChip T="string" Size="Size.Small"
+                             Color="@(context.Status == "Active" ? Color.Success : Color.Default)">
+                        @((context.Status == "Active") ? "فعال" : "غیرفعال")
+                    </MudChip>
+                </MudTd>
             </RowTemplate>
-            <NoRecordsContent><MudText Class="pa-4" Color="Color.Secondary">حسابی برای نمایش وجود ندارد.</MudText></NoRecordsContent>
+            <NoRecordsContent>
+                <MudText Class="pa-4" Color="Color.Secondary">حسابی برای نمایش وجود ندارد.</MudText>
+            </NoRecordsContent>
         </MudTable>
         <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-3">تعداد کل: @_totalCount</MudText>
     </MudPaper>
@@ -51,32 +62,56 @@ else
     private int _totalCount;
     private bool _loading;
     private string? _error;
+    private CancellationTokenSource? _loadCts;
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
         AppState.Changed += OnStateChanged;
-        _ = LoadAsync();
+        await LoadAsync();
     }
 
-    private void OnStateChanged() => _ = InvokeAsync(async () => { StateHasChanged(); await LoadAsync(); });
+    private void OnStateChanged() =>
+        _ = InvokeAsync(async () =>
+        {
+            StateHasChanged();
+            await LoadAsync();
+        });
 
     private async Task HandleSearchKeyDown(KeyboardEventArgs args)
     {
-        if (args.Key == "Enter") await LoadAsync();
+        if (args.Key == "Enter")
+            await LoadAsync();
     }
 
     private async Task LoadAsync()
     {
-        if (AppState.SelectedFinancialBookId is not Guid bookId) return;
+        _loadCts?.Cancel();
+        _loadCts?.Dispose();
+        _loadCts = new CancellationTokenSource();
+        var cancellationToken = _loadCts.Token;
+
+        if (AppState.SelectedFinancialBookId is not Guid bookId)
+        {
+            _items = [];
+            _totalCount = 0;
+            _error = null;
+            _loading = false;
+            return;
+        }
+
         _loading = true;
         _error = null;
+
         try
         {
-            var query = $"?page=1&pageSize=50&search={Uri.EscapeDataString(_search.Trim())}";
-            var result = await Api.GetAsync<AccountListResponse>(
-                $"/api/financial-books/{bookId}/accounts{query}");
-            _items = result?.Items ?? [];
-            _totalCount = result?.TotalCount ?? 0;
+            var result = await AccountService.ListAsync(
+                bookId, _search, page: 1, pageSize: 50, cancellationToken);
+            _items = result.Items;
+            _totalCount = result.TotalCount;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // A newer request or component disposal superseded this request.
         }
         catch (ArtaFinApiException ex)
         {
@@ -84,13 +119,24 @@ else
                 ? "مجوز مشاهده حساب‌ها برای شما فعال نیست."
                 : "دریافت فهرست حساب‌ها با خطا مواجه شد.";
         }
-        catch (HttpRequestException) { _error = "ارتباط با سرویس مالی برقرار نشد."; }
-        finally { _loading = false; await InvokeAsync(StateHasChanged); }
+        catch (HttpRequestException)
+        {
+            _error = "ارتباط با سرویس مالی برقرار نشد.";
+        }
+        finally
+        {
+            if (!cancellationToken.IsCancellationRequested)
+            {
+                _loading = false;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
     }
 
-    public void Dispose() => AppState.Changed -= OnStateChanged;
-
-    private sealed record AccountListResponse(int Page, int PageSize, int TotalCount, IReadOnlyList<AccountItem> Items);
-    private sealed record AccountItem(Guid Id, string Code, string Name, string Type, string NormalBalance,
-        string BalancePolicy, string Status, DateTimeOffset CreatedAt, DateTimeOffset? DeactivatedAt);
+    public void Dispose()
+    {
+        AppState.Changed -= OnStateChanged;
+        _loadCts?.Cancel();
+        _loadCts?.Dispose();
+    }
 }

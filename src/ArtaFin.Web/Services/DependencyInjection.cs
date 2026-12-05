@@ -1,3 +1,4 @@
+using ArtaFin.Web.Components.Features.Accounts.Services;
 using ArtaFin.Web.Infrastructure;
 using ArtaFin.Web.State;
 
@@ -39,6 +40,8 @@ public static class DependencyInjection
             client.BaseAddress = apiBaseAddress;
             client.Timeout = TimeSpan.FromSeconds(30);
         });
+
+        services.AddScoped<IAccountService, AccountService>();
 
         return services;
     }
