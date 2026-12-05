@@ -33,7 +33,7 @@ Before multi-instance deployment:
 
 ## Authorization
 
-The UI never treats hidden buttons, route metadata, or JWT role claims as authorization. The API remains authoritative for database-backed system permissions and financial-book membership. Role-management screens retrieve the permission catalog from `GET /api/admin/permissions`; the UI does not invent permission codes. User role assignment and status changes use the existing management endpoints. Backend checks, including the last-active-administrator invariant, remain mandatory.
+The UI never treats hidden buttons, route metadata, or JWT role claims as authorization. The API remains authoritative for database-backed system permissions and financial-book membership. The UI loads the authenticated user's effective permission codes from `GET /api/auth/permissions` and uses them only to tailor navigation and available actions. Role-management screens retrieve the permission catalog from `GET /api/admin/permissions`; the UI does not invent permission codes. User role assignment and status changes use the existing management endpoints. Backend checks, including the last-active-administrator invariant, remain mandatory.
 
 System roles (for example Administrator/User) are not the same as financial-book membership roles. A system permission does not grant access to every book.
 
