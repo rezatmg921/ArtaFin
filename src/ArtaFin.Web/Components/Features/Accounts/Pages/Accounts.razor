@@ -5,6 +5,7 @@
 @inject AppState AppState
 
 <PageTitle>کدینگ حساب‌ها | آرتافین</PageTitle>
+<PermissionView Permission="Accounts.Read">
 <div class="page-heading">
     <div>
         <MudText Typo="Typo.overline" Color="Color.Secondary">حسابداری</MudText>
@@ -55,6 +56,9 @@ else
         <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-3">تعداد کل: @_totalCount</MudText>
     </MudPaper>
 }
+
+
+</PermissionView>
 
 @code {
     private IReadOnlyList<AccountItem> _items = [];

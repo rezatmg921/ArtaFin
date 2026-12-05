@@ -5,6 +5,7 @@
 @inject AppState AppState
 
 <PageTitle>تراز آزمایشی | آرتافین</PageTitle>
+<PermissionView Permission="Reports.Read">
 <div class="page-heading">
     <div>
         <MudText Typo="Typo.overline" Color="Color.Secondary">گزارش‌ها</MudText>
@@ -40,6 +41,9 @@ else
         <MudProgressLinear Indeterminate="_loading" Class="mt-3" />
     </MudPaper>
 }
+
+
+</PermissionView>
 
 @code {
     private TrialBalanceResponse? _report;

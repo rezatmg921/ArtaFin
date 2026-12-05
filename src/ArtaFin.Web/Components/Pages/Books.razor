@@ -29,10 +29,11 @@
                 </MudSelect>
                 <MudTextField T="string" @bind-Value="_timeZone" Label="شناسه منطقه زمانی" HelperText="مثال: Asia/Tehran یا UTC"
                               Variant="Variant.Outlined" Class="mt-3" />
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateBookAsync"
-                           Disabled="_busy" StartIcon="@Icons.Material.Filled.Add" Class="mt-4">
+                <AuthorizedButton Permission="FinancialBooks.Create" Disabled="_busy"
+                                  StartIcon="@Icons.Material.Filled.Add" Class="mt-4"
+                                  OnClick="CreateBookAsync">
                     @(_busy ? "در حال ایجاد..." : "ایجاد دفتر مالی")
-                </MudButton>
+                </AuthorizedButton>
             </MudForm>
             @if (_error is not null)
             {

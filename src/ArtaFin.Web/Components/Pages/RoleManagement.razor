@@ -20,7 +20,7 @@
             <MudText Typo="Typo.h6">ایجاد نقش سفارشی</MudText>
             <MudTextField T="string" @bind-Value="_newRoleName" Label="نام نقش" Variant="Variant.Outlined" Class="mt-3" />
             <MudTextField T="string" @bind-Value="_newRoleDescription" Label="توضیحات" Variant="Variant.Outlined" Lines="3" Class="mt-3" />
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateRoleAsync" Disabled="@(_busy || !Permissions.Has("Roles.Manage"))" Class="mt-3">ایجاد نقش</MudButton>
+            <AuthorizedButton Permission="Roles.Manage" Disabled="_busy" OnClick="CreateRoleAsync" Class="mt-3">ایجاد نقش</AuthorizedButton>
         </MudPaper>
         <MudPaper Class="content-card mt-3" Elevation="0">
             <MudText Typo="Typo.h6">نقش‌ها</MudText>
@@ -70,8 +70,8 @@
                     }
                 </MudSelect>
                 <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2">@_selectedPermissions.Count مجوز انتخاب شده</MudText>
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SavePermissionsAsync"
-                           Disabled="@(IsBuiltIn(_selectedRole) || _busy || !Permissions.Has("Roles.Manage"))" Class="mt-4">ذخیره مجوزهای نقش</MudButton>
+                <AuthorizedButton Permission="Roles.Manage" Disabled="@(IsBuiltIn(_selectedRole) || _busy)"
+                                   OnClick="SavePermissionsAsync" Class="mt-4">ذخیره مجوزهای نقش</AuthorizedButton>
                 @if (IsBuiltIn(_selectedRole))
                 {
                     <MudAlert Severity="Severity.Info" Dense="true" Class="mt-3">تغییر نقش‌های Administrator و User طبق سیاست امنیتی Backend مجاز نیست.</MudAlert>

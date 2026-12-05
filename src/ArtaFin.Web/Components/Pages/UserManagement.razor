@@ -33,10 +33,11 @@
                     @(_selectedUser.IsActive ? "فعال" : "غیرفعال")
                 </MudChip>
                 <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2">نقش‌های فعلی: @string.Join("، ", _selectedUser.RoleNames)</MudText>
-                <MudButton Variant="Variant.Outlined" Color="@(_selectedUser.IsActive ? Color.Warning : Color.Success)"
-                           OnClick="ToggleStatusAsync" Disabled="@(_busy || !Permissions.Has("Users.Manage"))" Class="mt-3">
+                <AuthorizedButton Permission="Users.Manage" Variant="Variant.Outlined"
+                                  Color="@(_selectedUser.IsActive ? Color.Warning : Color.Success)"
+                                  OnClick="ToggleStatusAsync" Disabled="_busy" Class="mt-3">
                     @(_selectedUser.IsActive ? "غیرفعال‌سازی حساب" : "فعال‌سازی حساب")
-                </MudButton>
+                </AuthorizedButton>
             }
         </MudPaper>
     </MudItem>
@@ -51,14 +52,14 @@
             {
                 <MudText Typo="Typo.body2" Color="Color.Secondary" Class="my-2">مجوزهای مؤثر کاربر از نقش‌های تخصیص‌یافته محاسبه می‌شوند و تغییرات در ارزیابی بعدی مجوز API اعمال می‌شود.</MudText>
                 <MudSelect T="Guid" Label="نقش‌های کاربر" Variant="Variant.Outlined" MultiSelection="true"
-                           @bind-SelectedValues="_selectedRoleIds" Disabled="@(_busy || !Permissions.Has("Users.Manage"))">
+                           @bind-SelectedValues="_selectedRoleIds" Disabled="_busy">
                     @foreach (var role in _roles)
                     {
                         <MudSelectItem T="Guid" Value="@role.Id">@role.Name</MudSelectItem>
                     }
                 </MudSelect>
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveRolesAsync"
-                           Disabled="@(_busy || !Permissions.Has("Users.Manage"))" Class="mt-4">ذخیره نقش‌های کاربر</MudButton>
+                <AuthorizedButton Permission="Users.Manage" Disabled="_busy"
+                                   OnClick="SaveRolesAsync" Class="mt-4">ذخیره نقش‌های کاربر</AuthorizedButton>
             }
         </MudPaper>
     </MudItem>

@@ -32,7 +32,21 @@ public sealed class PermissionState(
     public string? ErrorMessage { get; private set; }
 
     public bool Has(string permissionCode) =>
-        IsLoaded && _codes.Contains(permissionCode);
+        IsLoaded && !string.IsNullOrWhiteSpace(permissionCode) && _codes.Contains(permissionCode);
+
+    public bool HasAny(IEnumerable<string> permissionCodes)
+    {
+        ArgumentNullException.ThrowIfNull(permissionCodes);
+        return IsLoaded && permissionCodes.Any(code =>
+            !string.IsNullOrWhiteSpace(code) && _codes.Contains(code));
+    }
+
+    public bool HasAll(IEnumerable<string> permissionCodes)
+    {
+        ArgumentNullException.ThrowIfNull(permissionCodes);
+        var codes = permissionCodes.Where(code => !string.IsNullOrWhiteSpace(code)).ToArray();
+        return IsLoaded && codes.Length > 0 && codes.All(_codes.Contains);
+    }
 
     /// <summary>
     /// Loads permissions once per circuit. Concurrent callers are serialized;

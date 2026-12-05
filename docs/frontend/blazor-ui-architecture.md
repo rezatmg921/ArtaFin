@@ -249,3 +249,10 @@ dotnet run --project src/ArtaFin.Web
 ```
 
 If the API URL differs, set Api:BaseUrl using User Secrets for the Web project. The default local API URL is configured in appsettings.json.
+
+
+### Permission UI components
+
+The shared `PermissionView` accepts exactly one authorization expression: a single `Permission`, `AnyOf`, or `AllOf` collection. It renders protected content only after the circuit permission state is successfully loaded. Its default page behavior displays loading, failure, and access-denied feedback; navigation uses `HideWhenUnavailable` and `HideWhenUnauthorized` to avoid placeholder messages in the menu.
+
+Use `AuthorizedButton` for actions that require one permission. It hides the action by default when permission is absent or not loaded; set `HideWhenUnauthorized=false` only when a disabled affordance is intentionally preferred. These components are presentation controls only: API endpoints must continue enforcing authorization for every request.
