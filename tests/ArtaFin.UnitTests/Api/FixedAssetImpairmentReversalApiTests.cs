@@ -80,6 +80,23 @@ public sealed class FixedAssetImpairmentReversalApiTests
     }
 
     [Fact]
+    public async Task ReverseImpairment_WithInvalidAccountingDate_ReturnsBadRequest()
+    {
+        var ownerId = Guid.NewGuid();
+        var bookId = Guid.NewGuid();
+        var assetId = Guid.NewGuid();
+        using var factory = new ApiFactory(Guid.NewGuid());
+        using var client = CreateAuthenticatedClient(factory, ownerId);
+
+        using var response = await client.PostAsJsonAsync(
+            $"/api/financial-books/{bookId}/fixed-assets/{assetId}/impairment-reversal",
+            new { recoverableAmount = 70m, accountingDate = "not-a-date" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Null(factory.Handler.LastCommand);
+    }
+
+    [Fact]
     public async Task ReverseImpairment_WithZeroRecoverableAmount_ReturnsJournalReference()
     {
         var ownerId = Guid.NewGuid();
