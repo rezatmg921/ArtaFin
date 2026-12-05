@@ -126,6 +126,24 @@ public sealed class ReverseFixedAssetImpairmentCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_WhenCarryingAmountChangesBeforeCommit_RejectsStaleReversal()
+    {
+        var fixture = new Fixture();
+        fixture.DepreciationRepository.ThroughDateAmounts.Enqueue(20m);
+        fixture.DepreciationRepository.ThroughDateAmounts.Enqueue(25m);
+
+        await Assert.ThrowsAsync<DomainException>(() => fixture.CreateHandler().Handle(
+            new ReverseFixedAssetImpairmentCommand(BookId, AssetId, 70m, AccountingDate),
+            CancellationToken.None));
+
+        Assert.Null(fixture.JournalRepository.AddedEntry);
+        Assert.Null(fixture.AssetRepository.AddedEvent);
+        Assert.Equal(1, fixture.UnitOfWork.TransactionCalls);
+        Assert.Equal(1, fixture.UnitOfWork.PeriodLockCalls);
+        Assert.Equal(0, fixture.UnitOfWork.SaveChangesCalls);
+    }
+
+    [Fact]
     public async Task Handle_WhenNoRecognizedImpairmentRemains_RejectsReversal()
     {
         var fixture = new Fixture();
@@ -342,12 +360,15 @@ public sealed class ReverseFixedAssetImpairmentCommandHandlerTests
     {
         public decimal TotalAmount { get; set; } = 20m;
         public decimal? ThroughDateTotalOverride { get; set; }
+        public Queue<decimal> ThroughDateAmounts { get; } = new();
         public Task<FixedAssetDepreciationRun?> GetByPeriodAsync(Guid financialBookId, Guid fixedAssetId, DateOnly periodStart, CancellationToken cancellationToken) =>
             Task.FromResult<FixedAssetDepreciationRun?>(null);
         public Task<decimal> GetTotalPostedAmountAsync(Guid financialBookId, Guid fixedAssetId, CancellationToken cancellationToken) =>
             Task.FromResult(TotalAmount);
         public Task<decimal> GetTotalPostedAmountThroughDateAsync(Guid financialBookId, Guid fixedAssetId, DateOnly throughDate, CancellationToken cancellationToken) =>
-            Task.FromResult(ThroughDateTotalOverride ?? 20m);
+            Task.FromResult(ThroughDateAmounts.Count > 0
+                ? ThroughDateAmounts.Dequeue()
+                : ThroughDateTotalOverride ?? 20m);
         public Task AddAsync(FixedAssetDepreciationRun run, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
