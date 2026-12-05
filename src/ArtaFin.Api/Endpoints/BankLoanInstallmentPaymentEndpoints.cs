@@ -191,5 +191,7 @@ internal static class BankLoanInstallmentPaymentEndpoints
         Guid? InterestExpenseAccountId, Guid JournalEntryId,
         decimal PrincipalAmount, decimal InterestAmount, decimal Amount,
         string Currency, DateOnly PaymentDate, string Description,
-        string? Reference, Guid CreatedBy, DateTimeOffset CreatedAt);
+        string? Reference, Guid CreatedBy, DateTimeOffset CreatedAt,
+        bool IsReversed, DateTimeOffset? ReversedAt, Guid? ReversedBy,
+        Guid? ReversalJournalEntryId, string? ReversalReason);
 }

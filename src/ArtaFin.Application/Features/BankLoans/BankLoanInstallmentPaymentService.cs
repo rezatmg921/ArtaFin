@@ -337,5 +337,5 @@ public sealed class BankLoanInstallmentPaymentService(
         return book;
     }
 }
-public sealed class BankLoanInstallmentPaymentNotFoundException : Exception;
-public sealed class BankLoanInstallmentPaymentAlreadyReversedException : Exception;
+public sealed class BankLoanInstallmentPaymentNotFoundException : Exception { }
+public sealed class BankLoanInstallmentPaymentAlreadyReversedException : Exception { }
