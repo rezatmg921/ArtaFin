@@ -96,6 +96,23 @@ public sealed class FixedAssetImpairmentReadApiTests
     }
 
     [Fact]
+    public async Task ListImpairmentEvents_WhenNoImpairmentEvents_ReturnsEmptyArray()
+    {
+        var bookId = Guid.NewGuid();
+        var asset = CreateAsset(bookId);
+        using var factory = new ApiFactory(asset, []);
+        using var client = factory.CreateAuthenticatedClient();
+
+        using var response = await client.GetAsync(
+            $"/api/financial-books/{bookId}/fixed-assets/{asset.Id}/impairment-events");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var payload = await response.Content.ReadFromJsonAsync<ImpairmentEventResponse[]>();
+        Assert.NotNull(payload);
+        Assert.Empty(payload);
+    }
+
+    [Fact]
     public async Task ListImpairmentEvents_WhenAssetDoesNotExist_ReturnsNotFound()
     {
         var bookId = Guid.NewGuid();
