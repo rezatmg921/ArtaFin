@@ -100,6 +100,28 @@ public sealed class BankLoanPaymentScheduleServiceTests
     }
 
     [Fact]
+    public async Task GetByContractAsync_WhenActiveViewerReadsSchedule_ReturnsScheduleHistory()
+    {
+        var ownerId = Guid.NewGuid();
+        var viewerId = Guid.NewGuid();
+        var book = CreateBook(ownerId);
+        var contract = CreateContract(book.Id);
+        var schedule = BankLoanPaymentSchedule.Create(
+            Guid.NewGuid(), contract, 1, null, ownerId, Now, DueDates());
+        var schedules = new FakeScheduleRepository(schedule);
+        var member = FinancialBookMember.Grant(
+            Guid.NewGuid(), book.Id, viewerId, FinancialBookRole.Viewer, Now.AddDays(-1));
+        var service = CreateService(
+            viewerId, book, contract, schedules, new FakeUnitOfWork(), member);
+
+        var result = await service.GetByContractAsync(
+            book.Id, contract.Id, CancellationToken.None);
+
+        Assert.Single(result);
+        Assert.Equal(schedule.Id, result[0].Id);
+    }
+
+    [Fact]
     public async Task CreateAsync_WhenCallerCannotManageBook_RejectsBeforeOpeningTransaction()
     {
         var book = CreateBook(Guid.NewGuid());
@@ -120,8 +142,9 @@ public sealed class BankLoanPaymentScheduleServiceTests
         FinancialBook book,
         BankLoanContract contract,
         FakeScheduleRepository schedules,
-        FakeUnitOfWork unitOfWork) =>
-        new(new FakeCurrentUser(userId), new FakeFinancialBookRepository(book),
+        FakeUnitOfWork unitOfWork,
+        FinancialBookMember? member = null) =>
+        new(new FakeCurrentUser(userId), new FakeFinancialBookRepository(book, member),
             new FakeContractRepository(contract), schedules, unitOfWork, new FixedTimeProvider(Now));
 
     private static FinancialBook CreateBook(Guid ownerId) =>
@@ -141,13 +164,18 @@ public sealed class BankLoanPaymentScheduleServiceTests
         public Guid UserId { get; } = userId;
     }
 
-    private sealed class FakeFinancialBookRepository(FinancialBook book) : IFinancialBookRepository
+    private sealed class FakeFinancialBookRepository(
+        FinancialBook book,
+        FinancialBookMember? member = null) : IFinancialBookRepository
     {
         public Task<FinancialBook?> GetByIdAsync(Guid financialBookId, CancellationToken cancellationToken) =>
             Task.FromResult<FinancialBook?>(book.Id == financialBookId ? book : null);
 
         public Task<FinancialBookMember?> GetMemberAsync(Guid financialBookId, Guid userId, CancellationToken cancellationToken) =>
-            Task.FromResult<FinancialBookMember?>(null);
+            Task.FromResult<FinancialBookMember?>(
+                member is not null && member.FinancialBookId == financialBookId && member.UserId == userId
+                    ? member
+                    : null);
 
         public Task<FinancialBookMember?> GetMemberByIdAsync(Guid financialBookId, Guid membershipId, CancellationToken cancellationToken) =>
             Task.FromResult<FinancialBookMember?>(null);
