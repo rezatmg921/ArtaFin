@@ -1,0 +1,96 @@
+@page "/accounts"
+@attribute [Authorize]
+@implements IDisposable
+@inject ArtaFinApiClient Api
+@inject AppState AppState
+
+<PageTitle>کدینگ حساب‌ها | آرتافین</PageTitle>
+<div class="page-heading">
+    <div>
+        <MudText Typo="Typo.overline" Color="Color.Secondary">حسابداری</MudText>
+        <MudText Typo="Typo.h4" Class="page-title">کدینگ حساب‌ها</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">فهرست حساب‌های دفتر مالی فعال</MudText>
+    </div>
+    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" OnClick="LoadAsync" Disabled="_loading || AppState.SelectedFinancialBookId is null">بروزرسانی</MudButton>
+</div>
+@if (AppState.SelectedFinancialBookId is null)
+{
+    <MudAlert Severity="Severity.Info" Class="mt-4">برای مشاهده حساب‌ها ابتدا یک دفتر مالی ایجاد و انتخاب کنید.</MudAlert>
+}
+else
+{
+    <MudPaper Class="content-card mt-4" Elevation="0">
+        <MudTextField T="string" @bind-Value="_search" Label="جستجو بر اساس کد یا نام حساب"
+                      Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true"
+                      Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Filled.Search"
+                      OnKeyDown="HandleSearchKeyDown" />
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="my-3">@_error</MudAlert>
+        }
+        <MudTable Items="_items" Dense="true" Hover="true" Loading="_loading" Class="mt-3">
+            <HeaderContent>
+                <MudTh>کد حساب</MudTh><MudTh>عنوان حساب</MudTh><MudTh>نوع</MudTh><MudTh>ماهیت</MudTh><MudTh>وضعیت</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="کد">@context.Code</MudTd>
+                <MudTd DataLabel="عنوان">@context.Name</MudTd>
+                <MudTd DataLabel="نوع">@context.Type</MudTd>
+                <MudTd DataLabel="ماهیت">@context.NormalBalance</MudTd>
+                <MudTd DataLabel="وضعیت"><MudChip T="string" Size="Size.Small" Color="@(context.Status == "Active" ? Color.Success : Color.Default)">@((context.Status == "Active") ? "فعال" : "غیرفعال")</MudChip></MudTd>
+            </RowTemplate>
+            <NoRecordsContent><MudText Class="pa-4" Color="Color.Secondary">حسابی برای نمایش وجود ندارد.</MudText></NoRecordsContent>
+        </MudTable>
+        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-3">تعداد کل: @_totalCount</MudText>
+    </MudPaper>
+}
+
+@code {
+    private IReadOnlyList<AccountItem> _items = [];
+    private string _search = string.Empty;
+    private int _totalCount;
+    private bool _loading;
+    private string? _error;
+
+    protected override void OnInitialized()
+    {
+        AppState.Changed += OnStateChanged;
+        _ = LoadAsync();
+    }
+
+    private void OnStateChanged() => _ = InvokeAsync(async () => { StateHasChanged(); await LoadAsync(); });
+
+    private async Task HandleSearchKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter") await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (AppState.SelectedFinancialBookId is not Guid bookId) return;
+        _loading = true;
+        _error = null;
+        try
+        {
+            var query = $"?page=1&pageSize=50&search={Uri.EscapeDataString(_search.Trim())}";
+            var result = await Api.GetAsync<AccountListResponse>(
+                $"/api/financial-books/{bookId}/accounts{query}");
+            _items = result?.Items ?? [];
+            _totalCount = result?.TotalCount ?? 0;
+        }
+        catch (ArtaFinApiException ex)
+        {
+            _error = ex.StatusCode == System.Net.HttpStatusCode.Forbidden
+                ? "مجوز مشاهده حساب‌ها برای شما فعال نیست."
+                : "دریافت فهرست حساب‌ها با خطا مواجه شد.";
+        }
+        catch (HttpRequestException) { _error = "ارتباط با سرویس مالی برقرار نشد."; }
+        finally { _loading = false; await InvokeAsync(StateHasChanged); }
+    }
+
+    public void Dispose() => AppState.Changed -= OnStateChanged;
+
+    private sealed record AccountListResponse(int Page, int PageSize, int TotalCount, IReadOnlyList<AccountItem> Items);
+    private sealed record AccountItem(Guid Id, string Code, string Name, string Type, string NormalBalance,
+        string BalancePolicy, string Status, DateTimeOffset CreatedAt, DateTimeOffset? DeactivatedAt);
+}
