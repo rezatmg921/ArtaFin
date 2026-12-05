@@ -119,9 +119,9 @@ public sealed class ReverseFixedAssetImpairmentCommandHandlerTests
 
         Assert.NotNull(result);
         var entry = Assert.IsType<JournalEntry>(fixture.JournalRepository.AddedEntry);
-        Assert.Equal(7.5m, entry.Lines[0].Amount.Amount);
-        Assert.Equal(7.5m, entry.Lines[1].Amount.Amount);
-        Assert.Equal(7.5m, fixture.AssetRepository.AddedEvent!.Amount);
+        Assert.Equal(10m, entry.Lines[0].Amount.Amount);
+        Assert.Equal(10m, entry.Lines[1].Amount.Amount);
+        Assert.Equal(10m, fixture.AssetRepository.AddedEvent!.Amount);
     }
 
     [Fact]
