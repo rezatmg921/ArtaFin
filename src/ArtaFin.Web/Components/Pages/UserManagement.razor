@@ -2,6 +2,7 @@
 @attribute [Authorize]
 @inject ArtaFinApiClient Api
 @inject ISnackbar Snackbar
+@inject PermissionState Permissions
 
 <PageTitle>مدیریت کاربران | آرتافین</PageTitle>
 <div class="page-heading">
@@ -33,7 +34,7 @@
                 </MudChip>
                 <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2">نقش‌های فعلی: @string.Join("، ", _selectedUser.RoleNames)</MudText>
                 <MudButton Variant="Variant.Outlined" Color="@(_selectedUser.IsActive ? Color.Warning : Color.Success)"
-                           OnClick="ToggleStatusAsync" Disabled="_busy" Class="mt-3">
+                           OnClick="ToggleStatusAsync" Disabled="@(_busy || !Permissions.Has("Users.Manage"))" Class="mt-3">
                     @(_selectedUser.IsActive ? "غیرفعال‌سازی حساب" : "فعال‌سازی حساب")
                 </MudButton>
             }
@@ -57,7 +58,7 @@
                     }
                 </MudSelect>
                 <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveRolesAsync"
-                           Disabled="_busy" Class="mt-4">ذخیره نقش‌های کاربر</MudButton>
+                           Disabled="@(_busy || !Permissions.Has("Users.Manage"))" Class="mt-4">ذخیره نقش‌های کاربر</MudButton>
             }
         </MudPaper>
     </MudItem>
