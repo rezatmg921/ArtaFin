@@ -28,7 +28,7 @@ public sealed class BankLoanPaymentScheduleServiceTests
         Assert.Equal(contract.Id, result.BankLoanContractId);
         Assert.Equal(2, result.Installments.Count);
         Assert.Equal(1, result.Installments[0].InstallmentNumber);
-        Assert.Equal(1, schedules.Schedules.Count);
+        Assert.Single(schedules.Schedules);
         Assert.Equal(1, schedules.SaveChangesCalls);
         Assert.Equal(1, unitOfWork.TransactionCalls);
     }
