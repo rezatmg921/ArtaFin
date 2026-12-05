@@ -92,7 +92,7 @@ internal static class BankLoanInstallmentPaymentEndpoints
         if (string.IsNullOrWhiteSpace(request.Description))
             errors["description"] = ["Payment description is required."];
         else if (request.Description.Trim().Length > BankLoanInstallmentPayment.MaxDescriptionLength)
-            errors["description"] = [$"Description cannot exceed {BankLoanInstallmentPayment.MaxDescriptionLength} characters."];
+            errors["description"] = [$"Description cannot exceed {BankLoanInstallmentPayment.MaxReversalReasonLength} characters."];
         if (request.Reference?.Trim().Length > BankLoanInstallmentPayment.MaxReferenceLength)
             errors["reference"] = [$"Reference cannot exceed {BankLoanInstallmentPayment.MaxReferenceLength} characters."];
         if (request.InterestAmount > 0m &&
@@ -135,7 +135,7 @@ internal static class BankLoanInstallmentPaymentEndpoints
             errors["paymentId"] = ["Bank-loan installment payment is required."];
         if (string.IsNullOrWhiteSpace(request.Reason))
             errors["reason"] = ["A reversal reason is required."];
-        else if (request.Reason.Trim().Length > BankLoanInstallmentPayment.MaxDescriptionLength)
+        else if (request.Reason.Trim().Length > BankLoanInstallmentPayment.MaxReversalReasonLength)
             errors["reason"] = [$"Reversal reason cannot exceed {BankLoanInstallmentPayment.MaxDescriptionLength} characters."];
 
         if (errors.Count > 0)

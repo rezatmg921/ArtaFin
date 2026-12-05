@@ -11,6 +11,7 @@ namespace ArtaFin.Domain.Finance;
 public sealed class BankLoanInstallmentPayment : AggregateRoot
 {
     public const int MaxDescriptionLength = 500;
+    public const int MaxReversalReasonLength = 450;
     public const int MaxReferenceLength = 100;
 
     public Guid FinancialBookId { get; private set; }

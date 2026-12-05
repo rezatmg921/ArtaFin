@@ -213,9 +213,9 @@ public sealed class BankLoanInstallmentPaymentService(
         if (string.IsNullOrWhiteSpace(reason))
             throw new ArgumentException("A reversal reason is required.", nameof(reason));
         var normalizedReason = reason.Trim();
-        if (normalizedReason.Length > BankLoanInstallmentPayment.MaxDescriptionLength)
+        if (normalizedReason.Length > BankLoanInstallmentPayment.MaxReversalReasonLength)
             throw new ArgumentException(
-                $"Reversal reason cannot exceed {BankLoanInstallmentPayment.MaxDescriptionLength} characters.",
+                $"Reversal reason cannot exceed {BankLoanInstallmentPayment.MaxReversalReasonLength} characters.",
                 nameof(reason));
         if (string.IsNullOrWhiteSpace(idempotencyKey))
             throw new ArgumentException("Idempotency-Key is required.", nameof(idempotencyKey));

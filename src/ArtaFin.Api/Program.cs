@@ -91,7 +91,7 @@ builder.Services.AddOpenApi(options =>
 
         var supportsIdempotencyKey =
             context.Description.HttpMethod == "POST" &&
-            endpointName is "CreateExpense" or "CreateIncome" or "CreateTransfer" or "CreateFinancialObligationPayment" or "ReverseFinancialObligationPayment" or "CreateBankLoanInstallmentPayment";
+            endpointName is "CreateExpense" or "CreateIncome" or "CreateTransfer" or "CreateFinancialObligationPayment" or "ReverseFinancialObligationPayment" or "CreateBankLoanInstallmentPayment" or "ReverseBankLoanInstallmentPayment";
 
         if (supportsIdempotencyKey)
         {
@@ -100,7 +100,7 @@ builder.Services.AddOpenApi(options =>
             {
                 Name = "Idempotency-Key",
                 In = ParameterLocation.Header,
-                Required = endpointName is "CreateFinancialObligationPayment" or "ReverseFinancialObligationPayment" or "CreateBankLoanInstallmentPayment",
+                Required = endpointName is "CreateFinancialObligationPayment" or "ReverseFinancialObligationPayment" or "CreateBankLoanInstallmentPayment" or "ReverseBankLoanInstallmentPayment",
                 Description = endpointName is "CreateFinancialObligationPayment" or "ReverseFinancialObligationPayment" or "CreateBankLoanInstallmentPayment"
                     ? "Required key used to safely retry this payment operation. Reusing the same key with the same request returns the original result; using it with different request data returns 409 Conflict."
                     : "Optional key used to safely retry this financial operation. Reusing the same key with the same request returns the original result; using it with different request data returns 409 Conflict.",
