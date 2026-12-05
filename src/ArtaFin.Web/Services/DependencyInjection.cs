@@ -11,12 +11,13 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddArtaFinWebServices(
         this IServiceCollection services,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        IHostEnvironment environment)
     {
         var configuredBaseUrl = configuration["Api:BaseUrl"];
         if (!Uri.TryCreate(configuredBaseUrl, UriKind.Absolute, out var apiBaseAddress) ||
             (apiBaseAddress.Scheme != Uri.UriSchemeHttps &&
-             !string.Equals(configuration["ASPNETCORE_ENVIRONMENT"], "Development", StringComparison.OrdinalIgnoreCase)))
+             !(environment.IsDevelopment() && apiBaseAddress.Scheme == Uri.UriSchemeHttp)))
         {
             throw new InvalidOperationException(
                 "Api:BaseUrl must be an absolute HTTPS URL outside Development.");
