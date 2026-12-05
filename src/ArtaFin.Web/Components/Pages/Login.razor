@@ -1,0 +1,49 @@
+@page "/login"
+@attribute [AllowAnonymous]
+@layout LoginLayout
+@inject NavigationManager Navigation
+
+<PageTitle>ورود | آرتافین</PageTitle>
+<div class="login-shell">
+    <MudPaper Class="login-card" Elevation="4">
+        <div class="login-brand">
+            <MudAvatar Color="Color.Primary" Size="Size.Large"><MudIcon Icon="@Icons.Material.Filled.AccountBalanceWallet" /></MudAvatar>
+            <MudText Typo="Typo.h4" Class="mt-3">آرتافین</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary">مدیریت هوشمند امور مالی و حسابداری</MudText>
+        </div>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Dense="true" Class="my-4">@_error</MudAlert>
+        }
+        <form method="post" action="/session/login" class="login-form">
+            <MudTextField T="string" Label="ایمیل" Variant="Variant.Outlined" Margin="Margin.Dense"
+                          InputType="InputType.Email" Required="true" RequiredError="ایمیل الزامی است."
+                          Name="email" autocomplete="username" />
+            <MudTextField T="string" Label="گذرواژه" Variant="Variant.Outlined" Margin="Margin.Dense"
+                          InputType="InputType.Password" Required="true" RequiredError="گذرواژه الزامی است."
+                          Name="password" autocomplete="current-password" />
+            <input type="hidden" name="rememberMe" value="true" />
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
+                       FullWidth="true" Size="Size.Large" Class="mt-2">ورود به حساب</MudButton>
+        </form>
+        <MudText Typo="Typo.caption" Color="Color.Secondary" Align="Align.Center" Class="mt-5">
+            ورود امن از طریق سرویس احراز هویت آرتافین
+        </MudText>
+    </MudPaper>
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        var uri = Navigation.ToAbsoluteUri(Navigation.Uri);
+        var error = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query).GetValueOrDefault("error").ToString();
+        _error = error switch
+        {
+            "invalid" => "ایمیل یا گذرواژه صحیح نیست.",
+            "unavailable" => "ارتباط با سرویس سرور برقرار نشد. دوباره تلاش کنید.",
+            _ => null
+        };
+    }
+
+    private string? _error;
+}
