@@ -39,3 +39,17 @@ body { margin: 0; }
 .role-list-item { justify-content: flex-start; text-align: right; min-height: 56px; }
 .role-list-copy { display: flex; flex-direction: column; align-items: flex-start; width: 100%; }
 .role-list-copy small { opacity: .7; font-size: .75rem; }
+
+.role-list-copy > span { display: block; }
+.mud-theme-dark .main-content { background: #0b1220; }
+.mud-theme-dark .page-title { color: #e2e8f0; }
+.mud-theme-dark .topbar { color: #e2e8f0 !important; border-bottom-color: #25324a; }
+.mud-theme-dark .sidebar { border-left-color: #25324a; }
+.mud-theme-dark .metric-card, .mud-theme-dark .content-card, .mud-theme-dark .welcome-panel, .mud-theme-dark .summary-tile {
+  background: #111b2e;
+  border-color: #25324a;
+}
+.mud-theme-dark .id-value { background: #0b1220; color: #e2e8f0; }
+.mud-theme-dark .login-shell { background: radial-gradient(circle at 15% 15%, #1e3a5f, transparent 35%), #0b1220; }
+.mud-theme-dark .login-card { background: #111b2e; }
+.mud-theme-dark .login-input { background: #0b1220; color: #e2e8f0; border-color: #334155; }
