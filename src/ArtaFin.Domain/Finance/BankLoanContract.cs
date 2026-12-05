@@ -33,7 +33,9 @@ public sealed class BankLoanContract : AggregateRoot
     public Guid FinancialObligationId { get; private set; }
     public string ContractNumber { get; private set; } = null!;
     public DateOnly DisbursementDate { get; private set; }
-    public Money Principal { get; private set; }
+    public decimal PrincipalAmount { get; private set; }
+    public string PrincipalCurrency { get; private set; } = null!;
+    public Money Principal => new(PrincipalAmount, PrincipalCurrency);
     public decimal NominalAnnualRate { get; private set; }
     public BankLoanCalculationConvention CalculationConvention { get; private set; }
     public DateOnly FirstInstallmentDate { get; private set; }
@@ -60,7 +62,8 @@ public sealed class BankLoanContract : AggregateRoot
         FinancialObligationId = financialObligationId;
         ContractNumber = contractNumber;
         DisbursementDate = disbursementDate;
-        Principal = principal;
+        PrincipalAmount = principal.Amount;
+        PrincipalCurrency = principal.Currency;
         NominalAnnualRate = nominalAnnualRate;
         CalculationConvention = calculationConvention;
         FirstInstallmentDate = firstInstallmentDate;
