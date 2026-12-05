@@ -15,6 +15,8 @@ public static class FixedAssetImpairmentCalculator
             throw new ArgumentOutOfRangeException(nameof(acquisitionCost));
         if (postedDepreciation < 0m || postedImpairment < 0m)
             throw new ArgumentOutOfRangeException(nameof(postedDepreciation));
+        if (recoverableAmount < 0m)
+            throw new ArgumentOutOfRangeException(nameof(recoverableAmount));
         var depreciableBase = acquisitionCost - residualValue;
         if (postedDepreciation > depreciableBase)
             throw new DomainException("Posted depreciation exceeds the asset's depreciable base.");
