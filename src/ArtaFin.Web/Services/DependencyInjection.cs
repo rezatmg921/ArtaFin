@@ -6,12 +6,12 @@ using ArtaFin.Web.State;
 namespace ArtaFin.Web.Services;
 
 /// <summary>
-/// Composition root for UI-facing services. Keep API transport, feature services
-/// and circuit-scoped state registration centralized here.
+/// Composition root for the ArtaFin UI. Registers infrastructure,
+/// feature services and circuit-scoped UI state.
 /// </summary>
 public static class DependencyInjection
 {
-    public static IServiceCollection AddArtaFinWebServices(
+    public static IServiceCollection AddArtaFinUi(
         this IServiceCollection services,
         IConfiguration configuration,
         IHostEnvironment environment)

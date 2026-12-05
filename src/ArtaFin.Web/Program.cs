@@ -27,7 +27,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.AccessDeniedPath = "/forbidden";
     });
 builder.Services.AddAuthorization();
-builder.Services.AddArtaFinWebServices(builder.Configuration, builder.Environment);
+builder.Services.AddArtaFinUi(builder.Configuration, builder.Environment);
 
 var app = builder.Build();
 
