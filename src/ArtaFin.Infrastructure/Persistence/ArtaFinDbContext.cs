@@ -50,6 +50,7 @@ public sealed class ArtaFinDbContext(
     public DbSet<CashFlowNonCashDisclosure> CashFlowNonCashDisclosures => Set<CashFlowNonCashDisclosure>();
     public DbSet<EquityMovementCorrection> EquityMovementCorrections => Set<EquityMovementCorrection>();
     public DbSet<LeaseContract> LeaseContracts => Set<LeaseContract>();
+    public DbSet<BankLoanContract> BankLoanContracts => Set<BankLoanContract>();
     public DbSet<LeasePaymentSchedule> LeasePaymentSchedules => Set<LeasePaymentSchedule>();
     public DbSet<LeasePaymentScheduleLine> LeasePaymentScheduleLines => Set<LeasePaymentScheduleLine>();
     public DbSet<AppUser> Users => Set<AppUser>();
@@ -83,6 +84,7 @@ public sealed class ArtaFinDbContext(
         modelBuilder.Entity<CashFlowNonCashDisclosure>();
         modelBuilder.Entity<EquityMovementCorrection>();
         modelBuilder.Entity<LeaseContract>();
+        modelBuilder.Entity<BankLoanContract>();
         modelBuilder.Entity<LeasePaymentSchedule>();
         modelBuilder.Entity<LeasePaymentScheduleLine>();
         modelBuilder.Entity<CashFlowAllocation>();
@@ -115,6 +117,7 @@ public sealed class ArtaFinDbContext(
         modelBuilder.ApplyConfiguration(new CashFlowNonCashDisclosureConfiguration());
         modelBuilder.ApplyConfiguration(new EquityMovementCorrectionConfiguration());
         modelBuilder.ApplyConfiguration(new LeaseContractConfiguration());
+        modelBuilder.ApplyConfiguration(new BankLoanContractConfiguration());
         modelBuilder.ApplyConfiguration(new LeasePaymentScheduleConfiguration());
         modelBuilder.ApplyConfiguration(new LeasePaymentScheduleLineConfiguration());
         modelBuilder.ApplyConfiguration(new CashFlowAllocationConfiguration());
