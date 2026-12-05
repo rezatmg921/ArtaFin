@@ -36,6 +36,8 @@ public static class PermissionCatalog
         new("JournalEntries.CorrectClassification", "Correct equity movement classification", "Append an auditable correction to an equity journal line classification."),
         new("Leases.Read", "Read leases", "View lease contracts in financial books the user may access."),
         new("Leases.Manage", "Manage leases", "Manage lease contracts in financial books the user may access."),
+        new("BankLoans.Read", "Read bank loans", "View bank loan contracts and payment schedules in financial books the user may access."),
+        new("BankLoans.Manage", "Manage bank loans", "Manage bank loan contracts and payment schedules in financial books the user may access."),
         new("Installments.Pay", "Pay installments", "Record installment payments in financial books the user may access."),
         new("Reports.Read", "Read reports", "View reports for financial books the user may access.")
     ];
